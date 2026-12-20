@@ -229,7 +229,7 @@ function parseCommand(argv) {
 }
 
 async function watch(options) {
-  const dataDirectory = join(ROOT, '.signal');
+  const dataDirectory = resolve(process.env.HEMI_DATA_DIR?.trim() || join(ROOT, '.signal'));
   const directory = join(dataDirectory, 'ghost-comparisons', options.name);
   const cohortPath = join(directory, 'cohort.json');
   const reportPath = join(directory, 'report.json');

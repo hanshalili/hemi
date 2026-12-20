@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { access, constants, mkdir, readFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { combineMarketHistory, createMarketFeed } from './lib/market.mjs';
 import { createForecaster, GHOST_MODEL_VERSION } from './lib/forecast.mjs';
 import { getSentiment } from './lib/sentiment.mjs';
@@ -14,16 +15,28 @@ import { createNextHourForecaster } from './lib/next-hour.mjs';
 
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '127.0.0.1';
+const root = fileURLToPath(new URL('./', import.meta.url));
+const configuredDataDirectory = process.env.HEMI_DATA_DIR?.trim();
+const dataDirectory = configuredDataDirectory ? resolve(configuredDataDirectory) : resolve(root, '.signal');
+if (configuredDataDirectory) {
+  try {
+    await mkdir(dataDirectory, { recursive: true, mode: 0o700 });
+    await access(dataDirectory, constants.R_OK | constants.W_OK | constants.X_OK);
+  } catch (error) {
+    throw new Error('HEMI_DATA_DIR must be a readable and writable directory.', { cause: error });
+  }
+}
 const marketFeed = createMarketFeed({ demo: process.env.DEMO === '1', includeMinutes: false });
 const fearGreedFeed = process.env.DEMO === '1' ? undefined : createFearGreedFeed();
-const archive = createHistoricalArchive({ root: new URL('./', import.meta.url), includeMinutes: false });
+const archive = createHistoricalArchive({ dataDirectory, includeMinutes: false });
 const forecastMarket = createForecaster();
 const forecastDemo = createForecaster();
 const assessNextHour = createNextHourForecaster();
-const outcomes = createOutcomeTracker(new URL('./.signal/outcomes.json', import.meta.url));
-const ghostPaths = process.env.DEMO === '1' ? null : createGhostPathTracker(new URL('./.signal/ghost-paths.json', import.meta.url));
+const outcomes = createOutcomeTracker(resolve(dataDirectory, 'outcomes.json'));
+const ghostPaths = process.env.DEMO === '1' ? null : createGhostPathTracker(resolve(dataDirectory, 'ghost-paths.json'));
 const training = createTrainingSupervisor({
-  root: new URL('./', import.meta.url),
+  root,
+  dataDirectory,
   enabled: process.env.DEMO !== '1' && (process.env.HEMI_LLM ?? process.env.SIGNAL_LLM) !== '0',
 });
 const publicFiles = new Set([
@@ -121,6 +134,10 @@ const server = createServer(async (request, response) => {
   }
   try {
     const path = new URL(request.url, 'http://localhost').pathname;
+    if (path === '/healthz') {
+      send(request, response, 200, 'text/plain; charset=utf-8', 'ok');
+      return;
+    }
     if (path === '/api/snapshot') {
       send(request, response, 200, 'application/json', JSON.stringify(await snapshot()));
       return;

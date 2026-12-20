@@ -8,6 +8,12 @@ Use Node.js 22 or newer and run `npm start`. Open [Hemi](http://127.0.0.1:4173).
 
 Choose 1h, 2h, 4h, or 8h to update the chart and forecast together. Market data comes from Coinbase, with Kraken as a fallback. [Coinbase candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) · [Kraken candles](https://docs.kraken.com/api-reference/market-data/get-ohlc-data)
 
+## Host on Render
+
+The [Render Blueprint](render.yaml) deploys a single Node web service from GitHub and mounts a 1 GB persistent disk. The service collects live prices and settles tracked forecasts in the background. It stores the candle archive and result ledgers under `HEMI_DATA_DIR` so they survive a restart. The cloud service builds its own archive and starts its own tracking history on first deploy. Its public URL appears in the Render dashboard. [Deploy on Render](https://render.com/deploy?repo=https://github.com/hanshalili/hemi-bitcoin) · [Render persistent disks](https://render.com/docs/disks)
+
+The Blueprint uses the paid 0.5 CPU, 512 MB plan for continuous operation. The Node forecast and tracking run on Render. The optional Apple Silicon MLX trainer runs locally. To verify the cloud service, check `/healthz` and open the dashboard until it displays live pricing and an active forecast in Tracking mode. Render keeps the disk attached during a code rollback. [Render pricing](https://render.com/pricing) · [Deploy rollback](https://render.com/docs/rollbacks)
+
 ## Forecasts and training
 
 Hemi keeps a rolling local archive of up to 30 days of five-minute Coinbase candles. It compares recent price patterns, volatility, range, and volume with earlier chart segments from the same exchange. The Ghost can blend those paths with matches based on volume-weighted returns and changes in momentum. For each horizon, it selects the blend using earlier replay windows and measures intermediate price and endpoint errors on later windows. In the Ghost chart, the zoomed price axis on the right shows the projected five-minute path. The summary below shows the scenario range and the projected move in each half of the horizon. [Rolling-origin evaluation](https://otexts.com/fpp3/toolbox.html#time-series-cross-validation) · [Damped trend](https://otexts.com/fpp3/holt.html)
