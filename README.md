@@ -1,0 +1,42 @@
+# Hemi
+
+Hemi is a local Bitcoin dashboard. Ghost forecast brings live price, volume, the projected path, and the scenario range into one chart panel.
+
+## Run locally
+
+Use Node.js 22 or newer and run `npm start`. Open [Hemi](http://127.0.0.1:4173). Run `DEMO=1 npm start` for isolated sample data.
+
+Choose 1h, 2h, 4h, or 8h to update the chart and forecast together. Market data comes from Coinbase, with Kraken as a fallback. [Coinbase candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) · [Kraken candles](https://docs.kraken.com/api-reference/market-data/get-ohlc-data)
+
+## Forecasts and training
+
+Hemi keeps a rolling local archive of up to 30 days of five-minute Coinbase candles. It compares recent price patterns, volatility, range, and volume with earlier chart segments from the same exchange. The Ghost can blend those paths with matches based on volume-weighted returns and changes in momentum. For each horizon, it selects the blend using earlier replay windows and measures intermediate price and endpoint errors on later windows. In the Ghost chart, the zoomed price axis on the right shows the projected five-minute path. The summary below shows the scenario range and the projected move in each half of the horizon. [Rolling-origin evaluation](https://otexts.com/fpp3/toolbox.html#time-series-cross-validation) · [Damped trend](https://otexts.com/fpp3/holt.html)
+
+The Model monitor shows replay performance and live mean absolute error against an unchanged-price baseline. Live validation uses forecasts from the current model version and exchange. A directional call requires a large projected move, historical agreement, and at least 24 nonoverlapping live outcomes with an error at least 3% below flat. Each direction also needs enough accurate large-move calls.
+
+The Ghost chart opens in Live forecast mode and shows the latest exchange quote time. Hemi freezes one path per timeframe in the background. In Tracking mode, actual prices appear as same-exchange five-minute candles close at the plotted times. Hover or tap to inspect Ghost and actual prices at one timestamp. The chart labels values between observed closes as interpolated. The dashed flat baseline holds the price at capture, and the dashed live quote updates between scored closes. The comparison reports average dollar error across matched closes and error at the final close. It checks turns using consecutive 15-minute moves of at least 0.05% in opposite directions. Use Last result to review a previous path. Tracking runs while the server is up and resumes from `.signal/ghost-paths.json`.
+
+The 1h outlook shows the Ghost price target, projected 15-minute return, and expected realized volatility over the hour. The momentum and volatility models use completed five-minute candles. Hemi selects models on earlier windows and reports mean absolute error on later windows against flat momentum and last-hour volatility. Volatility is the square root of the sum of squared five-minute log returns, shown in nonannualized percent. A 1h pin with an outlook scores momentum after the 15-minute close and volatility once all 12 closes are available. [Realized volatility](https://www.nber.org/system/files/working_papers/w8160/w8160.pdf)
+
+Run `node scripts/watch-ghost.mjs --name my-comparison --source coinbase` to pin a live forecast for each window. The watcher compares the pinned target and starting price with the exact same-exchange candle close. Reuse the same name to resume the comparison. The report is saved to `.signal/ghost-comparisons/<name>/report.md`.
+
+For the local SmolLM2 adapter on Apple Silicon, prepare the runtime once with Python 3.13.
+
+```sh
+python3.13 -m venv .signal/llm-venv
+.signal/llm-venv/bin/python -m pip install -r training/requirements.txt
+.signal/llm-venv/bin/python training/llm_worker.py prepare
+```
+
+`npm start` enables the trainer. It reconstructs hourly-window forecasts from historical candles and fits on those examples plus settled live outcomes. Each batch of four newly settled hourly-window outcomes can trigger another fit. A larger archive can trigger a fit as well. A candidate needs later, held-out outcomes to qualify for live signal confirmation. The Ghost and live market feed keep updating during a fit. Model artifacts and previous observations stay in `.signal/`. Use `HEMI_LLM=0` to pause training. [MLX LM fine-tuning](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/LORA.md)
+
+## Sentiment
+
+Publisher news needs no credentials. To enable Reddit or X, copy `.env.example` to `.env` and add server-side provider access.
+
+| Feed | Settings |
+| --- | --- |
+| Reddit | `REDDIT_ACCESS_TOKEN` or approved `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`. Set `REDDIT_USER_AGENT` to identify the app. |
+| X | `X_BEARER_TOKEN` with recent post search access. Polling uses the app's API allowance. |
+
+[Reddit Data API](https://support.reddithelp.com/hc/en-us/articles/16160319875092-Reddit-Data-API-Wiki) · [X recent search](https://docs.x.com/x-api/posts/search-recent-posts)

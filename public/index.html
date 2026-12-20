@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#212121" />
+    <meta
+      name="description"
+      content="Bitcoin prices, chart forecasts, sentiment, and model performance."
+    />
+    <title>Hemi</title>
+    <link rel="icon" type="image/svg+xml" href="/hemi.svg" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#overview">Skip to dashboard</a>
+    <button
+      id="nav-scrim"
+      class="nav-scrim"
+      type="button"
+      aria-label="Close navigation"
+      hidden
+    ></button>
+    <aside class="sidebar" id="sidebar" aria-label="Hemi workspace">
+      <a class="brand" href="#overview">
+        <img src="/hemi.svg" alt="" width="33" height="33" />
+        <span>Hemi</span>
+      </a>
+      <nav class="navigation" id="navigation" aria-label="Main navigation">
+        <a class="nav-link" href="#overview" aria-current="location">
+          <span class="nav-icon nav-forecast" aria-hidden="true"></span>
+          Ghost forecast
+        </a>
+        <a class="nav-link" href="#sentiment">
+          <span class="nav-icon nav-sentiment" aria-hidden="true"></span>
+          Sentiment radar
+        </a>
+        <a class="nav-link" href="#engine">
+          <span class="nav-icon nav-engine" aria-hidden="true"></span>
+          Model monitor
+        </a>
+      </nav>
+    </aside>
+
+    <div class="shell">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="mobile-heading">
+            <button
+              type="button"
+              id="menu"
+              class="icon-button mobile-menu"
+              aria-label="Open navigation"
+              aria-controls="sidebar"
+              aria-expanded="false"
+            >
+              <span class="menu-icon" aria-hidden="true"></span>
+            </button>
+            <a class="brand brand-mobile" href="#overview">
+              <img src="/hemi.svg" alt="" width="25" height="25" />
+              <span>Hemi</span>
+            </a>
+          </div>
+          <div class="connection">
+            <span id="feed-status" class="feed-status" data-mode="connecting">
+              <i aria-hidden="true"></i><span id="feed-label">Connecting</span>
+            </span>
+            <button
+              type="button"
+              id="refresh"
+              class="icon-button refresh"
+              aria-label="Refresh market data"
+              title="Refresh market data"
+            >
+              <span aria-hidden="true">↻</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="content" aria-label="Bitcoin dashboard">
+        <section
+          class="panel ghost-panel"
+          id="overview"
+          aria-labelledby="market-title"
+          tabindex="-1"
+        >
+          <header class="panel-heading market-heading">
+            <div>
+              <h1 id="market-title">Ghost forecast</h1>
+              <span class="market-pair">BTC / USD</span>
+            </div>
+            <div
+              class="timeframes"
+              role="group"
+              aria-label="Chart and forecast timeframe"
+            >
+              <button type="button" data-horizon="1h" aria-pressed="true">
+                1h
+              </button>
+              <button type="button" data-horizon="2h" aria-pressed="false">
+                2h
+              </button>
+              <button type="button" data-horizon="4h" aria-pressed="false">
+                4h
+              </button>
+              <button type="button" data-horizon="8h" aria-pressed="false">
+                8h
+              </button>
+            </div>
+          </header>
+          <div class="ghost-workspace">
+            <div class="ghost-market">
+              <div class="market-summary">
+                <div class="quote">
+                  <strong id="price">—</strong>
+                  <span id="price-change" class="price-change">—</span>
+                </div>
+                <div class="volume-summary">
+                  <span>24h volume</span>
+                  <strong id="volume">—</strong>
+                </div>
+              </div>
+              <div class="ghost-toolbar">
+                <div class="ghost-views" role="group" aria-label="Ghost chart view">
+                  <button type="button" data-ghost-view="tracking" aria-pressed="false">Tracking</button>
+                  <button type="button" data-ghost-view="latest" aria-pressed="false" disabled>Last result</button>
+                  <button type="button" data-ghost-view="live" aria-pressed="true">Live forecast</button>
+                </div>
+                <span id="ghost-tracking-status">Waiting for a live forecast</span>
+              </div>
+              <section class="hour-outlook" id="hour-outlook" aria-labelledby="hour-outlook-title" hidden>
+                <header class="hour-heading">
+                  <h2 id="hour-outlook-title">Next hour</h2>
+                  <span id="hour-origin"></span>
+                </header>
+                <dl class="hour-metrics">
+                  <div class="hour-price-metric">
+                    <dt>1h price target</dt>
+                    <dd id="hour-price">—</dd>
+                    <small id="hour-price-range"></small>
+                  </div>
+                  <div>
+                    <dt>15m momentum</dt>
+                    <dd id="hour-momentum">—</dd>
+                    <small id="hour-momentum-range" title="Nominal 80% range estimated from historical forecast errors."></small>
+                    <small class="hour-outcome" id="hour-momentum-actual" hidden></small>
+                  </div>
+                  <div>
+                    <dt title="Expected realized volatility measured from five-minute returns over the hour.">1h volatility</dt>
+                    <dd id="hour-volatility">—</dd>
+                    <small id="hour-volatility-range" title="Nominal 80% range estimated from historical forecast errors."></small>
+                    <small class="hour-outcome" id="hour-volatility-actual" hidden></small>
+                  </div>
+                </dl>
+                <details class="hour-replay" id="hour-replay" hidden>
+                  <summary>Historical replay error</summary>
+                  <dl class="metric-list">
+                    <div><dt>1h price / unchanged price</dt><dd id="hour-price-replay">—</dd></div>
+                    <div><dt>Momentum / flat</dt><dd id="hour-momentum-replay">—</dd></div>
+                    <div><dt>Volatility / last hour</dt><dd id="hour-volatility-replay">—</dd></div>
+                  </dl>
+                </details>
+              </section>
+              <div class="chart-wrap">
+                <canvas
+                  id="chart"
+                  tabindex="0"
+                  aria-label="Bitcoin candlesticks, trading volume, and Ghost projection"
+                  aria-describedby="chart-summary chart-instructions"
+                ></canvas>
+                <p id="chart-instructions" class="sr-only">
+                  Hover or tap to inspect a price. Use the left and right arrow keys to step through recorded candles and forecast points.
+                </p>
+                <p id="chart-summary" class="sr-only">
+                  Waiting for Bitcoin prices.
+                </p>
+              </div>
+              <footer class="market-footer" aria-label="Chart legend">
+                <span class="chart-key" id="ghost-scale-key" hidden><i aria-hidden="true"></i>Ghost · zoomed scale</span>
+                <span class="chart-key actual-key" id="ghost-actual-key" title="Confirmed five-minute closes" hidden><i aria-hidden="true"></i>Actual price</span>
+                <span class="chart-key live-quote-key" id="ghost-live-quote-key" title="Latest exchange quote, excluded from close scoring" hidden><i aria-hidden="true"></i>Live quote</span>
+                <span class="chart-key flat-key" id="ghost-flat-key" hidden><i aria-hidden="true"></i>Flat baseline</span>
+                <span id="candle-size">5m candles</span>
+                <span id="market-source">Connecting to exchange</span>
+              </footer>
+            </div>
+            <dl class="comparison-score" aria-label="Forecast comparison" id="ghost-comparison" hidden>
+              <div>
+                <dt>Matched closes</dt>
+                <dd id="ghost-comp-samples">—</dd>
+                <small>Five-minute closes</small>
+              </div>
+              <div>
+                <dt title="A turn counts when consecutive 15-minute moves each cross 0.05% in opposite directions. A hit needs the same turn at the same time.">Turns matched</dt>
+                <dd id="ghost-comp-turns">—</dd>
+                <small id="ghost-comp-turn-note">15-minute reversals</small>
+              </div>
+              <div>
+                <dt>Average path error</dt>
+                <dd id="ghost-comp-path">—</dd>
+                <small id="ghost-comp-path-result">Ghost / flat</small>
+              </div>
+              <div>
+                <dt>Final close error</dt>
+                <dd id="ghost-comp-close">—</dd>
+                <small id="ghost-comp-close-result">Awaiting final close</small>
+              </div>
+            </dl>
+            <div class="forecast-summary" id="forecast" tabindex="-1">
+              <div>
+                <div class="projection">
+                  <span class="caption"><span id="forecast-horizon">1h</span> projected move</span>
+                  <strong id="move">—</strong>
+                  <p id="forecast-evidence" class="forecast-evidence"></p>
+                </div>
+                <dl class="forecast-momentum" aria-label="Projected momentum" id="forecast-momentum" hidden>
+                  <div><dt>Early momentum</dt><dd id="momentum-early">—</dd></div>
+                  <div><dt>Late momentum</dt><dd id="momentum-late">—</dd></div>
+                </dl>
+              </div>
+              <dl class="metric-list forecast-metrics">
+                <div id="forecast-target-metric">
+                  <dt>Target</dt>
+                  <dd id="target">—</dd>
+                </div>
+                <div id="forecast-range-metric">
+                  <dt>Scenario range</dt>
+                  <dd id="forecast-range">—</dd>
+                </div>
+                <div>
+                  <dt>Signal threshold</dt>
+                  <dd id="threshold">—</dd>
+                </div>
+                <div>
+                  <dt>Pattern agreement</dt>
+                  <dd id="agreement">—</dd>
+                </div>
+              </dl>
+              <div id="signal-box" class="signal-box">
+                <span id="signal-context" class="signal-context" hidden>At pin</span>
+                <strong id="signal">—</strong>
+                <p id="signal-reason">Waiting for market data.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="panel sentiment"
+          id="sentiment"
+          aria-labelledby="sentiment-title"
+          tabindex="-1"
+        >
+          <header class="panel-heading">
+            <h2 id="sentiment-title">Sentiment radar</h2>
+            <span id="sentiment-tag" class="quiet-label sentiment-tag"
+              >Loading</span
+            >
+          </header>
+          <div class="fear-greed" id="fear-greed" data-state="loading">
+            <div class="fear-greed-heading">
+              <h3>Fear &amp; Greed</h3>
+              <a href="https://alternative.me/crypto/fear-and-greed-index/">Alternative.me</a>
+            </div>
+            <div class="fear-greed-reading" id="fear-greed-reading" hidden>
+              <span class="fear-greed-score"><strong id="fear-greed-value">—</strong><span> / 100</span></span>
+              <strong id="fear-greed-label"></strong>
+            </div>
+            <div class="fear-greed-scale" id="fear-greed-scale" aria-hidden="true" hidden>
+              <div class="fear-greed-track"><span></span></div>
+              <div class="fear-greed-ends"><span>Extreme fear</span><span>Extreme greed</span></div>
+            </div>
+            <p class="fear-greed-note" id="fear-greed-note">Loading daily index…</p>
+          </div>
+          <div id="sources" class="sources">
+            <button
+              type="button"
+              class="source"
+              data-source="reddit"
+              aria-haspopup="dialog"
+            >
+              <span class="source-icon" aria-hidden="true">r/</span>
+              <span class="source-info"
+                ><strong>Reddit</strong><small>Connecting</small></span
+              >
+              <span class="source-track" aria-hidden="true"><i></i></span>
+              <span class="source-numbers"
+                ><strong>—</strong><small>Weight</small></span
+              >
+            </button>
+            <button
+              type="button"
+              class="source"
+              data-source="news"
+              aria-haspopup="dialog"
+            >
+              <span class="source-icon" aria-hidden="true">▤</span>
+              <span class="source-info"
+                ><strong>News</strong><small>Connecting</small></span
+              >
+              <span class="source-track" aria-hidden="true"><i></i></span>
+              <span class="source-numbers"
+                ><strong>—</strong><small>Weight</small></span
+              >
+            </button>
+            <button
+              type="button"
+              class="source"
+              data-source="x"
+              aria-haspopup="dialog"
+            >
+              <span class="source-icon" aria-hidden="true">𝕏</span>
+              <span class="source-info"
+                ><strong>X</strong><small>Connecting</small></span
+              >
+              <span class="source-track" aria-hidden="true"><i></i></span>
+              <span class="source-numbers"
+                ><strong>—</strong><small>Weight</small></span
+              >
+            </button>
+          </div>
+        </section>
+
+        <section
+          class="panel engine"
+          id="engine"
+          aria-labelledby="engine-title"
+          tabindex="-1"
+        >
+          <header class="panel-heading">
+            <h2 id="engine-title">Model monitor</h2>
+          </header>
+          <dl class="metric-list engine-metrics">
+            <div>
+              <dt>Historical matches</dt>
+              <dd id="matches">—</dd>
+            </div>
+            <div>
+              <dt>Replay samples</dt>
+              <dd id="settled">—</dd>
+            </div>
+            <div>
+              <dt>Direction hit rate</dt>
+              <dd id="accuracy">—</dd>
+            </div>
+            <div>
+              <dt title="Average error at intermediate five-minute prices in historical replay. Flat holds the starting price.">Path error / flat</dt>
+              <dd id="ghost-path-error">—</dd>
+            </div>
+            <div>
+              <dt title="Share of the path forecast drawn from volume and momentum matched patterns.">Momentum blend</dt>
+              <dd id="ghost-momentum-weight">—</dd>
+            </div>
+            <div>
+              <dt id="outcomes-label">Live outcomes</dt>
+              <dd id="outcomes">—</dd>
+            </div>
+            <div>
+              <dt title="Mean absolute error for this forecast window and venue. Flat predicts the starting price.">Live error / flat</dt>
+              <dd id="ghost-live-error">Awaiting outcomes</dd>
+            </div>
+            <div>
+              <dt>Live directional evidence</dt>
+              <dd id="ghost-live-direction">Collecting data</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            id="open-training"
+            class="training-link"
+            aria-haspopup="dialog"
+          >
+            <span>Training</span>
+            <span id="training-state">Loading</span>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="source-detail" aria-labelledby="source-title">
+      <header class="dialog-heading">
+        <h2 id="source-title">Sentiment source</h2>
+        <form method="dialog">
+          <button class="icon-button close" aria-label="Close source details">
+            ×
+          </button>
+        </form>
+      </header>
+      <dl class="metric-list dialog-metrics">
+        <div>
+          <dt>Feed status</dt>
+          <dd id="detail-status">—</dd>
+        </div>
+        <div>
+          <dt>Sentiment</dt>
+          <dd id="detail-score">—</dd>
+        </div>
+        <div>
+          <dt>Items analyzed</dt>
+          <dd id="detail-count">—</dd>
+        </div>
+        <div>
+          <dt>Share of active weights</dt>
+          <dd id="detail-weight">—</dd>
+        </div>
+      </dl>
+      <p id="detail-reason" class="dialog-note"></p>
+    </dialog>
+
+    <dialog id="training-detail" aria-labelledby="training-title">
+      <header class="dialog-heading">
+        <h2 id="training-title">Model training</h2>
+        <form method="dialog">
+          <button class="icon-button close" aria-label="Close training details">
+            ×
+          </button>
+        </form>
+      </header>
+      <p id="training-detail-status" class="dialog-note"></p>
+      <dl class="metric-list dialog-metrics">
+        <div>
+          <dt>Chart history</dt>
+          <dd id="history-coverage">—</dd>
+        </div>
+        <div>
+          <dt>Historical examples</dt>
+          <dd id="training-historical">—</dd>
+        </div>
+        <div>
+          <dt>Settled live outcomes</dt>
+          <dd id="training-live">—</dd>
+        </div>
+        <div>
+          <dt>Examples used</dt>
+          <dd id="training-used">—</dd>
+        </div>
+        <div>
+          <dt>Held-out examples</dt>
+          <dd id="training-validation">—</dd>
+        </div>
+        <div>
+          <dt>Last trained</dt>
+          <dd id="training-trained">—</dd>
+        </div>
+        <div>
+          <dt>Validated horizons</dt>
+          <dd id="training-approved">—</dd>
+        </div>
+      </dl>
+    </dialog>
+  </body>
+</html>
