@@ -8,6 +8,12 @@ Use Node.js 22 or newer and run `npm start`. Open [Hemi](http://127.0.0.1:4173).
 
 Choose 1h, 2h, 4h, or 8h to update the chart and forecast together. Market data comes from Coinbase, with Kraken as a fallback. [Coinbase candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles) · [Kraken candles](https://docs.kraken.com/api-reference/market-data/get-ohlc-data)
 
+## Host on Altare
+
+GitHub Actions tests and publishes the Linux image at `ghcr.io/hanshalili/hemi-bitcoin:latest` from `main`. In Altare, create a Docker App on the Always Free plan using that image. Set the port to `4173` and the Data folder to `/data`. Hemi saves its candle archive and forecast results under `/data/hemi` so they survive app restarts and image updates. Enable automatic image updates to deploy subsequent builds from GitHub. [Altare Docker Apps](https://docs.altare.gg/apps/docker)
+
+Open the app’s public HTTPS address. Check `/healthz`, confirm the market feed shows a fresh quote, and check Tracking after a five-minute candle closes. The cloud app builds its own history and runs the forecast and outcome tracker in the background. The optional Apple Silicon MLX trainer runs locally.
+
 ## Host on Render
 
 The [Render Blueprint](render.yaml) deploys a single Node web service from GitHub and mounts a 1 GB persistent disk. The service collects live prices and settles tracked forecasts in the background. It stores the candle archive and result ledgers under `HEMI_DATA_DIR` so they survive a restart. The cloud service builds its own archive and starts its own tracking history on first deploy. Its public URL appears in the Render dashboard. [Deploy on Render](https://render.com/deploy?repo=https://github.com/hanshalili/hemi-bitcoin) · [Render persistent disks](https://render.com/docs/disks)

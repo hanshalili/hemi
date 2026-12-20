@@ -1,0 +1,11 @@
+*
+!package.json
+!server.mjs
+!lib/
+!lib/**
+!public/
+!public/**
+
+**/.env*
+**/.git
+**/.signal
