@@ -73,11 +73,11 @@ What is not measured: the parts that call Claude have never had a real answer, t
 
 All made on 2026-12-29 and open to change.
 
-**Prove it on a Mac before building hardware.** The hard parts are identity, importance and consent. None of them needs a toy, and a Mac makes each attempt take minutes.
+**Prove it on a Mac before building hardware.** The hard parts are identity, importance and consent. None of them needs the accessory, and a Mac makes each attempt take minutes.
 
 **Python for the core.** The speech and speaker models we want to try have Python support, and it is quick to change. The phone app will need Swift later. The rules here are small enough to port.
 
-**Transcription runs on the Mac.** This replaces the first plan, which was Soniox. NVIDIA's Parakeet TDT 0.6B v2 runs through sherpa-onnx, costs nothing, needs no account and sends no one's voice anywhere. It is English only (CC-BY-4.0); v3 of the same model covers more languages and made slightly more mistakes on our English samples. Soniox ($0.12 an hour, checked 2026-12-29) stays the option if accuracy in noisy places is not good enough, or when the toy has no Mac nearby.
+**Transcription runs on the Mac.** This replaces the first plan, which was Soniox. NVIDIA's Parakeet TDT 0.6B v2 runs through sherpa-onnx, costs nothing, needs no account and sends no one's voice anywhere. It is English only (CC-BY-4.0); v3 of the same model covers more languages and made slightly more mistakes on our English samples. Soniox ($0.12 an hour, checked 2026-12-29) stays the option if accuracy in noisy places is not good enough, or when the accessory has no Mac nearby.
 
 **Hemi listens for quieter speech than the detector's default.** Silero VAD at its default threshold of 0.5 noticed soft openings late after silence and missed some sentences completely. With 0.25 and 0.8 seconds of sound from before each detection, `evals/listening/quiet_speech.py` went from up to 13 wrong words of 32 to at most 1, except for a faint voice in louder noise, where about half the words are still wrong. The cost is that Hemi may pick up more background speech.
 
@@ -95,7 +95,7 @@ All made on 2026-12-29 and open to change.
 
 **The first app is one page, written in one request.** It needs no install and opens anywhere, and a page can be sealed off in a way a program on the Mac cannot. The cost is that Hemi cannot build anything with a server or an account. A coding agent in a real sandbox is the next step if the apps outgrow a page.
 
-**Two ways to reach Claude, and the free one is the default.** `claude_code.py` runs the Claude Code program with the owner's Claude plan, so nothing is billed by use. It gets no tools, keeps no history and starts in an empty folder. `claude.py` uses the API, which the toy will need when no Mac with Claude Code is nearby. Both ask the same questions, in `Prompted`. A free open model on the Mac would keep every word on the device, and is the next option to try if quality allows.
+**Two ways to reach Claude, and the free one is the default.** `claude_code.py` runs the Claude Code program with the owner's Claude plan, so nothing is billed by use. It gets no tools, keeps no history and starts in an empty folder. `claude.py` uses the API, which the accessory will need when no Mac with Claude Code is nearby. Both ask the same questions, in `Prompted`. A free open model on the Mac would keep every word on the device, and is the next option to try if quality allows.
 
 **Patches are exact text edits, not a rewrite.** A rewrite can quietly change parts nobody asked about. An edit either fits the current code exactly once or is refused.
 
