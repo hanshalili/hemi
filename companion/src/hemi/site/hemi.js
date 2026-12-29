@@ -43,8 +43,8 @@ const server = {
   appLink(number) { return `app/${number}`; },
 };
 const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transport : server);
-// Online, the name at the top and the links under it lead back to the page that introduces
-// Hemi. On the Mac there is no such page, so the links stay hidden.
+// Online, the name in the sidebar and the strip of links across the top lead to Hemi's other
+// pages. On the Mac there are no such pages, so the links stay hidden.
 if (online && !window.hemiDemo) {
   document.querySelector(".brand").href = "./";
   $("site-links").hidden = false;
