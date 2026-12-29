@@ -15,6 +15,7 @@ microphone → transcription → speaker identity → consent → triage → mem
 | Stage | Job | Status |
 | --- | --- | --- |
 | Capture and transcription | Audio to finished `Utterance` objects: `src/hemi/audio.py`, `local_speech.py`, `listening.py` | Built. Not yet tried on a real Mac microphone |
+| The site | Start, stop and read along in a browser on the same Mac: `src/hemi/web.py`, `src/hemi/site/` | Built. Not yet tried on a real Mac |
 | Speaker identity | Match a voice to an enrolled person, on the device: plugs into `src/hemi/speakers.py` | Not built, so every voice is "unknown" |
 | Consent | Decide what may be stored: `src/hemi/consent.py` | Rules built and tested |
 | Triage | Classify and rank a conversation: `src/hemi/triage.py` | Ranking built and tested, classifier not built |
@@ -59,6 +60,8 @@ All made on 2026-12-29 and open to change.
 **Hemi listens for quieter speech than the detector's default.** Silero VAD at its default threshold of 0.5 noticed soft openings late after silence and missed some sentences completely. With 0.25 and 0.8 seconds of sound from before each detection, `evals/listening/quiet_speech.py` went from up to 13 wrong words of 32 to at most 1, except for a faint voice in louder noise, where about half the words are still wrong. The cost is that Hemi may pick up more background speech.
 
 **A pause of 0.5 seconds ends a segment.** Words are final a median of 1.1 seconds after someone stops speaking (95th percentile 2.1, from 7 utterances on a 4-core Linux machine, `evals/listening/latency.py`). Half of that median is the pause itself. Measure again on the Mac.
+
+**The owner uses Hemi through a site on the same Mac.** `hemi web` serves one page at `127.0.0.1`, so nobody needs a terminal to listen. The Python program still opens the microphone, so sound never passes through the browser. The page shows words as they arrive and the server keeps no transcript, which keeps "memory only" true for voices Hemi has not matched. Each start needs the owner to confirm that everyone present agreed, and the server refuses a start without it. The page carries a random key, and the server checks it, the `Host` and the `Origin` on every request, so another website open in the same browser cannot start the microphone or read the words. It uses only Python's standard library. A hosted site is a later step: it would need accounts and a way for words to leave the Mac, which is a consent question first.
 
 **Voice matching runs locally.** Voiceprints are biometric data, so they should never reach a vendor. CAM++ is the first model to try. It is 29 MB and Apache-2.0.
 
