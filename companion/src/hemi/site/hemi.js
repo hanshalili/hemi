@@ -39,6 +39,8 @@ const server = {
   appLink(number) { return `app/${number}`; },
 };
 const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transport : server);
+// Online, the name at the top leads back to the page that introduces Hemi.
+if (online && !window.hemiDemo) document.querySelector(".brand").href = "./";
 const noAnswer = online
   ? "Hemi did not respond. Reload the page and try again."
   : "Hemi did not answer. Is it still open in Terminal?";

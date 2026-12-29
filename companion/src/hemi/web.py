@@ -44,7 +44,7 @@ KEEP_ALIVE_SECONDS = 15.0
 MAX_BODY_BYTES = 200_000
 """Room for a long typed conversation, and nothing bigger."""
 FILES = {
-    "/": ("index.html", "text/html; charset=utf-8"),
+    "/": ("app.html", "text/html; charset=utf-8"),
     "/hemi.css": ("hemi.css", "text/css; charset=utf-8"),
     "/hemi.js": ("hemi.js", "text/javascript; charset=utf-8"),
     "/hemi.svg": ("hemi.svg", "image/svg+xml"),

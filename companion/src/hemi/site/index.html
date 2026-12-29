@@ -4,114 +4,112 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#212121">
-<meta name="description" content="Hemi listens to a conversation and writes it down live, on your own device.">
-<meta name="hemi-key" content="{{key}}">
+<meta name="description" content="Hemi is a little companion that listens with your group, writes down who said what, and builds what you described.">
 <title>Hemi</title>
 <link rel="icon" href="hemi.svg" type="image/svg+xml">
 <link rel="stylesheet" href="hemi.css">
+<link rel="stylesheet" href="intro.css">
 </head>
-<body>
-<div class="app" id="app" data-state="idle">
+<body class="intro">
 
-  <aside class="side" id="side" aria-label="Hemi">
-    <div class="side-top">
-      <a class="brand" href="#top">
-        <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-        <span>Hemi</span>
-      </a>
-      <button class="icon-button" id="close-side" type="button" aria-label="Close the menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
+<header class="top">
+  <a class="brand" href="#hello">
+    <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+    <span>Hemi</span>
+  </a>
+  <nav class="top-links" aria-label="On this page">
+    <a href="#does">What it does</a>
+    <a href="#private">Privacy</a>
+    <a href="#toy">The toy</a>
+  </nav>
+  <a class="button button-main" href="app">Open Hemi</a>
+</header>
 
-    <button class="side-action" id="clear" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      <span>New session</span>
-    </button>
-
-    <nav class="side-group" aria-label="What Hemi can do">
-      <h2>Hemi can</h2>
-      <ul>
-        <li class="skill is-ready"><span>Listen and write it down</span><small>Ready</small></li>
-        <li class="skill is-ready" id="skill-build"><span>Build an app from a typed conversation</span><small>Ready</small></li>
-        <li class="skill"><span>Know who is talking</span><small>Soon</small></li>
-        <li class="skill"><span>Build from what it hears</span><small>Soon</small></li>
-        <li class="skill"><span>Answer your questions</span><small>Later</small></li>
-      </ul>
-    </nav>
-
-    <nav class="side-group side-grow" aria-label="Conversations in this session">
-      <h2>This session</h2>
-      <ol class="conversations" id="conversations"></ol>
-      <p class="side-empty" id="no-conversations">Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.</p>
-    </nav>
-
-    <p class="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
-  </aside>
-  <div class="scrim" id="scrim"></div>
-
-  <main class="main" id="top">
-    <header class="bar">
-      <button class="icon-button" id="open-side" type="button" aria-label="Open the menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
-      <span class="bar-title">Hemi</span>
-      <span class="status" id="status" role="status"><i class="status-dot"></i><span id="status-text">Not listening</span></span>
-    </header>
-
-    <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
-      <div class="welcome" id="welcome">
-        <svg class="face face-big" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-        <h1>Ready when everyone is.</h1>
-        <p>Press the microphone and Hemi writes down what it hears, live. Or type a conversation below and Hemi builds the app it describes.</p>
+<main>
+  <section class="hero" id="hello">
+    <div class="hero-words">
+      <h1>A little companion that listens with you.</h1>
+      <p>Hemi sits with your group, writes down what everyone says, and turns the ideas into something you can use.</p>
+      <div class="hero-actions">
+        <a class="button button-main button-big" href="app">Open Hemi</a>
+        <a class="button button-big" href="#does">See what it does</a>
       </div>
-      <ol class="turns" id="turns"></ol>
-      <p class="preview" id="preview" hidden></p>
-    </section>
-
-    <footer class="dock">
-      <p class="alert" id="alert" role="alert" hidden></p>
-      <form class="composer" id="composer">
-        <label class="visually-hidden" for="ask">A conversation to build from</label>
-        <textarea id="ask" rows="1" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
-        <button class="send" id="send" type="submit" aria-label="Build from this conversation" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        </button>
-        <button class="mic" id="mic" type="button" aria-pressed="false">
-          <svg class="mic-start" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
-          <svg class="mic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
-          <span id="mic-label">Start listening</span>
-        </button>
-      </form>
-      <p class="dock-note">What Hemi hears stays on this device. <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
-    </footer>
-  </main>
-</div>
-
-<dialog class="ask-everyone" id="agree" aria-labelledby="agree-title">
-  <form method="dialog">
-    <h2 id="agree-title">Has everyone here agreed?</h2>
-    <p>Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.</p>
-    <div class="dialog-actions">
-      <button class="button" value="no" type="submit">Not yet</button>
-      <button class="button button-main" value="yes" type="submit" id="agree-yes">Everyone agreed, start</button>
+      <p class="fine">Free. Nothing to install. Your voice stays on your device.</p>
     </div>
-  </form>
-</dialog>
-
-<dialog class="ask-everyone" id="agree-build" aria-labelledby="agree-build-title">
-  <form method="dialog">
-    <h2 id="agree-build-title">Did the people in it agree?</h2>
-    <p>Hemi sends these words to Claude through your Claude plan to work out the ideas and build the app. Send only a conversation whose speakers said yes to that.</p>
-    <div class="dialog-actions">
-      <button class="button" value="no" type="submit">Not yet</button>
-      <button class="button button-main" value="yes" type="submit">They agreed, read it</button>
+    <div class="hero-face" data-state="listening" aria-hidden="true">
+      <svg class="face" viewBox="0 0 64 64"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+      <span class="ring"></span><span class="ring"></span>
     </div>
-  </form>
-</dialog>
+  </section>
 
-<template id="hemi-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></template>
+  <section class="rows" id="does" aria-labelledby="does-title">
+    <h2 id="does-title">What Hemi does</h2>
 
-<script type="module" src="hemi.js"></script>
+    <article class="row">
+      <div class="row-words">
+        <span class="chip is-now">Works today</span>
+        <h3>It writes the conversation down, live.</h3>
+        <p>Press one button and the words appear as people speak. Close the page and they are gone, because Hemi saves nothing it hears.</p>
+      </div>
+      <div class="panel" aria-hidden="true">
+        <p class="line"><b>Someone</b> What if it just split the bill by what each person ordered?</p>
+        <p class="line"><b>Someone</b> Yes, and you take a photo of the receipt.</p>
+        <p class="line is-soft">It should remember who usually pays …</p>
+      </div>
+    </article>
+
+    <article class="row">
+      <div class="row-words">
+        <span class="chip">In the works</span>
+        <h3>It knows who is talking.</h3>
+        <p>Hemi learns each voice at the table, so every idea is credited to the person who had it. When it is not sure, it says so and names nobody.</p>
+      </div>
+      <div class="panel people" aria-hidden="true">
+        <span class="person">N</span><span class="person">E</span><span class="person">W</span><span class="person">S</span><span class="person">J</span><span class="person is-unknown">?</span>
+        <p class="fine">Five known voices. One it won't guess at.</p>
+      </div>
+    </article>
+
+    <article class="row">
+      <div class="row-words">
+        <span class="chip is-now">Works on a Mac today</span>
+        <h3>It builds what you described.</h3>
+        <p>When the plan settles, Hemi lists the ideas and asks before it builds a bare-bones app. Ideas that come later are patched in as new versions.</p>
+      </div>
+      <div class="panel" aria-hidden="true">
+        <p class="line"><b>Hemi</b> It sounds like the plan is ready. Build this?</p>
+        <ul class="ideas"><li>Add the team by name</li><li>Show whose week it is</li><li>Let two people swap</li></ul>
+        <span class="button button-main">Build it</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="private" id="private" aria-labelledby="private-title">
+    <h2 id="private-title">Private on purpose</h2>
+    <ul class="promises">
+      <li><h3>Voices stay put</h3><p>Listening runs inside your own browser. No sound is uploaded, and there is no Hemi server to upload it to.</p></li>
+      <li><h3>Everyone agrees first</h3><p>Hemi asks whether the whole room said yes before it starts, every time.</p></li>
+      <li><h3>Nothing is kept</h3><p>What Hemi hears lives in the open page only. Closing it forgets everything.</p></li>
+    </ul>
+  </section>
+
+  <section class="toy" id="toy" aria-labelledby="toy-title">
+    <div class="toy-body" aria-hidden="true">
+      <svg class="face" viewBox="0 0 64 64"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+    </div>
+    <div class="row-words">
+      <span class="chip">Planned</span>
+      <h2 id="toy-title">One day, a toy on the table.</h2>
+      <p>Hemi is meant to be a small round friend you can see, so nobody wonders whether something is listening. The website comes first, and the toy follows once the listening is good enough to deserve a body.</p>
+      <a class="button button-main button-big" href="app">Open Hemi</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Hemi is an open project.</span>
+  <a href="https://github.com/hanshalili/hemi">See the code on GitHub</a>
+</footer>
+
 </body>
 </html>
