@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#212121">
+<meta name="hemi-key" content="{{key}}">
+<title>Hemi</title>
+<link rel="icon" href="hemi.svg" type="image/svg+xml">
+<link rel="stylesheet" href="hemi.css">
+</head>
+<body>
+<div class="app" id="app" data-state="idle">
+
+  <aside class="side" id="side" aria-label="Hemi">
+    <div class="side-top">
+      <a class="brand" href="#top">
+        <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+        <span>Hemi</span>
+      </a>
+      <button class="icon-button" id="close-side" type="button" aria-label="Close the menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <button class="side-action" id="clear" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>New session</span>
+    </button>
+
+    <nav class="side-group" aria-label="What Hemi can do">
+      <h2>Hemi can</h2>
+      <ul>
+        <li class="skill is-ready"><span>Listen and write it down</span><small>Ready</small></li>
+        <li class="skill"><span>Know who is talking</span><small>Soon</small></li>
+        <li class="skill"><span>Build an app from your ideas</span><small>Soon</small></li>
+        <li class="skill"><span>Answer your questions</span><small>Later</small></li>
+      </ul>
+    </nav>
+
+    <nav class="side-group side-grow" aria-label="Conversations in this session">
+      <h2>This session</h2>
+      <ol class="conversations" id="conversations"></ol>
+      <p class="side-empty" id="no-conversations">Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.</p>
+    </nav>
+
+    <p class="side-foot">Runs on this Mac only. Hemi saves nothing, so closing this page forgets it all.</p>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main" id="top">
+    <header class="bar">
+      <button class="icon-button" id="open-side" type="button" aria-label="Open the menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <span class="bar-title">Hemi</span>
+      <span class="status" id="status" role="status"><i class="status-dot"></i><span id="status-text">Not listening</span></span>
+    </header>
+
+    <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <svg class="face face-big" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+        <h1>Ready when everyone is.</h1>
+        <p>Press the microphone and Hemi writes down what it hears, live.</p>
+      </div>
+      <ol class="turns" id="turns"></ol>
+      <p class="preview" id="preview" hidden></p>
+    </section>
+
+    <footer class="dock">
+      <p class="alert" id="alert" role="alert" hidden></p>
+      <form class="composer" id="composer">
+        <label class="visually-hidden" for="ask">Ask Hemi</label>
+        <input id="ask" type="text" placeholder="Asking Hemi questions comes later. For now it listens." disabled>
+        <button class="mic" id="mic" type="button" aria-pressed="false">
+          <svg class="mic-start" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
+          <svg class="mic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+          <span id="mic-label">Start listening</span>
+        </button>
+      </form>
+      <p class="dock-note">Hemi understands English for now. Sound and words stay on this Mac.</p>
+    </footer>
+  </main>
+</div>
+
+<dialog class="ask-everyone" id="agree" aria-labelledby="agree-title">
+  <form method="dialog">
+    <h2 id="agree-title">Has everyone here agreed?</h2>
+    <p>Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.</p>
+    <div class="dialog-actions">
+      <button class="button" value="no" type="submit">Not yet</button>
+      <button class="button button-main" value="yes" type="submit" id="agree-yes">Everyone agreed, start</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="hemi.js"></script>
+</body>
+</html>

@@ -4,9 +4,19 @@
 
 A small companion that listens to your conversations, knows who is speaking, remembers what matters and helps. Its main use is a group brainstorm: it credits each person's ideas, then builds a bare-bones version of what they described.
 
-**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. The two are not joined yet, because Hemi can't tell voices apart. See [the architecture](docs/architecture.md).
+**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. The two are not joined yet, because Hemi can't tell voices apart. See [the architecture](docs/architecture.md).
 
-## Listen on a Mac
+## Open Hemi's site
+
+You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Start listening**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
+
+The first start downloads the speech model (about 480 MB), and macOS asks to let Terminal use the microphone. A Terminal window stays open while Hemi runs. Close it to stop Hemi.
+
+From a terminal, `uv run hemi web` does the same.
+
+The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing. The words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
+
+## Listen in the terminal
 
 You need [uv](https://docs.astral.sh/uv/). From this folder:
 
