@@ -6,7 +6,9 @@
 <meta name="theme-color" content="#000000">
 <meta name="description" content="Hemi is a little companion that listens with your group, writes down who said what, and builds what you described.">
 <title>Hemi</title>
+<link rel="icon" href="hemi-icon.png" type="image/png" sizes="64x64">
 <link rel="icon" href="hemi.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="hemi-touch.png">
 <link rel="stylesheet" href="hemi.css">
 <link rel="stylesheet" href="intro.css">
 </head>
@@ -92,29 +94,17 @@
 
   <section class="screen" id="phone">
     <div class="scene scene-phone" aria-hidden="true">
-      <svg class="device" viewBox="0 0 300 582">
-        <defs>
-          <linearGradient id="phone-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2c2e"/><stop offset="0.5" stop-color="#1a1a1c"/><stop offset="1" stop-color="#101011"/></linearGradient>
-          <linearGradient id="phone-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a8a8e"/><stop offset="0.5" stop-color="#3a3a3d"/><stop offset="1" stop-color="#6a6a6e"/></linearGradient>
-          <radialGradient id="puck-body" cx="0.35" cy="0.28" r="0.9"><stop offset="0" stop-color="#2a2a2a"/><stop offset="0.55" stop-color="#0c0c0c"/><stop offset="1" stop-color="#000"/></radialGradient>
-          <linearGradient id="puck-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a9a9a"/><stop offset="0.45" stop-color="#2b2b2b"/><stop offset="1" stop-color="#5c5c5c"/></linearGradient>
-          <filter id="puck-shadow" x="-40%" y="-40%" width="180%" height="190%"><feGaussianBlur stdDeviation="9"/></filter>
-          <filter id="eye-glow" x="-120%" y="-60%" width="340%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
-        </defs>
-        <rect x="16" y="10" width="268" height="562" rx="44" fill="url(#phone-body)" stroke="url(#phone-edge)" stroke-width="2.5"/>
-        <rect x="36" y="30" width="104" height="104" rx="28" fill="#141415" stroke="#333336"/>
-        <circle cx="68" cy="62" r="19" fill="#050506" stroke="#3b3b3f" stroke-width="2"/><circle cx="68" cy="62" r="7" fill="#15161c"/>
-        <circle cx="108" cy="102" r="19" fill="#050506" stroke="#3b3b3f" stroke-width="2"/><circle cx="108" cy="102" r="7" fill="#15161c"/>
-        <circle cx="112" cy="56" r="6" fill="#d9d9d2" opacity="0.5"/>
-        <ellipse cx="150" cy="334" rx="110" ry="108" fill="#000" opacity="0.75" filter="url(#puck-shadow)"/>
-        <rect x="256" y="307" width="9" height="22" rx="3" fill="#3d3d3d" stroke="#6b6b6b" stroke-width="0.75"/>
-        <circle cx="150" cy="318" r="110" fill="url(#puck-body)" stroke="url(#puck-edge)" stroke-width="2"/>
-        <g class="device-eyes">
-          <g filter="url(#eye-glow)" opacity="0.55"><rect x="108.7" y="290.5" width="20.6" height="55" rx="10.3" fill="#fff"/><rect x="170.7" y="290.5" width="20.6" height="55" rx="10.3" fill="#fff"/></g>
-          <rect x="108.7" y="290.5" width="20.6" height="55" rx="10.3" fill="#fff"/><rect x="170.7" y="290.5" width="20.6" height="55" rx="10.3" fill="#fff"/>
-        </g>
-        <circle cx="101" cy="264" r="2" fill="#000" stroke="#3a3a3a" stroke-width="0.6"/><circle cx="199" cy="264" r="2" fill="#000" stroke="#3a3a3a" stroke-width="0.6"/>
-      </svg>
+      <div class="model">
+        <div class="rig">
+          <div class="slab stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <div class="slab-back"><span class="lens-block"><span class="lens"></span><span class="lens"></span><span class="lens"></span><span class="flash"></span></span><span class="puck-shadow"></span></div>
+          </div>
+          <div class="puck stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <div class="puck-face"><span class="mic-hole"></span><span class="mic-hole"></span><span class="eye"></span><span class="eye"></span></div>
+            <span class="mute"></span>
+          </div>
+        </div>
+      </div>
     </div>
     <div class="say">
       <span class="tag">Coming soon</span>
