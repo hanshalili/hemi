@@ -6,7 +6,13 @@ A small companion that listens to your conversations, knows who is speaking, rem
 
 **Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. The two are not joined yet, because Hemi can't tell voices apart. See [the architecture](docs/architecture.md).
 
-## Open Hemi's site
+## Hemi online
+
+The same page is published at https://hanshalili.github.io/hemi/ whenever `src/hemi/site/` changes on `main`. Open the link, press **Start listening** and allow the microphone. There is nothing to install.
+
+Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
+
+## Open Hemi's site on your Mac
 
 You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Start listening**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
 
@@ -14,7 +20,9 @@ The first start downloads the speech model (about 480 MB), and macOS asks to let
 
 From a terminal, `uv run hemi web` does the same.
 
-The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing. The words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
+To build an app, type or paste a conversation into the box at the bottom, one line per turn as `Name: what they said`, and press the arrow. **Try an example** fills in an invented one. Hemi shows the ideas it found and asks before it builds. The app then appears in the page, and each version is kept in a new folder under `data/builds/`. This needs Claude Code, as described under "Build an app from a conversation" below, and the typed words go to Anthropic.
+
+The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing it hears. Those words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
 
 ## Listen in the terminal
 

@@ -69,8 +69,11 @@ def _site(port: int, browser: bool) -> None:
             transcribers.append(ParakeetTranscriber())
         return microphone(_now, say), SileroDetector(), transcribers[0]
 
+    def new_folder(started: datetime) -> Path:
+        return Path("data") / "builds" / started.astimezone().strftime("%Y-%m-%d-%H%M%S")
+
     try:
-        server = site(port, open_sound)
+        server = site(port, open_sound, ClaudeCode, _now, new_folder)
     except OSError as error:
         raise AudioError(
             f"Hemi could not open its site on port {port}. It may already be open in another"

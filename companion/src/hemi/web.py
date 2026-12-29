@@ -1,8 +1,9 @@
-"""The Hemi site: a page on this computer that starts and stops listening and shows the words.
+"""The Hemi site: a page on this computer that listens, shows the words and builds apps.
 
 The site answers only on this computer and only to its own page. Words go from memory to the
 open page and nowhere else. Nothing here writes them to a file or a log, and the server keeps
-no transcript: a page that is closed or reloaded has lost what it showed.
+no transcript: a page that is closed or reloaded has lost what it showed. Building from a typed
+conversation is separate, and is in `web_builds.py`.
 """
 
 import json
@@ -10,10 +11,12 @@ import queue
 import secrets
 import threading
 from collections.abc import Callable, Iterable, Iterator
+from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
-from typing import Any, ClassVar, Literal
+from pathlib import Path
+from typing import Any, ClassVar, Literal, cast
 
 from hemi.audio import AudioError, Chunk
 from hemi.listening import (
@@ -27,8 +30,10 @@ from hemi.listening import (
 )
 from hemi.local_speech import ModelError
 from hemi.speakers import SpeakerTracker, UnknownSpeakers
+from hemi.web_builds import Builder
+from hemi.workshop import Mind
 
-type Message = dict[str, str]
+type Message = dict[str, object]
 type State = Literal["idle", "starting", "listening"]
 type Sound = tuple[Iterable[Chunk], SpeechDetector, Transcriber]
 type OpenSound = Callable[[Callable[[str], None]], Sound]
@@ -36,7 +41,8 @@ type OpenSound = Callable[[Callable[[str], None]], Sound]
 
 MAX_WAITING_MESSAGES = 1000
 KEEP_ALIVE_SECONDS = 15.0
-MAX_BODY_BYTES = 1024
+MAX_BODY_BYTES = 200_000
+"""Room for a long typed conversation, and nothing bigger."""
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/hemi.css": ("hemi.css", "text/css; charset=utf-8"),
@@ -44,6 +50,8 @@ FILES = {
     "/hemi.svg": ("hemi.svg", "image/svg+xml"),
 }
 CONTENT_SECURITY_POLICY = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+APP_SECURITY_POLICY = "frame-ancestors 'self'"
+"""A built app brings its own, stricter policy. This one only stops other sites framing it."""
 
 
 class Feed:
@@ -190,9 +198,10 @@ class Site(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, port: int, listener: Listener, feed: Feed) -> None:
+    def __init__(self, port: int, listener: Listener, builder: Builder, feed: Feed) -> None:
         super().__init__(("127.0.0.1", port), _Handler)
         self.listener = listener
+        self.builder = builder
         self.feed = feed
         self.key = secrets.token_urlsafe(32)
 
@@ -219,12 +228,18 @@ class _Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return origin is None or origin in {f"http://{name}" for name in names}
 
-    def _reply(self, status: HTTPStatus, body: bytes = b"", kind: str = "text/plain") -> None:
+    def _reply(
+        self,
+        status: HTTPStatus,
+        body: bytes = b"",
+        kind: str = "text/plain",
+        policy: str = CONTENT_SECURITY_POLICY,
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        self.send_header("Content-Security-Policy", policy)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
@@ -238,6 +253,13 @@ class _Handler(BaseHTTPRequestHandler):
             if not secrets.compare_digest(query, f"key={self.server.key}"):
                 return self._reply(HTTPStatus.FORBIDDEN)
             return self._events()
+        if path.startswith("/app/"):
+            number = path.removeprefix("/app/")
+            page = self.server.builder.page(int(number)) if number.isdecimal() else None
+            if page is None:
+                return self._reply(HTTPStatus.NOT_FOUND)
+            kind = "text/html; charset=utf-8"
+            return self._reply(HTTPStatus.OK, page.encode(), kind, APP_SECURITY_POLICY)
         if path not in FILES:
             return self._reply(HTTPStatus.NOT_FOUND)
         name, kind = FILES[path]
@@ -256,20 +278,30 @@ class _Handler(BaseHTTPRequestHandler):
             return self._reply(HTTPStatus.BAD_REQUEST)
         if not 0 <= length <= MAX_BODY_BYTES:
             return self._reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        body = self.rfile.read(length)
+        try:
+            parsed: Any = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            return self._reply(HTTPStatus.BAD_REQUEST)
+        asked = cast(dict[str, object], parsed) if isinstance(parsed, dict) else {}
         if self.path == "/api/start":
-            try:
-                asked: Any = json.loads(body or b"{}")
-            except ValueError:
-                return self._reply(HTTPStatus.BAD_REQUEST)
-            agreed = isinstance(asked, dict) and asked.get("everyone_agreed") is True  # pyright: ignore[reportUnknownMemberType]
-            if not self.server.listener.start(everyone_agreed=agreed):
+            if not self.server.listener.start(everyone_agreed=asked.get("everyone_agreed") is True):
                 return self._reply(HTTPStatus.CONFLICT, b"Everyone has to agree first.")
-            return self._reply(HTTPStatus.NO_CONTENT)
-        if self.path == "/api/stop":
+        elif self.path == "/api/stop":
             self.server.listener.stop()
-            return self._reply(HTTPStatus.NO_CONTENT)
-        self._reply(HTTPStatus.NOT_FOUND)
+        elif self.path == "/api/build":
+            text = asked.get("text")
+            agreed = asked.get("speakers_agreed") is True
+            if not isinstance(text, str) or not self.server.builder.start(text, agreed):
+                return self._reply(
+                    HTTPStatus.CONFLICT,
+                    b"Hemi builds one conversation at a time, from speakers who agreed.",
+                )
+        elif self.path == "/api/answer":
+            if not self.server.builder.answer(asked.get("yes") is True):
+                return self._reply(HTTPStatus.CONFLICT, b"Nothing is waiting for an answer.")
+        else:
+            return self._reply(HTTPStatus.NOT_FOUND)
+        self._reply(HTTPStatus.NO_CONTENT)
 
     def _events(self) -> None:
         self.send_response(HTTPStatus.OK)
@@ -281,6 +313,7 @@ class _Handler(BaseHTTPRequestHandler):
         page = self.server.feed.join()
         try:
             self._send({"type": "state", "state": self.server.listener.state})
+            self._send({"type": "build", "state": self.server.builder.state})
             while self.server.feed.has(page):
                 try:
                     self._send(page.get(timeout=KEEP_ALIVE_SECONDS))
@@ -298,7 +331,14 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
 
-def site(port: int, open_sound: OpenSound) -> Site:
+def site(
+    port: int,
+    open_sound: OpenSound,
+    new_mind: Callable[[], Mind],
+    now: Callable[[], datetime],
+    new_folder: Callable[[datetime], Path],
+) -> Site:
     """Make the site without serving it yet. Port 0 picks any free port."""
     feed = Feed()
-    return Site(port, Listener(open_sound, feed), feed)
+    builder = Builder(new_mind, feed.send, now, new_folder)
+    return Site(port, Listener(open_sound, feed), builder, feed)
