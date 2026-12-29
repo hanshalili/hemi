@@ -16,7 +16,7 @@ Each conversation Hemi hears is listed on the left. Open one to rename it, fix a
 
 **Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
 
-Above the typing box, **Chat** and **Code** show which of the two you are doing. Hemi guesses from what you type and you can tap either one to change it.
+Under the typing box, **Chat** and **Code** show which of the two you are doing. Hemi guesses from what you type and you can tap either one to change it.
 
 **Talk to Hemi** and the **Hemlings** on the left show how Hemi will hand out work: you ask Hemi, and it gives each piece to a Hemling you can follow. They are a preview with example content, and nothing is connected to them yet.
 

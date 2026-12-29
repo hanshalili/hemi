@@ -49,6 +49,8 @@ const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transpo
 if (online && !window.hemiDemo) {
   document.querySelector(".brand").href = "./";
   $("site-links").hidden = false;
+  // On a phone the same two pages are tabs along the bottom, where the strip has no room.
+  $("tab-home").hidden = $("tab-accessory").hidden = false;
 }
 const noAnswer = online
   ? "Hemi did not respond. Reload the page and try again."
@@ -721,17 +723,18 @@ const MODE_ICONS = { chat: "M5 5h14v10h-8l-4 4v-4H5z", code: "M9 8l-4 4 4 4M15 8
 const MODE_NAMES = { chat: "Chat", code: "Code" };
 
 function drawMode() {
-  // In a heard conversation typing adds to it, so there is no Chat or Code to choose.
-  $("modes").hidden = Boolean(shown);
-  const on = mode();
+  // In a heard conversation typing adds to it, so neither is on there. The two tabs stay,
+  // and a tap on one leads back to Hemi's chat in that mode.
+  const on = shown ? null : mode();
   $("mode-chat").setAttribute("aria-pressed", String(on === "chat"));
   $("mode-code").setAttribute("aria-pressed", String(on === "code"));
-  $("mode-why").textContent = chosenMode
+  $("mode-why").textContent = shown ? "" : chosenMode
     ? `You picked ${MODE_NAMES[on]}.`
     : ask.value.trim() ? `Hemi picked ${MODE_NAMES[on]}. Tap to change.` : "";
 }
 for (const name of ["chat", "code"]) {
   $(`mode-${name}`).addEventListener("click", () => {
+    if (shown) showRoom(chat);
     chosenMode = name;
     drawComposer();
     ask.focus();
@@ -932,6 +935,8 @@ $("clear").addEventListener("click", () => {
   tell("");
   app.classList.remove("menu-open");
 });
+
+$("plus").addEventListener("click", () => $("new").click());
 
 $("new").addEventListener("click", () => {
   // What Hemi hears next goes into this new conversation's successor, not the one before.
