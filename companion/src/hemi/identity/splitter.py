@@ -1,8 +1,11 @@
 """Find who speaks when inside one speech segment."""
 
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
 
 import numpy as np
+import onnxruntime  # pyright: ignore[reportMissingTypeStubs]
 from numpy.typing import NDArray
 
 from hemi.audio import SAMPLE_RATE, Samples
@@ -28,6 +31,10 @@ class Piece:
     end: int
     voices: tuple[int, ...]
     """Voice numbers, meaningful only inside this segment. More than one means overlap."""
+
+
+class Splitter(Protocol):
+    def split(self, samples: Samples) -> list[Piece]: ...
 
 
 def pieces_from_activity(active: NDArray[np.bool_], length: int, offset: int) -> list[Piece]:
@@ -65,3 +72,29 @@ def pieces_from_activity(active: NDArray[np.bool_], length: int, offset: int) ->
         for a, b, run in zip(edges, edges[1:], kept, strict=False)
         if a < b
     ]
+
+
+class VoiceSplitter:
+    """pyannote segmentation 3.0. MIT licence. Handles up to three voices in ten seconds."""
+
+    def __init__(self, model: Path) -> None:
+        options: Any = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = 1
+        self._session: Any = onnxruntime.InferenceSession(str(model), options)
+
+    def split(self, samples: Samples) -> list[Piece]:
+        pieces: list[Piece] = []
+        for number, start in enumerate(range(0, len(samples), WINDOW)):
+            window = samples[start : start + WINDOW]
+            # Voice numbers start again in each window, so keep the windows' numbers apart.
+            for piece in pieces_from_activity(self._activity(window), len(window), start):
+                voices = tuple(number * 3 + v for v in piece.voices)
+                pieces.append(Piece(piece.start, piece.end, voices))
+        return pieces
+
+    def _activity(self, window: Samples) -> NDArray[np.bool_]:
+        padded = np.zeros(WINDOW, dtype=np.float32)
+        padded[: len(window)] = window
+        scores = self._session.run(None, {"x": padded[None, None]})[0][0]
+        frames = max(1, (len(window) - FIRST_FRAME) // FRAME)
+        return SPEAKERS_IN_CLASS[np.argmax(scores[:frames], axis=1)]
