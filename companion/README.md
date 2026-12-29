@@ -16,7 +16,7 @@ Each conversation Hemi hears is listed on the left. Open one to rename it, fix a
 
 **Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
 
-The **Orchestrator** and the **Agents** on the left show how Hemi will hand out work. They are a preview with example content, and nothing is connected to them yet.
+**Talk to Hemi** and the **Hemlings** on the left show how Hemi will hand out work: you ask Hemi, and it gives each piece to a Hemling you can follow. They are a preview with example content, and nothing is connected to them yet.
 
 To start from an iPhone's Action button: in the Shortcuts app make a shortcut with **Open URLs** set to `https://hemi.computer/app?listen`, then choose it under Settings, Action Button, Shortcut. Pressing the button opens Hemi asking whether everyone agreed, and one tap starts listening.
 

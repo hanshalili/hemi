@@ -89,25 +89,25 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     )
 
     page.goto(address + "app.html")
-    expect(page.locator("#title")).to_have_text("Orchestrator")
+    expect(page.locator("#title")).to_have_text("Hemi")
     expect(page.locator("#keep")).to_have_attribute("aria-checked", "false")
-    shot("1-orchestrator")
+    shot("1-hemi")
 
     # Voices opens what the voices file provides.
     page.click("#voices")
     page.wait_for_function("window.voicesOpened === true")
 
-    # The Orchestrator and agents are a layout: they answer that nothing is connected.
+    # Talking to Hemi and the Hemlings are a layout: they answer that nothing is connected.
     page.fill("#ask", "Build what we talked about")
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
     page.click("#clear")
-    page.click("#agents button >> nth=1")
+    page.click("#hemlings button >> nth=1")
     expect(page.locator("#title")).to_have_text("Name the app")
     expect(page.locator("#turns-home")).to_contain_text("Example.")
     page.click("text=Snack Turn")
     expect(page.locator("#alert")).to_contain_text("This is an example")
-    shot("2-agent")
+    shot("2-hemling")
 
     # Listening: lines land in a conversation of their own, which can be fixed and named.
     page.click("#mic")
@@ -172,6 +172,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert "names first" in page.evaluate("localStorage.getItem('hemi.conversations')")
     assert "Snack rota" not in page.evaluate("localStorage.getItem('hemi.conversations')")
 
+    # The front page can read numbers about what is kept, without the words.
+    numbers = page.evaluate("import('./library.js').then((it) => it.summary(localStorage))")
+    assert numbers["keeping"] and numbers["conversations"] == 1 and numbers["lines"] == 1, numbers
+    assert "names first" not in str(numbers)
+
     page.reload()
     expect(page.locator("#conversations button")).to_have_count(1)
     page.click("#conversations button")
@@ -194,7 +199,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#confirm-yes")
     expect(page.locator("#conversations button")).to_have_count(0)
     assert page.evaluate("localStorage.length") == 0
-    expect(page.locator("#title")).to_have_text("Orchestrator")
+    expect(page.locator("#title")).to_have_text("Hemi")
 
     # A link for a shortcut opens ready to listen, and still asks first.
     page.goto(address + "app.html?listen")
@@ -263,15 +268,15 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "1b-hand-off.png"))
     page.click("#hand >> text=Close")
     page.click("#open-side")
-    expect(page.locator("#agents button")).to_have_count(3)
+    expect(page.locator("#hemlings button")).to_have_count(3)
     if shots:
         page.wait_for_timeout(300)
         page.screenshot(path=str(shots / "2-menu.png"))
-    page.click("#agents button >> nth=0")
+    page.click("#hemlings button >> nth=0")
     expect(page.locator("#title")).to_have_text("Build the snack rota app")
     if shots:
         page.wait_for_timeout(300)
-        page.screenshot(path=str(shots / "3-agent.png"))
+        page.screenshot(path=str(shots / "3-hemling.png"))
 
 
 if __name__ == "__main__":

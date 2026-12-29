@@ -4,7 +4,7 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
-import { AGENTS, NOT_CONNECTED, ORCHESTRATOR_EXAMPLE } from "./preview.js";
+import { HEMLINGS, HEMI_EXAMPLE, NOT_CONNECTED } from "./preview.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -43,8 +43,12 @@ const server = {
   appLink(number) { return `app/${number}`; },
 };
 const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transport : server);
-// Online, the name at the top leads back to the page that introduces Hemi.
-if (online && !window.hemiDemo) document.querySelector(".brand").href = "./";
+// Online, the name at the top and the links under it lead back to the page that introduces
+// Hemi. On the Mac there is no such page, so the links stay hidden.
+if (online && !window.hemiDemo) {
+  document.querySelector(".brand").href = "./";
+  $("site-links").hidden = false;
+}
 const noAnswer = online
   ? "Hemi did not respond. Reload the page and try again."
   : "Hemi did not answer. Is it still open in Terminal?";
@@ -63,7 +67,7 @@ const canBuild = hemi.canBuild !== false;
 const title = $("title");
 const titleEdit = $("title-edit");
 let shown = null; // the conversation on screen, or null while a room is
-let room = null; // the Orchestrator or an agent, while one is on screen
+let room = null; // Hemi's own chat or a Hemling's, while one is on screen
 let live = null; // the conversation that what Hemi hears goes into
 let liveKey = null;
 const lists = new Map(); // conversation id -> the list that shows it
@@ -156,23 +160,23 @@ function changed(conversation) {
   drawSide();
 }
 
-// Rooms: the Orchestrator and the agents. They are a layout for now, hold example content
+// Rooms: the chat with Hemi itself, and one for each Hemling it hands work to. They are a layout for now, hold example content
 // and what the visitor types into them, and are never kept.
 function makeRoom(title, tag, note) {
   const list = element("ol", "turns");
   if (note) list.append(element("li", "example-note", note));
   return { title, tag, list };
 }
-const orchestrator = makeRoom("Orchestrator", "Preview", "");
-const agents = AGENTS.map((agent) => {
+const chat = makeRoom("Hemi", "Preview", "");
+const hemlings = HEMLINGS.map((agent) => {
   const made = makeRoom(agent.title, agent.status,
-    "Example. Agents are not connected yet, so this shows how following one will look. The people and the app are made up.");
+    "Example. Hemlings are not connected yet, so this shows how following one will look. The people and the app are made up.");
   for (const turn of agent.turns) sayInRoom(made, turn);
   return made;
 });
 
 function previewOnly() {
-  tell("This is an example. Agents are not connected yet.", true, true);
+  tell("This is an example. Hemlings are not connected yet.", true, true);
 }
 
 function sayInRoom(to, turn) {
@@ -184,7 +188,7 @@ function sayInRoom(to, turn) {
     to.list.append(item);
     return;
   }
-  const card = hemiCard(to.list, "", turn.from === "agent" ? "Agent" : "Orchestrator");
+  const card = hemiCard(to.list, "", turn.from === "hemling" ? "Hemling" : "Hemi");
   card.append(element("p", "turn-text", turn.text));
   if (turn.list) card.append(list(turn.list));
   if (turn.steps) {
@@ -253,7 +257,7 @@ function listFor(conversation) {
 }
 
 function show(conversation) {
-  if (!conversation) return showRoom(orchestrator);
+  if (!conversation) return showRoom(chat);
   if (conversation !== shown) leave();
   shown = conversation;
   room = null;
@@ -295,8 +299,8 @@ function drawSide() {
     item.append(button);
     return item;
   }));
-  $("clear").toggleAttribute("aria-current", room === orchestrator);
-  $("agents").replaceChildren(...agents.map((agent) => {
+  $("clear").toggleAttribute("aria-current", room === chat);
+  $("hemlings").replaceChildren(...hemlings.map((agent) => {
     const button = element("button");
     button.type = "button";
     button.append(element("span", "", agent.title), element("small", agent.tag === "Needs you" ? "needs-you" : "", agent.tag));
@@ -694,9 +698,9 @@ function refreshSend() {
 
 // What sending does depends on what is on screen. On the Mac, typed words are a conversation
 // to build from. Online there is no building: in a conversation they are added to it, and in
-// the Orchestrator's or an agent's room they get the answer that nothing is connected yet.
+// Hemi's or a Hemling's room they get the answer that nothing is connected yet.
 function sending() {
-  if (room && room !== orchestrator) return "preview";
+  if (room && room !== chat) return "preview";
   if (canBuild) return "build";
   return shown ? "note" : "preview";
 }
@@ -706,7 +710,7 @@ function drawComposer() {
   ask.placeholder = {
     build: "Type a conversation to build, like  Ana: what if it split the bill?",
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: room === orchestrator ? "Message the Orchestrator. A preview: it is not connected yet." : "Message this agent. A preview: it is not connected yet.",
+    preview: room === chat ? "Message Hemi. A preview: it is not connected yet." : "Message this Hemling. A preview: it is not connected yet.",
   }[how];
   const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
   ask.labels[0].textContent = label;
@@ -859,7 +863,7 @@ $("composer").addEventListener("submit", (event) => {
     addTyped(ask.value, shown);
   } else {
     sayInRoom(room, { from: "you", text: ask.value.trim() });
-    sayInRoom(room, { from: room === orchestrator ? "orchestrator" : "agent", text: NOT_CONNECTED });
+    sayInRoom(room, { from: room === chat ? "hemi" : "hemling", text: NOT_CONNECTED });
     stream.classList.add("has-turns");
     stream.scrollTop = stream.scrollHeight;
   }
@@ -884,7 +888,7 @@ agreeBuild.addEventListener("close", () => {
 });
 
 $("clear").addEventListener("click", () => {
-  showRoom(orchestrator);
+  showRoom(chat);
   tell("");
   app.classList.remove("menu-open");
 });
@@ -900,12 +904,12 @@ $("new").addEventListener("click", () => {
 let exampleShown = false;
 $("example-chat").addEventListener("click", () => {
   if (!exampleShown) {
-    orchestrator.list.append(element("li", "example-note",
-      "Example. The Orchestrator is not connected yet, so this shows how asking it will look. The people and the app are made up."));
-    for (const turn of ORCHESTRATOR_EXAMPLE) sayInRoom(orchestrator, turn);
+    chat.list.append(element("li", "example-note",
+      "Example. Hemi is not connected yet, so this shows how asking it will look. The people and the app are made up."));
+    for (const turn of HEMI_EXAMPLE) sayInRoom(chat, turn);
     exampleShown = true;
   }
-  showRoom(orchestrator);
+  showRoom(chat);
 });
 
 // The voices Hemi knows, online only. Everything behind this entry is in voices.js, which is
@@ -933,6 +937,11 @@ show(null);
 // A link that ends in ?listen opens ready to listen, so a shortcut can lead straight here,
 // such as one on an iPhone's Action button. It still asks whether everyone agreed, and the
 // tap on that answer is also what lets the browser open the microphone.
+// The front page can also link straight to the voices Hemi knows, with app#voices.
+if (location.hash === "#voices" && !voices.hidden) {
+  history.replaceState(null, "", location.pathname);
+  voices.click();
+}
 if (new URLSearchParams(location.search).has("listen")) {
   history.replaceState(null, "", location.pathname);
   agree.showModal();
