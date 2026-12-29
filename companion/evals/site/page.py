@@ -164,6 +164,12 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert page.evaluate("navigator.clipboard.readText()") == prompt
     page.click("#hand >> text=Close")
 
+    # From a conversation, a tap on Chat leads back to Hemi's own chat.
+    page.click("#mode-chat")
+    expect(page.locator("#title")).to_have_text("Hemi")
+    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "true")
+    page.click("#conversations button")
+
     with page.expect_download() as download:
         page.click("#download")
     words = Path(download.value.path()).read_text()
@@ -266,19 +272,35 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
+    for tab in ("tab-home", "tab-accessory"):
+        page.evaluate(f"document.getElementById('{tab}').hidden = false")
+    # The four symbol tabs sit under the typing box, and the plus opens a new conversation.
+    box = page.locator("#composer").bounding_box()
+    tabs = page.locator("#modes").bounding_box()
+    assert box and tabs and tabs["y"] >= box["y"] + box["height"], (box, tabs)
+    expect(page.locator("#modes .tab:visible")).to_have_count(4)
+    if shots:
+        page.screenshot(path=str(shots / "0-home.png"))
+    page.click("#plus")
+    expect(page.locator("#title")).to_have_text("New conversation")
+    page.click("#open-side")
+    page.click("#clear")
     expect(page.locator("#side")).not_to_be_in_viewport()
     page.click("#mic")
     page.click("#agree-yes")
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
     expect(page.locator("#download")).to_be_in_viewport()
-    expect(page.locator("#modes")).to_be_hidden()
+    expect(page.locator("#mode-code")).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#mic")).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
-    page.evaluate("document.getElementById('site-links').hidden = false")
-    links = page.locator("#site-links a")
-    expect(links).to_have_text(["Home", "App", "Accessory"])
-    expect(links.nth(2)).to_be_in_viewport()
+    for tab in ("tab-home", "tab-accessory", "site-links"):
+        page.evaluate(f"document.getElementById('{tab}').hidden = false")
+    expect(page.locator("#site-links")).to_be_hidden()
+    expect(page.locator("#tab-home")).to_be_in_viewport()
+    expect(page.locator("#tab-accessory")).to_have_attribute("href", "accessory")
+    expect(page.locator("#tab-accessory")).to_be_in_viewport()
     expect(page.locator("#mic")).to_be_in_viewport()
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"the page is {overflow}px wider than the phone"

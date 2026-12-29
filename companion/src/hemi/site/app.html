@@ -98,8 +98,8 @@
       <div class="welcome" id="welcome">
         <svg class="face face-big" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
         <h1>Ready when everyone is.</h1>
-        <p>Press the microphone and Hemi writes down what it hears, live. <span class="local-only">Or type a conversation below and Hemi builds the app it describes.</span></p>
-        <p class="coming"><small class="tag">Preview</small> Soon you ask Hemi for work here, and it hands each piece to a Hemling, a helper you can follow on the left. <button class="link" id="example-chat" type="button">See an example</button></p>
+        <p class="welcome-how">Press the microphone and Hemi writes down what it hears, live. <span class="local-only">Or type a conversation below and Hemi builds the app it describes.</span></p>
+        <p class="coming"><span class="coming-text"><small class="tag">Preview</small> Soon you ask Hemi for work here, and it hands each piece to a Hemling, a helper you can follow on the left. </span><button class="link" id="example-chat" type="button">See an example</button></p>
       </div>
       <div class="turns-home" id="turns-home"></div>
       <p class="preview" id="preview" hidden></p>
@@ -107,18 +107,11 @@
 
     <footer class="dock">
       <p class="alert" id="alert" role="alert" hidden></p>
-      <div class="modes" id="modes" role="group" aria-label="What you are doing">
-        <button class="mode" id="mode-chat" type="button" aria-pressed="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10h-8l-4 4v-4H5z"/></svg>
-          <span>Chat</span>
-        </button>
-        <button class="mode" id="mode-code" type="button" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>
-          <span>Code</span>
-        </button>
-        <span class="mode-why" id="mode-why" role="status"></span>
-      </div>
+      <p class="mode-why" id="mode-why" role="status"></p>
       <form class="composer" id="composer">
+        <button class="plus" id="plus" type="button" aria-label="New conversation" title="New conversation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
         <label class="visually-hidden" for="ask">A conversation to build from</label>
         <textarea id="ask" rows="1" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
         <button class="send" id="send" type="submit" aria-label="Build from this conversation" disabled>
@@ -130,6 +123,24 @@
           <span id="mic-label">Start listening</span>
         </button>
       </form>
+      <nav class="tabs" id="modes" aria-label="Chat, Code and Hemi's other pages">
+        <button class="tab mode" id="mode-chat" type="button" aria-pressed="true" title="Chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10h-8l-4 4v-4H5z"/></svg>
+          <span>Chat</span>
+        </button>
+        <button class="tab mode" id="mode-code" type="button" aria-pressed="false" title="Code">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>
+          <span>Code</span>
+        </button>
+        <a class="tab site-tab" id="tab-home" href="./" title="Home" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg>
+          <span>Home</span>
+        </a>
+        <a class="tab site-tab" id="tab-accessory" href="accessory" title="Accessory" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1zM12 9a2.5 2.5 0 100 5 2.5 2.5 0 000-5z"/></svg>
+          <span>Accessory</span>
+        </a>
+      </nav>
       <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
