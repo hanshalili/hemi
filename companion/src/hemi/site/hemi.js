@@ -1,12 +1,16 @@
-// The page for Hemi's site. It keeps what it shows in this tab only, and saves nothing.
+// The page for Hemi's site. What it shows lives in this tab only, unless the visitor chooses to
+// keep conversations in this browser (see library.js). It sends words nowhere by itself.
 //
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
+import { AGENTS, NOT_CONNECTED, ORCHESTRATOR_EXAMPLE } from "./preview.js";
+import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+
 const $ = (id) => document.getElementById(id);
 const app = $("app");
 const stream = $("stream");
-const turns = $("turns");
+const home = $("turns-home");
 const preview = $("preview");
 const alertBox = $("alert");
 const mic = $("mic");
@@ -46,8 +50,23 @@ const noAnswer = online
   : "Hemi did not answer. Is it still open in Terminal?";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-let currentConversation = null;
-let conversationCount = 0;
+const day = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const shortDay = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+function ownStorage() {
+  try { return window.localStorage; } catch { return null; }
+}
+const library = new Library(hemi.canKeep ? ownStorage() : null);
+const canKeep = hemi.canKeep === true && library.available;
+const canBuild = hemi.canBuild !== false;
+
+const title = $("title");
+const titleEdit = $("title-edit");
+let shown = null; // the conversation on screen, or null while a room is
+let room = null; // the Orchestrator or an agent, while one is on screen
+let live = null; // the conversation that what Hemi hears goes into
+let liveKey = null;
+const lists = new Map(); // conversation id -> the list that shows it
 
 function setState(state) {
   app.dataset.state = state;
@@ -59,18 +78,23 @@ function setState(state) {
   mic.disabled = state === "starting";
   if (state !== "listening") showPreview("");
   if (state === "listening") tell("");
+  if (state === "idle") { live = null; drawSide(); }
 }
 
-function tell(text, notice = false) {
+let fading = 0;
+function tell(text, notice = false, brief = false) {
+  clearTimeout(fading);
   alertBox.textContent = text;
   alertBox.hidden = !text;
   alertBox.classList.toggle("is-notice", notice);
+  if (text && brief) fading = setTimeout(() => tell(""), 2500);
 }
 
 function showPreview(text) {
-  preview.textContent = text ? `${text} …` : "";
-  preview.hidden = !text;
-  if (text) stayAtBottom(true);
+  const here = text && shown === live;
+  preview.textContent = here ? `${text} …` : "";
+  preview.hidden = !here;
+  if (here) stayAtBottom(true);
 }
 
 let pinned = true;
@@ -88,67 +112,533 @@ function element(tag, className, text) {
   return node;
 }
 
-function startConversation(id, at, firstWords) {
-  currentConversation = id;
-  conversationCount += 1;
-  const anchor = `conversation-${conversationCount}`;
-  if (conversationCount > 1) {
-    turns.append(element("li", "break", `New conversation, ${clock.format(at)}`));
-  }
-  const button = element("button");
-  button.type = "button";
-  button.append(element("span", "", firstWords), element("small", "", clock.format(at)));
-  button.addEventListener("click", () => {
-    document.getElementById(anchor)?.scrollIntoView({ block: "start", behavior: "smooth" });
-    app.classList.remove("menu-open");
-  });
-  const item = element("li");
-  item.append(button);
-  $("conversations").prepend(item);
-  $("no-conversations").hidden = true;
-  return anchor;
+function icon(path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  line.setAttribute("d", path);
+  svg.append(line);
+  return svg;
 }
 
+function tool(label, path, act) {
+  const button = element("button", "icon-button turn-tool");
+  button.type = "button";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.append(icon(path));
+  button.addEventListener("click", act);
+  return button;
+}
+
+// Asks a yes or no question in the page's own dialog.
+function confirm(title, text, yes) {
+  const dialog = $("confirm");
+  $("confirm-title").textContent = title;
+  $("confirm-text").textContent = text;
+  $("confirm-yes").textContent = yes;
+  dialog.returnValue = "";
+  dialog.showModal();
+  $("confirm-no").focus();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
+  });
+}
+
+// Conversations
+
+function changed(conversation) {
+  if (conversation.kept) {
+    library.save();
+    if (library.failed) tell("This browser has no room left to keep conversations. Download the ones you need, then delete some.");
+  }
+  drawSide();
+}
+
+// Rooms: the Orchestrator and the agents. They are a layout for now, hold example content
+// and what the visitor types into them, and are never kept.
+function makeRoom(title, tag, note) {
+  const list = element("ol", "turns");
+  if (note) list.append(element("li", "example-note", note));
+  return { title, tag, list };
+}
+const orchestrator = makeRoom("Orchestrator", "Preview", "");
+const agents = AGENTS.map((agent) => {
+  const made = makeRoom(agent.title, agent.status,
+    "Example. Agents are not connected yet, so this shows how following one will look. The people and the app are made up.");
+  for (const turn of agent.turns) sayInRoom(made, turn);
+  return made;
+});
+
+function previewOnly() {
+  tell("This is an example. Agents are not connected yet.", true, true);
+}
+
+function sayInRoom(to, turn) {
+  if (turn.from === "you") {
+    const item = element("li", "turn");
+    const who = element("div", "turn-who");
+    who.append(element("span", "", "You"));
+    item.append(element("div", "turn-badge", "Y"), who, element("p", "turn-text", turn.text));
+    to.list.append(item);
+    return;
+  }
+  const card = hemiCard(to.list, "", turn.from === "agent" ? "Agent" : "Orchestrator");
+  card.append(element("p", "turn-text", turn.text));
+  if (turn.list) card.append(list(turn.list));
+  if (turn.steps) {
+    const steps = element("ul", "steps");
+    for (const [state, text] of turn.steps) {
+      const step = element("li", state);
+      step.append(element("b", "", { done: "✓", doing: "✱", todo: "○" }[state]), element("span", "", text));
+      steps.append(step);
+    }
+    card.append(steps);
+  }
+  if (turn.choices) {
+    const actions = element("div", "card-actions");
+    for (const choice of turn.choices) {
+      const button = element("button", "button", choice);
+      button.type = "button";
+      button.addEventListener("click", previewOnly);
+      actions.append(button);
+    }
+    card.append(actions);
+  }
+}
+
+function showRoom(to) {
+  leave();
+  shown = null;
+  room = to;
+  home.replaceChildren(to.list);
+  stream.classList.toggle("has-turns", to.list.children.length > 0);
+  title.textContent = to.title;
+  title.disabled = true;
+  title.removeAttribute("title");
+  $("title-tag").textContent = to.tag;
+  $("title-tag").hidden = false;
+  $("title-edit").hidden = true;
+  $("bar-actions").hidden = true;
+  showPreview("");
+  drawSide();
+  drawComposer();
+  stream.scrollTop = stream.scrollHeight;
+  pinned = true;
+}
+
+// An empty conversation that was opened and left is not worth listing.
+function leave() {
+  if (shown && !shown.turns.length && shown !== live && shown !== buildHome) {
+    lists.delete(shown.id);
+    library.remove(shown);
+  }
+}
+
+function startConversation(at) {
+  const conversation = library.start(at);
+  show(conversation);
+  return conversation;
+}
+
+function listFor(conversation) {
+  let list = lists.get(conversation.id);
+  if (!list) {
+    list = element("ol", "turns");
+    for (const turn of conversation.turns) list.append(drawTurn(conversation, turn));
+    lists.set(conversation.id, list);
+  }
+  return list;
+}
+
+function show(conversation) {
+  if (!conversation) return showRoom(orchestrator);
+  if (conversation !== shown) leave();
+  shown = conversation;
+  room = null;
+  home.replaceChildren(listFor(conversation));
+  stream.classList.add("has-turns");
+  title.textContent = conversation.title;
+  title.disabled = false;
+  title.title = "Rename this conversation";
+  title.hidden = false;
+  $("title-tag").hidden = true;
+  $("title-edit").hidden = true;
+  $("bar-actions").hidden = false;
+  showPreview("");
+  drawSide();
+  drawComposer();
+  stream.scrollTop = stream.scrollHeight;
+  pinned = true;
+}
+
+function drawSide() {
+  const query = $("search").value;
+  const all = [...library.conversations].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  const found = all.filter((conversation) => matches(conversation, query));
+  const today = new Date().toDateString();
+  $("conversations").replaceChildren(...found.map((conversation) => {
+    const button = element("button");
+    button.type = "button";
+    const began = new Date(conversation.startedAt);
+    const when = began.toDateString() === today ? clock.format(began) : shortDay.format(began);
+    const title = element("span", "", conversation.title);
+    if (conversation === live) title.prepend(element("i", "live-dot"));
+    button.append(title, element("small", "", when));
+    if (conversation === shown) button.setAttribute("aria-current", "true");
+    button.addEventListener("click", () => {
+      show(conversation);
+      app.classList.remove("menu-open");
+    });
+    const item = element("li");
+    item.append(button);
+    return item;
+  }));
+  $("clear").toggleAttribute("aria-current", room === orchestrator);
+  $("agents").replaceChildren(...agents.map((agent) => {
+    const button = element("button");
+    button.type = "button";
+    button.append(element("span", "", agent.title), element("small", agent.tag === "Needs you" ? "needs-you" : "", agent.tag));
+    if (agent === room) button.setAttribute("aria-current", "true");
+    button.addEventListener("click", () => {
+      showRoom(agent);
+      app.classList.remove("menu-open");
+    });
+    const item = element("li");
+    item.append(button);
+    return item;
+  }));
+  $("search").hidden = all.length < 4 && !query;
+  const none = $("no-conversations");
+  none.hidden = found.length > 0;
+  none.textContent = all.length
+    ? "No conversation has those words."
+    : "Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.";
+  $("conversations-title").textContent = library.keeping ? "Conversations" : "Heard this session";
+}
+$("search").addEventListener("input", drawSide);
+
 // When Hemi is not sure whose voice it is, it names nobody rather than guess.
-function nameTurn(turn, speaker) {
-  turn.querySelector(".turn-name").textContent = speaker || "Someone";
-  turn.querySelector(".turn-badge").textContent = speaker ? speaker.slice(0, 1).toUpperCase() : "?";
+function nameTurn(item, turn) {
+  const name = nameOf(turn);
+  item.querySelector(".turn-name").textContent = name;
+  item.querySelector(".turn-badge").textContent = turn.speaker ? turn.speaker.slice(0, 1).toUpperCase() : turn.note ? "✎" : "?";
+}
+
+function drawTurn(conversation, turn) {
+  const at = new Date(turn.at);
+  const item = element("li", "turn");
+  item.dataset.turn = turn.id;
+  const who = element("div", "turn-who");
+  const name = element("button", "turn-name");
+  name.type = "button";
+  name.title = "Say who this was";
+  name.addEventListener("click", () => askWho(conversation, turn));
+  const time = element("time", "", clock.format(at));
+  time.dateTime = turn.at;
+  const words = element("p", "turn-text", turn.text);
+  const tools = element("span", "turn-tools");
+  tools.append(
+    tool("Fix this line", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", () => fixLine(conversation, turn, item)),
+    tool("Delete this line", "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", () => deleteLine(conversation, turn, item)),
+  );
+  who.append(name, time, tools);
+  item.append(element("div", "turn-badge"), who, words);
+  nameTurn(item, turn);
+  return item;
+}
+
+function addLine(conversation, line) {
+  const wasPinned = pinned;
+  const turn = {
+    id: crypto.randomUUID(), at: line.at, speaker: line.speaker ?? "", text: line.text,
+    note: line.note === true, utterance: line.utterance,
+  };
+  if (!conversation.turns.length && !conversation.named) {
+    conversation.title = titleFrom(turn.text);
+    if (conversation === shown) show(conversation);
+  }
+  conversation.turns.push(turn);
+  lists.get(conversation.id)?.append(drawTurn(conversation, turn));
+  if (conversation === shown) stayAtBottom(wasPinned);
+  return turn;
+}
+
+function hear(message) {
+  if (!live || message.conversation !== liveKey) {
+    live = startConversation(new Date(message.at));
+    liveKey = message.conversation;
+  }
+  addLine(live, { at: message.at, speaker: message.speaker, text: message.text, utterance: message.id });
+  showPreview("");
+  changed(live);
 }
 
 // Names shown live are early guesses. The settled ones arrive when the conversation ends.
 function settleName(message) {
-  for (const turn of turns.children) {
-    if (turn.dataset.utterance === message.id) nameTurn(turn, message.speaker);
+  for (const conversation of library.conversations) {
+    const turn = conversation.turns.find((other) => other.utterance === message.id);
+    if (!turn || turn.renamed) continue;
+    turn.speaker = message.speaker ?? "";
+    redrawNames(conversation, [turn]);
+    changed(conversation);
   }
 }
 
-function addTurn(message) {
-  const wasPinned = pinned;
-  const at = new Date(message.at);
-  const turn = element("li", "turn");
-  if (message.conversation !== currentConversation) {
-    turn.id = startConversation(message.conversation, at, message.text);
+function redrawNames(conversation, turns) {
+  const list = lists.get(conversation.id);
+  if (!list) return;
+  for (const turn of turns) {
+    const item = [...list.children].find((child) => child.dataset.turn === turn.id);
+    if (item) nameTurn(item, turn);
   }
-  const who = element("div", "turn-who");
-  const time = element("time", "", clock.format(at));
-  time.dateTime = message.at;
-  who.append(element("span", "turn-name"), time);
-  turn.append(element("div", "turn-badge"), who, element("p", "turn-text", message.text));
-  turn.dataset.utterance = message.id;
-  nameTurn(turn, message.speaker);
-  turns.append(turn);
-  stream.classList.add("has-turns");
-  showPreview("");
-  stayAtBottom(wasPinned);
 }
+
+// Fixing what Hemi wrote
+
+function knownNames(conversation) {
+  const names = new Set();
+  for (const turn of conversation.turns) if (turn.speaker) names.add(turn.speaker);
+  for (const other of library.conversations) {
+    for (const turn of other.turns) if (turn.speaker && names.size < 12) names.add(turn.speaker);
+  }
+  return [...names];
+}
+
+function askWho(conversation, turn) {
+  const dialog = $("who");
+  const field = $("who-name");
+  field.value = turn.speaker;
+  const same = turn.speaker
+    ? conversation.turns.filter((other) => other.speaker === turn.speaker && other.note === turn.note)
+    : [turn];
+  $("who-all-row").hidden = same.length < 2;
+  $("who-all").checked = same.length > 1;
+  $("who-all-text").textContent = `Change all ${same.length} lines from ${turn.speaker}`;
+  $("who-known").replaceChildren(...knownNames(conversation).map((name) => {
+    const chip = element("button", "chip", name);
+    chip.type = "button";
+    chip.addEventListener("click", () => { field.value = name; field.focus(); });
+    return chip;
+  }));
+  dialog.returnValue = "";
+  dialog.showModal();
+  field.select();
+  dialog.addEventListener("close", () => {
+    if (dialog.returnValue !== "yes") return;
+    const targets = $("who-all").checked && same.length > 1 ? same : [turn];
+    for (const target of targets) {
+      target.speaker = field.value.trim();
+      target.renamed = true;
+      if (target.speaker) target.note = false;
+    }
+    redrawNames(conversation, targets);
+    changed(conversation);
+  }, { once: true });
+}
+
+function fixLine(conversation, turn, item) {
+  const words = item.querySelector(".turn-text");
+  if (!words) return;
+  const box = element("textarea", "turn-edit");
+  box.value = turn.text;
+  box.setAttribute("aria-label", "Fix this line");
+  let done = false;
+  const finish = (save) => {
+    if (done) return;
+    done = true;
+    const fixed = box.value.trim();
+    if (save && fixed && fixed !== turn.text) {
+      turn.text = fixed;
+      if (conversation.turns[0] === turn && !conversation.named) {
+        conversation.title = titleFrom(fixed);
+        if (conversation === shown) $("title").textContent = conversation.title;
+      }
+      changed(conversation);
+    }
+    words.textContent = turn.text;
+    box.replaceWith(words);
+  };
+  box.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); finish(true); }
+    if (event.key === "Escape") finish(false);
+  });
+  box.addEventListener("blur", () => finish(true));
+  box.addEventListener("input", () => { box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; });
+  words.replaceWith(box);
+  box.style.height = `${box.scrollHeight}px`;
+  box.focus();
+}
+
+async function deleteLine(conversation, turn, item) {
+  if (!await confirm("Delete this line?", `"${titleFrom(turn.text)}" will be gone for good.`, "Delete it")) return;
+  conversation.turns = conversation.turns.filter((other) => other !== turn);
+  item.remove();
+  // The name came from the first line, so it must not outlive it.
+  if (!conversation.named) {
+    conversation.title = conversation.turns.length ? titleFrom(conversation.turns[0].text) : "New conversation";
+    if (conversation === shown) show(conversation);
+  }
+  changed(conversation);
+}
+
+title.addEventListener("click", () => {
+  if (!shown) return;
+  titleEdit.value = shown.title;
+  title.hidden = true;
+  titleEdit.hidden = false;
+  titleEdit.select();
+});
+function renameShown(save) {
+  if (titleEdit.hidden) return;
+  const name = titleEdit.value.trim();
+  titleEdit.hidden = true;
+  if (!shown) return;
+  title.hidden = false;
+  if (save && name && name !== shown.title) {
+    shown.title = name;
+    shown.named = true;
+    changed(shown);
+  }
+  show(shown);
+}
+titleEdit.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") renameShown(true);
+  if (event.key === "Escape") renameShown(false);
+});
+titleEdit.addEventListener("blur", () => renameShown(true));
+
+const written = () => asText(shown, (at) => day.format(at), (at) => clock.format(at));
+
+$("copy").addEventListener("click", async () => {
+  if (!shown) return;
+  try {
+    await navigator.clipboard.writeText(written());
+    tell("Copied. Paste it anywhere.", true, true);
+  } catch {
+    tell("This browser did not let Hemi copy. Use Download instead.");
+  }
+});
+
+// Handing off: the conversation becomes a prompt for whichever AI the person uses. Hemi sends
+// nothing. The person copies the prompt and pastes it, after saying the speakers agreed.
+const hand = $("hand");
+const handAgreed = $("hand-agreed");
+function drawHandOff() {
+  for (const go of hand.querySelectorAll(".hand-go")) {
+    if (go.tagName === "A") go.setAttribute("aria-disabled", String(!handAgreed.checked));
+    else go.disabled = !handAgreed.checked;
+    if (go.tagName === "A") go.tabIndex = handAgreed.checked ? 0 : -1;
+  }
+}
+handAgreed.addEventListener("change", drawHandOff);
+
+$("hand-off").addEventListener("click", () => {
+  if (!shown) return;
+  if (!shown.turns.length) return tell("There is nothing in this conversation to hand off yet.", true, true);
+  $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at));
+  handAgreed.checked = false;
+  $("hand-done").hidden = true;
+  drawHandOff();
+  hand.showModal();
+  $("hand-text").scrollTop = 0;
+});
+
+for (const go of hand.querySelectorAll(".hand-go")) {
+  go.addEventListener("click", async (event) => {
+    if (!handAgreed.checked) return event.preventDefault();
+    const done = $("hand-done");
+    done.hidden = false;
+    try {
+      await navigator.clipboard.writeText($("hand-text").value);
+      done.textContent = go.tagName === "A" ? "Copied. Paste it into the chat that just opened." : "Copied. Paste it into your AI.";
+    } catch {
+      done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
+    }
+  });
+}
+
+$("download").addEventListener("click", () => {
+  if (!shown) return;
+  const link = element("a");
+  link.href = URL.createObjectURL(new Blob([written()], { type: "text/plain" }));
+  link.download = fileName(shown);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+$("delete").addEventListener("click", async () => {
+  const conversation = shown;
+  if (!conversation) return;
+  const where = conversation.kept ? "It will be deleted from this device for good." : "It will be gone for good.";
+  if (!await confirm("Delete this conversation?", where, "Delete it")) return;
+  forgetConversation(conversation);
+  library.remove(conversation);
+  show(null);
+});
+
+function forgetConversation(conversation) {
+  lists.delete(conversation.id);
+  if (conversation === live) live = null;
+  if (conversation === buildHome) buildHome = null;
+}
+
+// Keeping conversations on this device
+
+const keep = $("keep");
+function drawKeeping() {
+  keep.setAttribute("aria-checked", String(library.keeping));
+  $("side-foot").textContent = !canKeep
+    ? "Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it."
+    : library.keeping
+      ? "Sound is never saved or sent. The words of new conversations are kept in this browser, on this device only, until you delete them."
+      : "Sound and words stay on this device. Nothing is kept, so closing this page forgets it.";
+  $("agree-text").textContent = library.keeping
+    ? "Hemi will hear everyone in the room and keep the words on this device. Start only if each person knows both and said yes."
+    : "Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.";
+  $("dock-note").textContent = canBuild
+    ? "What Hemi hears stays on this device."
+    : "What Hemi hears and what you type stay on this device.";
+}
+
+keep.addEventListener("click", async () => {
+  if (!library.keeping) {
+    const yes = await confirm(
+      "Keep conversations on this device?",
+      "From now on, the words of each new conversation are saved in this browser so you can open them later. They are not sent anywhere, and sound is never saved. Tell people before you start that Hemi keeps what is said.",
+      "Keep them",
+    );
+    if (yes && !library.keep()) tell("This browser does not let Hemi keep anything. Private windows often block it.");
+    // A conversation in progress began with nothing kept, so what is heard next starts a new one.
+    if (yes) live = null;
+  } else {
+    const count = library.kept.length;
+    const yes = await confirm(
+      "Stop keeping conversations?",
+      count
+        ? `This also deletes the ${count === 1 ? "one conversation" : `${count} conversations`} kept on this device. Download any you need first.`
+        : "Nothing has been kept yet, so nothing is deleted.",
+      count ? "Stop and delete" : "Stop keeping",
+    );
+    if (yes) {
+      for (const conversation of library.kept) forgetConversation(conversation);
+      const gone = shown?.kept;
+      library.forget();
+      if (gone) show(null);
+    }
+  }
+  drawKeeping();
+  drawSide();
+});
 
 function receive(message) {
   switch (message.type) {
     case "state": setState(message.state); break;
     case "preview": showPreview(message.text); break;
-    case "heard": addTurn(message); break;
+    case "heard": hear(message); break;
     case "named": settleName(message); break;
-    case "ended": currentConversation = null; break;
+    case "ended": live = null; liveKey = null; drawSide(); break;
     case "notice": tell(message.text, true); break;
     case "build": setBuildState(message.state); break;
     case "offer": showOffer(message); break;
@@ -176,7 +666,7 @@ agree.addEventListener("close", () => {
   });
 });
 
-// Building from a typed conversation
+// Typing: a note or pasted conversation to add, and on the Mac a conversation to build from
 
 const ask = $("ask");
 const send = $("send");
@@ -193,19 +683,40 @@ Jo: Fine, no reminders.
 Noor: So names, a weekly rota, swaps and a tick. That's the plan.
 Sana: Agreed, build that.`;
 let buildState = "idle";
+let buildHome = null; // the conversation Hemi's build replies go under
 let working = null;
 
 function refreshSend() {
-  send.disabled = buildState !== "idle" || !ask.value.trim();
+  send.disabled = (sending() === "build" && buildState !== "idle") || !ask.value.trim();
 }
 
-if (hemi.canBuild === false) {
-  // Building needs Claude, which the online version has no way to reach yet.
-  ask.disabled = true;
-  ask.placeholder = "Building apps from a conversation is not online yet. Listening is.";
+// What sending does depends on what is on screen. On the Mac, typed words are a conversation
+// to build from. Online there is no building: in a conversation they are added to it, and in
+// the Orchestrator's or an agent's room they get the answer that nothing is connected yet.
+function sending() {
+  if (room && room !== orchestrator) return "preview";
+  if (canBuild) return "build";
+  return shown ? "note" : "preview";
+}
+
+function drawComposer() {
+  const how = sending();
+  ask.placeholder = {
+    build: "Type a conversation to build, like  Ana: what if it split the bill?",
+    note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
+    preview: room === orchestrator ? "Message the Orchestrator. A preview: it is not connected yet." : "Message this agent. A preview: it is not connected yet.",
+  }[how];
+  const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
+  ask.labels[0].textContent = label;
+  send.setAttribute("aria-label", label);
+  refreshSend();
+}
+
+if (!canBuild) {
   $("example").hidden = true;
   document.body.classList.add("is-online");
 }
+$("keep-row").hidden = !canKeep;
 
 function fitAsk() {
   ask.style.height = "auto";
@@ -214,7 +725,11 @@ function fitAsk() {
 }
 ask.addEventListener("input", fitAsk);
 ask.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) $("composer").requestSubmit();
+  const plain = sending() !== "build" && !event.shiftKey && !event.isComposing;
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey || plain)) {
+    event.preventDefault();
+    $("composer").requestSubmit();
+  }
 });
 
 $("example").addEventListener("click", () => {
@@ -223,17 +738,22 @@ $("example").addEventListener("click", () => {
   ask.focus();
 });
 
-function hemiTurn(className) {
-  const wasPinned = pinned;
+function hemiCard(into, className, name) {
   const turn = element("li", `turn is-hemi ${className ?? ""}`);
   const badge = element("div", "turn-badge");
   badge.append($("hemi-face").content.cloneNode(true));
   const who = element("div", "turn-who");
-  who.append(element("span", "", "Hemi"));
+  who.append(element("span", "", name));
   const card = element("div", "card");
   turn.append(badge, who, card);
-  turns.append(turn);
-  stream.classList.add("has-turns");
+  into.append(turn);
+  return card;
+}
+
+function hemiTurn(className) {
+  const wasPinned = pinned;
+  buildHome ??= shown ?? startConversation(new Date());
+  const card = hemiCard(listFor(buildHome), className, "Hemi");
   requestAnimationFrame(() => stayAtBottom(wasPinned));
   return card;
 }
@@ -257,26 +777,17 @@ function setBuildState(state) {
   }
 }
 
-function showTyped(text) {
-  turns.append(element("li", "break", "A conversation you typed"));
-  for (const line of text.split("\n")) {
-    const colon = line.indexOf(":");
-    if (!line.trim() || colon < 1) continue;
-    const name = line.slice(0, colon).trim();
-    const turn = element("li", "turn");
-    const who = element("div", "turn-who");
-    who.append(element("span", "turn-name", name));
-    turn.append(
-      element("div", "turn-badge", name.slice(0, 1).toUpperCase()),
-      who,
-      element("p", "turn-text", line.slice(colon + 1).trim()),
-    );
-    turns.append(turn);
-  }
-  stream.classList.add("has-turns");
-  currentConversation = null;
+// Puts typed words on screen as lines. A new conversation, unless one is open to add to.
+function addTyped(text, conversation) {
+  const lines = readLines(text);
+  if (!lines.length) return null;
+  const into = conversation ?? startConversation(new Date());
+  const at = new Date().toISOString();
+  for (const line of lines) addLine(into, { ...line, at });
+  changed(into);
   stream.scrollTop = stream.scrollHeight;
   pinned = true;
+  return into;
 }
 
 function list(items) {
@@ -309,7 +820,7 @@ function people(names) {
 }
 
 function showVersion(version) {
-  for (const old of turns.querySelectorAll(".app-frame")) {
+  for (const old of (buildHome ? listFor(buildHome) : home).querySelectorAll(".app-frame")) {
     old.replaceWith(element("small", "", "A newer version is below."));
   }
   const card = hemiTurn();
@@ -339,7 +850,19 @@ function showVersion(version) {
 
 $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!send.disabled) agreeBuild.showModal();
+  if (send.disabled) return;
+  const how = sending();
+  if (how === "build") return agreeBuild.showModal();
+  if (how === "note") {
+    addTyped(ask.value, shown);
+  } else {
+    sayInRoom(room, { from: "you", text: ask.value.trim() });
+    sayInRoom(room, { from: room === orchestrator ? "orchestrator" : "agent", text: NOT_CONNECTED });
+    stream.classList.add("has-turns");
+    stream.scrollTop = stream.scrollHeight;
+  }
+  ask.value = "";
+  fitAsk();
 });
 
 agreeBuild.addEventListener("close", () => {
@@ -347,7 +870,8 @@ agreeBuild.addEventListener("close", () => {
   agreeBuild.returnValue = "";
   const text = ask.value;
   // Shown first, so that Hemi's replies land underneath it.
-  showTyped(text);
+  live = null;
+  buildHome = addTyped(text, null);
   ask.value = "";
   fitAsk();
   hemi.build(text).catch(() => {
@@ -358,21 +882,44 @@ agreeBuild.addEventListener("close", () => {
 });
 
 $("clear").addEventListener("click", () => {
-  turns.replaceChildren();
-  $("conversations").replaceChildren();
-  $("no-conversations").hidden = false;
-  stream.classList.remove("has-turns");
-  currentConversation = null;
-  conversationCount = 0;
-  showPreview("");
+  showRoom(orchestrator);
   tell("");
   app.classList.remove("menu-open");
-  setBuildState(buildState);
+});
+
+$("new").addEventListener("click", () => {
+  // What Hemi hears next goes into this new conversation's successor, not the one before.
+  live = null;
+  startConversation(new Date());
+  app.classList.remove("menu-open");
+  ask.focus();
+});
+
+let exampleShown = false;
+$("example-chat").addEventListener("click", () => {
+  if (!exampleShown) {
+    orchestrator.list.append(element("li", "example-note",
+      "Example. The Orchestrator is not connected yet, so this shows how asking it will look. The people and the app are made up."));
+    for (const turn of ORCHESTRATOR_EXAMPLE) sayInRoom(orchestrator, turn);
+    exampleShown = true;
+  }
+  showRoom(orchestrator);
 });
 
 $("open-side").addEventListener("click", () => app.classList.add("menu-open"));
 $("close-side").addEventListener("click", () => app.classList.remove("menu-open"));
 $("scrim").addEventListener("click", () => app.classList.remove("menu-open"));
+
+drawKeeping();
+show(null);
+
+// A link that ends in ?listen opens ready to listen, so a shortcut can lead straight here,
+// such as one on an iPhone's Action button. It still asks whether everyone agreed, and the
+// tap on that answer is also what lets the browser open the microphone.
+if (new URLSearchParams(location.search).has("listen")) {
+  history.replaceState(null, "", location.pathname);
+  agree.showModal();
+}
 
 hemi.connect(receive, () => {
   setState("idle");
