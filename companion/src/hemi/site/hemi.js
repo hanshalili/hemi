@@ -96,6 +96,19 @@ function startConversation(id, at, firstWords) {
   return anchor;
 }
 
+// When Hemi is not sure whose voice it is, it names nobody rather than guess.
+function nameTurn(turn, speaker) {
+  turn.querySelector(".turn-name").textContent = speaker || "Someone";
+  turn.querySelector(".turn-badge").textContent = speaker ? speaker.slice(0, 1).toUpperCase() : "?";
+}
+
+// Names shown live are early guesses. The settled ones arrive when the conversation ends.
+function settleName(message) {
+  for (const turn of turns.children) {
+    if (turn.dataset.utterance === message.id) nameTurn(turn, message.speaker);
+  }
+}
+
 function addTurn(message) {
   const wasPinned = pinned;
   const at = new Date(message.at);
@@ -103,17 +116,13 @@ function addTurn(message) {
   if (message.conversation !== currentConversation) {
     turn.id = startConversation(message.conversation, at, message.text);
   }
-  // Hemi cannot tell voices apart yet, so it names nobody rather than guess.
-  const name = message.speaker || "Someone";
   const who = element("div", "turn-who");
   const time = element("time", "", clock.format(at));
   time.dateTime = message.at;
-  who.append(element("span", "", name), time);
-  turn.append(
-    element("div", "turn-badge", message.speaker ? name.slice(0, 1).toUpperCase() : "?"),
-    who,
-    element("p", "turn-text", message.text),
-  );
+  who.append(element("span", "turn-name"), time);
+  turn.append(element("div", "turn-badge"), who, element("p", "turn-text", message.text));
+  turn.dataset.utterance = message.id;
+  nameTurn(turn, message.speaker);
   turns.append(turn);
   stream.classList.add("has-turns");
   showPreview("");
@@ -125,6 +134,7 @@ function receive(message) {
     case "state": setState(message.state); break;
     case "preview": showPreview(message.text); break;
     case "heard": addTurn(message); break;
+    case "named": settleName(message); break;
     case "ended": currentConversation = null; break;
     case "notice": tell(message.text, true); break;
     case "error": tell(message.text); break;

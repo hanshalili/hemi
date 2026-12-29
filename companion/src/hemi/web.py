@@ -26,7 +26,7 @@ from hemi.listening import (
     listen,
 )
 from hemi.local_speech import ModelError
-from hemi.speakers import UnknownSpeakers
+from hemi.speakers import SpeakerTracker, UnknownSpeakers
 
 type Message = dict[str, str]
 type State = Literal["idle", "starting", "listening"]
@@ -76,21 +76,28 @@ class Feed:
                     self._pages.discard(page)
 
 
-def _message(event: Event) -> Message:
+def _messages(event: Event) -> list[Message]:
     match event:
         case Preview(text=text):
-            return {"type": "preview", "text": text}
+            return [{"type": "preview", "text": text}]
         case Heard(utterance=u):
-            return {
-                "type": "heard",
-                "id": u.id,
-                "conversation": u.conversation_id,
-                "speaker": u.person_id or "",
-                "at": u.started_at.isoformat(),
-                "text": u.text,
-            }
-        case ConversationEnded():
-            return {"type": "ended"}
+            return [
+                {
+                    "type": "heard",
+                    "id": u.id,
+                    "conversation": u.conversation_id,
+                    "speaker": u.person_id or "",
+                    "at": u.started_at.isoformat(),
+                    "text": u.text,
+                }
+            ]
+        case ConversationEnded(utterances=utterances):
+            # A name shown live was an early guess. These are the settled ones, and they can
+            # add, change or take away a name.
+            named: list[Message] = [
+                {"type": "named", "id": u.id, "speaker": u.person_id or ""} for u in utterances
+            ]
+            return [*named, {"type": "ended"}]
 
 
 def _until(chunks: Iterable[Chunk], stopped: threading.Event) -> Iterator[Chunk]:
@@ -110,8 +117,14 @@ def _until(chunks: Iterable[Chunk], stopped: threading.Event) -> Iterator[Chunk]
 class Listener:
     """Starts and stops listening for the site. Only one microphone session runs at a time."""
 
-    def __init__(self, open_sound: OpenSound, feed: Feed) -> None:
+    def __init__(
+        self,
+        open_sound: OpenSound,
+        feed: Feed,
+        new_speakers: Callable[[], SpeakerTracker] = UnknownSpeakers,
+    ) -> None:
         self._open_sound = open_sound
+        self._new_speakers = new_speakers
         self._feed = feed
         self._lock = threading.Lock()
         self._state: State = "idle"
@@ -158,9 +171,10 @@ class Listener:
                 with self._lock:
                     self._state = "listening"
                 self._tell_state()
-                events = listen(_until(chunks, stopped), detector, transcriber, UnknownSpeakers)
-                for event in events:
-                    self._feed.send(_message(event))
+                sound = _until(chunks, stopped)
+                for event in listen(sound, detector, transcriber, self._new_speakers):
+                    for message in _messages(event):
+                        self._feed.send(message)
         except (AudioError, ModelError) as error:
             # These messages are written for the owner and never contain what was heard.
             self._feed.send({"type": "error", "text": str(error)})

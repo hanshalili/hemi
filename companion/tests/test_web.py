@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from hemi.audio import CHUNK_SAMPLES, SAMPLE_RATE, AudioError, Chunk, Samples, seconds
+from hemi.speakers import SpeakerTracker, SpeakerTurn, SpeechSegment, UnknownSpeakers
 from hemi.web import Feed, Listener, Site, Sound, site
 
 START = datetime(2027, 1, 4, 12, tzinfo=UTC)
@@ -82,7 +83,19 @@ class Room:
             self.released.set()
 
 
-def listening(room: Room) -> tuple[Listener, Callable[[str], dict[str, str]]]:
+class NamesLate:
+    """Guesses a name while people talk, and settles on another when the conversation ends."""
+
+    def turns(self, segment: SpeechSegment) -> list[SpeakerTurn]:
+        return [SpeakerTurn(0, len(segment.samples), "turn 1", "ada")]
+
+    def people(self) -> dict[str, str | None]:
+        return {"turn 1": "grace"}
+
+
+def listening(
+    room: Room, new_speakers: Callable[[], SpeakerTracker] = UnknownSpeakers
+) -> tuple[Listener, Callable[[str], dict[str, str]]]:
     feed = Feed()
     page = feed.join()
 
@@ -92,7 +105,7 @@ def listening(room: Room) -> tuple[Listener, Callable[[str], dict[str, str]]]:
             if message["type"] == kind:
                 return message
 
-    return Listener(room.open, feed), next_of
+    return Listener(room.open, feed, new_speakers), next_of
 
 
 def test_the_page_shows_what_was_said() -> None:
@@ -119,6 +132,17 @@ def test_an_unrecognised_voice_is_given_no_name() -> None:
     listener.start(everyone_agreed=True)
     assert next_of("heard")["speaker"] == ""
     listener.stop()
+    listener.wait(5)
+
+
+def test_a_name_guessed_live_is_corrected_when_the_conversation_ends() -> None:
+    listener, next_of = listening(Room(), NamesLate)
+    listener.start(everyone_agreed=True)
+    heard = next_of("heard")
+    assert heard["speaker"] == "ada"
+    listener.stop()
+    settled = next_of("named")
+    assert (settled["id"], settled["speaker"]) == (heard["id"], "grace")
     listener.wait(5)
 
 
