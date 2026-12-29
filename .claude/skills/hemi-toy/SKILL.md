@@ -47,4 +47,4 @@ The toy captures and sends audio. Transcription, identity and memory run on the 
 
 - **Battery life:** measure the average current with audio streaming and the eyes lit. Hours = capacity in mAh × 0.8 ÷ average mA.
 - **Microphones:** test inside the closed shell, in a pocket, on a table and in a noisy café. Cloth and small sound holes change the result, and speaker identity must be tuned again for each shell.
-- **Safety:** use a protected lithium cell with a certified charger, and leave room for the cell to swell. A product that looks like a toy may be regulated as a children's product, so check the rules before selling it.
+- **Safety:** use a protected lithium cell with a certified charger, and leave room for the cell to swell. A product that looks like a toy may be regulated as a children's product, so check the rules before giving one to anyone, even for free.
