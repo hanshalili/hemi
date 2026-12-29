@@ -118,6 +118,17 @@ def make(voices: Voices, size: int, seed: int) -> Conversation:
         # Mostly a short pause. About one turn in four starts before the last one has ended.
         start = max(0, now + int(rng.gauss(0.25, 0.4) * SAMPLE_RATE))
         placed.append((start, turn, speaker))
+        # Sometimes another person says something short while this one is still talking.
+        others = [p for p in ready if p != speaker and waiting[p]]
+        if others and len(turn) > 2 * SAMPLE_RATE and rng.random() < 0.3:
+            other = rng.choice(others)
+            length = int(rng.uniform(0.4, 1.0) * SAMPLE_RATE)
+            aside, waiting[other][0] = waiting[other][0][:length], waiting[other][0][length:]
+            if len(waiting[other][0]) < SAMPLE_RATE // 2:
+                waiting[other].pop(0)
+            placed.append(
+                (start + rng.randrange(SAMPLE_RATE, len(turn) - len(aside)), aside, other)
+            )
         now = max(now, start + len(turn))
         last = speaker
 
