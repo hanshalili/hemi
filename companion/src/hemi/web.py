@@ -48,6 +48,8 @@ FILES = {
     "/hemi.css": ("hemi.css", "text/css; charset=utf-8"),
     "/hemi.js": ("hemi.js", "text/javascript; charset=utf-8"),
     "/hemi.svg": ("hemi.svg", "image/svg+xml"),
+    "/hemi-icon.png": ("hemi-icon.png", "image/png"),
+    "/hemi-touch.png": ("hemi-touch.png", "image/png"),
 }
 CONTENT_SECURITY_POLICY = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'"
 APP_SECURITY_POLICY = "frame-ancestors 'self'"
