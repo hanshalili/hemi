@@ -1,6 +1,23 @@
-# Hemi
+# Hemi Bitcoin
 
-Hemi is a local Bitcoin dashboard. Ghost forecast brings live price, volume, the projected path, and the scenario range into one chart panel.
+A live dashboard that forecasts the Bitcoin price 1, 2, 4 and 8 hours ahead, then checks each forecast against what really happened.
+
+**[Open the live dashboard](https://hemi.go.altare.global/)**
+
+![Hemi dashboard with sample data](docs/dashboard-demo.png)
+
+*Shown with sample data.*
+
+## How well does it work?
+
+So far the forecasts do no better than assuming the price stays the same. On December 29, 2026, the live 1-hour view showed:
+
+| Measure | Hemi | Assuming no change |
+| --- | --- | --- |
+| Average error on 64 scored live forecasts | 0.378% | 0.378% |
+| Correct direction in historical replays | 48% | n/a |
+
+The dashboard shows "No signal" until the forecasts beat that simple baseline. Saving every forecast and scoring it in public is the point of the project. This is not investment advice.
 
 ## Run locally
 
