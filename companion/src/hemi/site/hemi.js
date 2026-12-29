@@ -5,7 +5,7 @@
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
 import { AGENTS, NOT_CONNECTED, ORCHESTRATOR_EXAMPLE } from "./preview.js";
-import { Library, asText, fileName, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
 const app = $("app");
@@ -520,6 +520,44 @@ $("copy").addEventListener("click", async () => {
     tell("This browser did not let Hemi copy. Use Download instead.");
   }
 });
+
+// Handing off: the conversation becomes a prompt for whichever AI the person uses. Hemi sends
+// nothing. The person copies the prompt and pastes it, after saying the speakers agreed.
+const hand = $("hand");
+const handAgreed = $("hand-agreed");
+function drawHandOff() {
+  for (const go of hand.querySelectorAll(".hand-go")) {
+    if (go.tagName === "A") go.setAttribute("aria-disabled", String(!handAgreed.checked));
+    else go.disabled = !handAgreed.checked;
+    if (go.tagName === "A") go.tabIndex = handAgreed.checked ? 0 : -1;
+  }
+}
+handAgreed.addEventListener("change", drawHandOff);
+
+$("hand-off").addEventListener("click", () => {
+  if (!shown) return;
+  if (!shown.turns.length) return tell("There is nothing in this conversation to hand off yet.", true, true);
+  $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at));
+  handAgreed.checked = false;
+  $("hand-done").hidden = true;
+  drawHandOff();
+  hand.showModal();
+  $("hand-text").scrollTop = 0;
+});
+
+for (const go of hand.querySelectorAll(".hand-go")) {
+  go.addEventListener("click", async (event) => {
+    if (!handAgreed.checked) return event.preventDefault();
+    const done = $("hand-done");
+    done.hidden = false;
+    try {
+      await navigator.clipboard.writeText($("hand-text").value);
+      done.textContent = go.tagName === "A" ? "Copied. Paste it into the chat that just opened." : "Copied. Paste it into your AI.";
+    } catch {
+      done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
+    }
+  });
+}
 
 $("download").addEventListener("click", () => {
   if (!shown) return;

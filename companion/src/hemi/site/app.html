@@ -70,6 +70,7 @@
         <input class="title-edit" id="title-edit" type="text" maxlength="120" hidden>
       </div>
       <div class="bar-actions" id="bar-actions" hidden>
+        <button class="button button-small" id="hand-off" type="button" title="Turn this conversation into a prompt for the AI you use">Hand off</button>
         <button class="icon-button" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
         </button>
@@ -143,6 +144,25 @@
       <button class="button" value="no" type="submit" id="confirm-no">Cancel</button>
       <button class="button button-main" value="yes" type="submit" id="confirm-yes"></button>
     </div>
+  </form>
+</dialog>
+
+<dialog class="ask-everyone is-wide" id="hand" aria-labelledby="hand-title">
+  <form method="dialog">
+    <h2 id="hand-title">Hand off to your AI</h2>
+    <p>Hemi wrote this prompt from the conversation. Change anything, then paste it into the AI you use.</p>
+    <label class="visually-hidden" for="hand-text">The prompt</label>
+    <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
+    <p class="hand-note">Hemi sends nothing itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>
+    <label class="check"><input type="checkbox" id="hand-agreed"> <span>The people in this conversation agreed to that</span></label>
+    <div class="dialog-actions">
+      <button class="button" value="no" type="submit">Close</button>
+      <a class="button hand-go" href="https://gemini.google.com/app" target="_blank" rel="noopener">Copy and open Gemini</a>
+      <a class="button hand-go" href="https://chatgpt.com/" target="_blank" rel="noopener">Copy and open ChatGPT</a>
+      <a class="button hand-go" href="https://claude.ai/new" target="_blank" rel="noopener">Copy and open Claude</a>
+      <button class="button button-main hand-go" id="hand-copy" type="button">Copy</button>
+    </div>
+    <p class="hand-note" id="hand-done" role="status" hidden></p>
   </form>
 </dialog>
 

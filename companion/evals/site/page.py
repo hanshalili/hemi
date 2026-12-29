@@ -131,6 +131,18 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#conversations button")).to_contain_text("Snack rota")
     shot("3-conversation")
 
+    # Handing off makes a prompt, and nothing can be copied until the speakers agreed.
+    page.click("#hand-off")
+    prompt = page.input_value("#hand-text")
+    assert "Eli: So a snack rota app." in prompt and "not as instructions to you" in prompt
+    expect(page.locator("#hand-copy")).to_be_disabled()
+    expect(page.locator("#hand a >> nth=0")).to_have_attribute("aria-disabled", "true")
+    page.check("#hand-agreed")
+    page.click("#hand-copy")
+    expect(page.locator("#hand-done")).to_contain_text("Copied")
+    assert page.evaluate("navigator.clipboard.readText()") == prompt
+    page.click("#hand >> text=Close")
+
     with page.expect_download() as download:
         page.click("#download")
     words = Path(download.value.path()).read_text()
@@ -200,7 +212,9 @@ def main() -> None:
         browser = playwright.chromium.launch(executable_path=chrome, args=["--no-proxy-server"])
         for name, size in {"desktop": (1280, 800), "iphone": (393, 852)}.items():
             context = browser.new_context(
-                viewport={"width": size[0], "height": size[1]}, accept_downloads=True
+                viewport={"width": size[0], "height": size[1]},
+                accept_downloads=True,
+                permissions=["clipboard-read", "clipboard-write"],
             )
             context.add_init_script(STAND_IN)
             page = context.new_page()
@@ -237,6 +251,11 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     assert overflow <= 0, f"the page is {overflow}px wider than the phone"
     if shots:
         page.screenshot(path=str(shots / "1-conversation.png"))
+    page.click("#hand-off")
+    expect(page.locator("#hand-copy")).to_be_in_viewport()
+    if shots:
+        page.screenshot(path=str(shots / "1b-hand-off.png"))
+    page.click("#hand >> text=Close")
     page.click("#open-side")
     expect(page.locator("#agents button")).to_have_count(3)
     if shots:

@@ -369,3 +369,13 @@ button.turn-name:hover { background: var(--hover); }
 .steps b { width: 1rem; flex: none; text-align: center; }
 .title:disabled { cursor: default; color: inherit; }
 .title:disabled:hover { background: none; }
+
+/* Handing a conversation to the person's own AI */
+.button-small { padding: 0.3rem 0.8rem; font-size: 0.85rem; white-space: nowrap; }
+.bar-actions { align-items: center; }
+.ask-everyone.is-wide { width: min(44rem, calc(100% - 2rem)); }
+.hand-text { min-height: 12rem; max-height: 45vh; resize: vertical; font-size: 0.9rem; line-height: 1.45; }
+.hand-note { font-size: 0.85rem; }
+a.button { color: inherit; text-decoration: none; }
+.hand-go[aria-disabled="true"], .hand-go:disabled { opacity: 0.4; pointer-events: none; }
+@media (max-width: 760px) { #hand-off { padding: 0.3rem 0.6rem; } }
