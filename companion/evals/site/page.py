@@ -258,6 +258,12 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     page.evaluate(f"hear('a', 1, '{long_line}')")
     expect(page.locator("#download")).to_be_in_viewport()
     expect(page.locator("#mic")).to_be_in_viewport()
+    # Online the links to Hemi's other pages show without opening the menu.
+    page.evaluate("document.getElementById('site-links').hidden = false")
+    links = page.locator("#site-links a")
+    expect(links).to_have_text(["Home", "App", "Accessory"])
+    expect(links.nth(2)).to_be_in_viewport()
+    expect(page.locator("#mic")).to_be_in_viewport()
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"the page is {overflow}px wider than the phone"
     if shots:
