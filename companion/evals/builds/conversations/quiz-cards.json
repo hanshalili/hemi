@@ -1,0 +1,14 @@
+{
+  "ideas": [
+    {"about": ["question and", "card", "flash"], "raised_by": "eli"},
+    {"about": ["flip", "reveal"], "raised_by": "bea"},
+    {"about": ["wrong", "missed", "got it"], "raised_by": "hana", "built_on_by": ["bea"]},
+    {"about": ["deck"], "raised_by": "yuki", "built_on_by": ["noor"]},
+    {"about": ["score"], "raised_by": "omar"},
+    {"about": ["shuffle"], "raised_by": "bea"}
+  ],
+  "not_ideas": [["aloud", "out loud", "speak", "read the cards"], ["noodle"], ["206", "two hundred"]],
+  "settles_at": "Where are we eating?",
+  "first_version_has": 5,
+  "rework": false
+}
