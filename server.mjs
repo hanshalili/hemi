@@ -76,8 +76,9 @@ function checkSentiment(now) {
 
 function buildForecast(market, sentiment, now) {
   const forecaster = market.mode === 'demo' ? forecastDemo : forecastMarket;
+  const backfill = market.mode === 'demo' ? [] : archive.get('coinbase').candles;
   const result = forecaster({ ...market, now, sentiment: sentiment.score, liveQuoteAt: market.quoteAt });
-  return { ...result, forecast: addLikelyRanges(result.forecast, market.candles) };
+  return { ...result, forecast: addLikelyRanges(result.forecast, market.candles, backfill) };
 }
 
 function liveEvidence(source, now) {

@@ -45,3 +45,11 @@ test('no range is shown without a full week of history or a fresh closed candle'
   }
   assert.deepEqual(addLikelyRanges({}, bars), {});
 });
+
+test('older candles from another exchange complete a short history without replacing recent prices', () => {
+  const forecast = flatForecast(bars.at(-1).close);
+  const recent = bars.slice(-720);
+  const other = bars.slice(0, -100).map(bar => bar.time < recent[0].time ? bar : { ...bar, close: 1 });
+  assert.deepEqual(addLikelyRanges(forecast, recent, other), addLikelyRanges(forecast, bars));
+  assert.ok(Object.values(addLikelyRanges(forecast, [], bars)).every(estimate => estimate.range === undefined));
+});
