@@ -98,9 +98,24 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.wait_for_function("window.voicesOpened === true")
 
     # Talking to Hemi and the Hemlings are a layout: they answer that nothing is connected.
-    page.fill("#ask", "Build what we talked about")
+    page.fill("#ask", "What did we agree on yesterday?")
+    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#mode-why")).to_have_text("Hemi picked Chat. Tap to change.")
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
+
+    # Chat or Code: Hemi guesses from what is typed, shows its guess, and a tap overrides it.
+    page.fill("#ask", "Build what we talked about")
+    expect(page.locator("#mode-code")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#mode-why")).to_have_text("Hemi picked Code. Tap to change.")
+    page.click("#mode-chat")
+    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#mode-why")).to_have_text("You picked Chat.")
+    page.click("#mode-code")
+    page.press("#ask", "Enter")
+    expect(page.locator("#turns-home")).to_contain_text("I can't write code yet")
+    expect(page.locator(".mode-tag >> nth=1")).to_have_text("Code")
+    expect(page.locator("#mode-why")).to_have_text("")
     page.click("#clear")
     page.click("#hemlings button >> nth=1")
     expect(page.locator("#title")).to_have_text("Name the app")
@@ -257,6 +272,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
     expect(page.locator("#download")).to_be_in_viewport()
+    expect(page.locator("#modes")).to_be_hidden()
     expect(page.locator("#mic")).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
     page.evaluate("document.getElementById('site-links').hidden = false")
@@ -280,6 +296,8 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "2-menu.png"))
     page.click("#hemlings button >> nth=0")
     expect(page.locator("#title")).to_have_text("Build the snack rota app")
+    expect(page.locator("#mode-code")).to_be_in_viewport()
+    expect(page.locator("#mic")).to_be_in_viewport()
     if shots:
         page.wait_for_timeout(300)
         page.screenshot(path=str(shots / "3-hemling.png"))
