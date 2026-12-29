@@ -1,0 +1,9 @@
+{
+  "ideas": [
+    {"about": ["split", "each dish", "who had", "by item", "what each person ordered", "owe"], "raised_by": "sora", "built_on_by": ["abel", "mina"]}
+  ],
+  "not_ideas": [["lobster"]],
+  "settles_at": "Done. That's the app.",
+  "first_version_has": 3,
+  "rework": true
+}

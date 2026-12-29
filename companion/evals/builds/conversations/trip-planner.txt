@@ -1,0 +1,27 @@
+Maya: Okay so for the lake trip, can we make a little app or something so we stop losing track in the group chat?
+Sam: Yes please. Just a list of the places we might stay, that's all I want.
+Priya: A list, and then everyone can vote on each place. Like a thumbs up.
+Leo: Thumbs up only though, no thumbs down, or Sam will downvote everything.
+Sam: That is fair.
+Ana: Should it have a chat in it too?
+Maya: We already have a chat. We have four chats.
+Ana: True, forget the chat.
+Leo: What it really needs is a teleporter button so we skip the six hour drive.
+Priya: Ha. Put that in version nine.
+Sam: Can it show the price per night next to each place?
+Priya: Yeah, and then split it by how many of us are going, so I see what I pay.
+Maya: Good, price per night and what each person pays.
+Ana: Did anyone order the pizza by the way?
+Leo: Twenty minutes ago. Half mushroom.
+Ana: Nice.
+
+Maya: So that's it, right? List of places, thumbs up votes, price and each person's share.
+Sam: That's the plan.
+
+Leo: Is the mushroom half the big half?
+Ana: There is no big half, Leo.
+Priya: Oh, one more thing for the trip app. Sort the list so the place with the most votes is on top.
+Sam: Yes, most votes first.
+
+Ana: And a packing list. I always forget a towel.
+Maya: A shared packing list, sure, where you tick things off.
