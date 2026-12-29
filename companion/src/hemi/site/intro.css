@@ -92,8 +92,12 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; }
 .facts b { font-size: 1.25rem; }
 .facts span { color: var(--soft); max-width: 22rem; }
 
-.scene-toy { justify-items: end; padding-right: clamp(1rem, 12vw, 12rem); }
-.scene-toy .face { width: min(34vh, 40vw); height: auto; filter: drop-shadow(0 3rem 2.5rem #ffffff14); }
+.scene-phone { justify-items: end; padding-right: clamp(1rem, 12vw, 12rem); }
+.device { height: min(78vh, 46rem); width: auto; transform: rotate(8deg); filter: drop-shadow(0 2.5rem 3rem #ffffff12); }
+@media (prefers-reduced-motion: no-preference) {
+  .device-eyes { animation: device-blink 6s infinite; transform-box: fill-box; transform-origin: center; }
+}
+@keyframes device-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 2rem var(--gutter); color: var(--soft); }
 .foot a:hover { color: var(--ink); }
@@ -101,7 +105,10 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; }
 @media (max-width: 760px) {
   .top-links { display: none; }
   .screen { padding-top: 5rem; }
-  .scene-face, .scene-toy { justify-items: center; align-items: start; padding: 16vh 0 0; }
+  .scene-face { justify-items: center; align-items: start; padding: 16vh 0 0; }
+  #phone { flex-direction: column; align-items: stretch; justify-content: flex-end; }
+  .scene-phone { position: relative; inset: auto; justify-items: center; padding: 1rem 0 2.5rem; }
+  .device { height: min(58vh, 26rem); }
   .scene-face .face, .scene-face .ring { width: 46vw; }
   .scene-people, .scene-build { justify-content: center; justify-items: center; align-content: start; align-items: start; padding: 14vh var(--gutter) 0; }
   .scene-words { align-content: start; padding: 6rem var(--gutter) 0; }
