@@ -25,6 +25,7 @@ window.hemiDemo = {
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
   async start() { window.hemiSay({ type: "state", state: "listening" }); },
   async stop() { window.hemiSay({ type: "state", state: "idle" }); },
+  async voices() { window.voicesOpened = true; },
 };
 window.hear = (conversation, number, text) => window.hemiSay({
   type: "heard", id: `${conversation}-${number}`, conversation, speaker: "",
@@ -52,6 +53,7 @@ def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
     expect(page.locator("#keep-row")).to_be_hidden()
+    expect(page.locator("#voices")).to_be_hidden()
     page.click("#example")
     page.click("#send")
     page.click("#agree-build >> text=They agreed")
@@ -90,6 +92,10 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#title")).to_have_text("Orchestrator")
     expect(page.locator("#keep")).to_have_attribute("aria-checked", "false")
     shot("1-orchestrator")
+
+    # Voices opens what the voices file provides.
+    page.click("#voices")
+    page.wait_for_function("window.voicesOpened === true")
 
     # The Orchestrator and agents are a layout: they answer that nothing is connected.
     page.fill("#ask", "Build what we talked about")

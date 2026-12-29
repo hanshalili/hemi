@@ -906,6 +906,21 @@ $("example-chat").addEventListener("click", () => {
   showRoom(orchestrator);
 });
 
+// The voices Hemi knows, online only. Everything behind this entry is in voices.js, which is
+// loaded when it is first pressed.
+const voices = $("voices");
+voices.hidden = !(online && !window.hemiDemo) && !window.hemiDemo?.voices;
+voices.addEventListener("click", async () => {
+  app.classList.remove("menu-open");
+  try {
+    const open = window.hemiDemo?.voices ?? (await import("./voices.js")).open;
+    await open();
+  } catch (error) {
+    console.error(error);
+    tell("Hemi could not open Voices. Reload the page and try again.");
+  }
+});
+
 $("open-side").addEventListener("click", () => app.classList.add("menu-open"));
 $("close-side").addEventListener("click", () => app.classList.remove("menu-open"));
 $("scrim").addEventListener("click", () => app.classList.remove("menu-open"));
