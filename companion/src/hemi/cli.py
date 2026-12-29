@@ -8,6 +8,7 @@ from pathlib import Path
 
 from hemi.audio import AudioError, microphone, recording
 from hemi.claude import Claude
+from hemi.claude_code import ClaudeCode
 from hemi.listening import Event, Heard, Preview, listen
 from hemi.local_speech import ModelError, ParakeetTranscriber, SileroDetector, install_models
 from hemi.project import Project
@@ -68,10 +69,17 @@ def _ask_owner(offer: Offer) -> bool:
     return input("Only you can say yes. Build it? [y/N] ").strip().lower() in ("y", "yes")
 
 
-def _build(transcript: Path, out: Path | None) -> None:
+def _build(transcript: Path, out: Path | None, through: str) -> None:
     text = transcript.read_text(encoding="utf-8")
     folder = out or Path("data") / "builds" / _now().astimezone().strftime("%Y-%m-%d-%H%M%S")
-    _say("The words in this file go to Anthropic's Claude, which may keep them for 30 days.")
+    if through == "api":
+        mind = Claude()
+        _say("The words in this file go to Anthropic's API, which may keep them for 30 days.")
+    else:
+        mind = ClaudeCode()
+        _say(
+            "The words in this file go to Claude through your Claude plan and its privacy settings."
+        )
     if folder.exists():
         raise FileExistsError(f"{folder} already exists. Choose a new folder with --out.")
     projects: list[Project] = []
@@ -84,7 +92,7 @@ def _build(transcript: Path, out: Path | None) -> None:
         if result:
             _say(f"Version {result.number} is ready: {folder / 'app.html'}")
 
-    workshop = replay(text, Claude(), _ask_owner, _now(), show, _say)
+    workshop = replay(text, mind, _ask_owner, _now(), show, _say)
     if workshop.versions:
         _say(f"\nOpen {folder / 'app.html'} in a browser.")
         _say("Who thought of what is in credits.md beside it.")
@@ -100,10 +108,16 @@ def main() -> int:
     command = commands.add_parser("build", help="build the app a typed-out conversation describes")
     command.add_argument("transcript", type=Path, help="a text file of `Name: what they said`")
     command.add_argument("--out", type=Path, help="a new folder for the app (default data/builds/)")
+    command.add_argument(
+        "--through",
+        choices=["plan", "api"],
+        default="plan",
+        help="plan: Claude Code and your Claude plan, no extra charge. api: billed by use",
+    )
     args = parser.parse_args()
     try:
         if args.command == "build":
-            _build(args.transcript, args.out)
+            _build(args.transcript, args.out, args.through)
         else:
             _listen(args.file)
     except KeyboardInterrupt:

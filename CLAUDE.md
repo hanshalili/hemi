@@ -14,7 +14,7 @@ Run companion commands from `companion/`.
 - Install: `uv sync`
 - Check everything before you call work done: `uv run ruff check . && uv run pyright && uv run pytest`
 - Hear it work: `uv run hemi listen --file <16 kHz mono WAV>`. Without `--file` it uses the microphone.
-- Build from a typed conversation: `uv run hemi build evals/builds/conversations/trip-planner.txt`. It calls Claude, so it needs a key and costs money. Ask Hans before running it or `evals/builds/reading.py`.
+- Build from a typed conversation: `uv run hemi build evals/builds/conversations/trip-planner.txt`. It calls Claude through Claude Code and Hans's plan. `--through api` and `evals/builds/reading.py` are billed by use, so ask Hans before running those.
 - After changing `src/hemi/app.py`: `uv run --with playwright python evals/builds/sandbox.py`
 - One test: `uv run pytest tests/test_triage.py -k promise`
 - Dashboard tests, from the top folder: `npm test`

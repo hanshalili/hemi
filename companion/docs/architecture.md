@@ -36,7 +36,7 @@ Until a voice is matched and consent is checked, words live only in memory.
 | Speech from anyone else | Not kept | Memory only |
 | Apps Hemi built, their prompts and credits | Until the owner deletes the folder. Deleted at once if a contributor withdraws during the session | Device, `data/builds/`, not encrypted yet |
 
-Group builds send words off the device. The lines of recognised people who agreed go to Anthropic: to Claude Haiku 5.5 to follow the ideas, and the ideas go to Claude Opus 5.6 to plan and build. Opus 5.6 requires that Anthropic keeps what it is sent for 30 days.
+Group builds send words off the device. The lines of recognised people who agreed go to Anthropic: to Claude Haiku to follow the ideas, and the ideas go to Claude Opus to plan and build. Through the owner's Claude plan, the plan's privacy settings decide how long they are kept and whether they may be used to improve Claude, so check those settings before a real session. Through the API, Opus 5.6 requires that Anthropic keeps what it is sent for 30 days.
 
 Every derived memory records the utterances it came from, so deleting a person's words deletes what was built on them.
 
@@ -66,7 +66,7 @@ utterances → idea list → "the plan sounds finished" → owner says yes → H
 - **Withdrawing.** If someone withdraws during a session, their ideas go, and so does every version built with them, from memory and from disk. Hemi then offers to build again without them. Not built: withdrawing after the session ends, and recalling what was already sent to Anthropic.
 - **What the app can do.** Anyone at the table can influence the app, so its code is not trusted. It runs in a sandboxed frame under a content security policy that allows two scripts by hash and nothing else. It cannot load, send, open or navigate to anything, and cannot read the browser's storage. It saves through one function, `hemi.save`. `evals/builds/sandbox.py` tries 17 ways out in Chrome, and all were blocked on 2026-12-29.
 
-What is not measured: the parts that call Claude have never run against the real API, because the machine this was built on had no key. Tests cover the rules with a stand-in for Claude. `evals/builds/reading.py` scores the real reading model on four invented conversations of five to seven people. Run it before trusting how well Hemi hears ideas.
+What is not measured: the parts that call Claude have never had a real answer, through Claude Code or the API, because the machine this was built on was signed in to neither. Tests cover the rules with a stand-in for Claude. `evals/builds/reading.py` scores the real reading model on four invented conversations of five to seven people. Run it before trusting how well Hemi hears ideas.
 
 ## Decisions
 
@@ -89,6 +89,8 @@ All made on 2026-12-29 and open to change.
 **Hemi waits for the plan to settle, then patches.** Building while people are still deciding wastes work and builds ideas the group drops a minute later. Later ideas are bundled at a pause so that one edit covers "add a timer" and "no, make it a countdown".
 
 **The first app is one page, written in one request.** It needs no install and opens anywhere, and a page can be sealed off in a way a program on the Mac cannot. The cost is that Hemi cannot build anything with a server or an account. A coding agent in a real sandbox is the next step if the apps outgrow a page.
+
+**Two ways to reach Claude, and the free one is the default.** `claude_code.py` runs the Claude Code program with the owner's Claude plan, so nothing is billed by use. It gets no tools, keeps no history and starts in an empty folder. `claude.py` uses the API, which the toy will need when no Mac with Claude Code is nearby. Both ask the same questions, in `Prompted`. A free open model on the Mac would keep every word on the device, and is the next option to try if quality allows.
 
 **Patches are exact text edits, not a rewrite.** A rewrite can quietly change parts nobody asked about. An edit either fits the current code exactly once or is refused.
 

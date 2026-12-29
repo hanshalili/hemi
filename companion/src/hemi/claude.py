@@ -1,6 +1,7 @@
 """Ask Claude to follow a brainstorm, plan the app, write it and patch it."""
 
 import json
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 
 import anthropic
@@ -59,14 +60,14 @@ def _ideas(ideas: Mapping[str, Idea]) -> str:
     return "\n".join(_data(idea.model_dump(mode="json")) for idea in ideas.values())
 
 
-class Claude:
-    """The `Mind` a session uses. It finds its key in ANTHROPIC_API_KEY or an `ant` sign-in."""
+class Prompted(ABC):
+    """The `Mind` a session uses: what Hemi asks Claude. A subclass says how it gets there."""
 
-    def __init__(self, client: anthropic.Anthropic | None = None) -> None:
-        try:
-            self._client = client or anthropic.Anthropic()
-        except anthropic.AnthropicError as error:
-            raise ClaudeError(f"Hemi could not set up Claude. {error}") from error
+    @abstractmethod
+    def _ask[T: BaseModel](
+        self, model: str, system: str, request: str, problem: str | None, answer: type[T]
+    ) -> T:
+        """Send one question and return an answer of the given shape, or raise `BadAnswer`."""
 
     def read(self, lines: list[Line], ideas: Mapping[str, Idea], problem: str | None) -> Reading:
         said = "\n".join(_data(line.model_dump()) for line in lines)
@@ -83,11 +84,27 @@ class Claude:
         request = f"{prompt}\n<app>\n{_data(app.model_dump())}\n</app>"
         return self._ask(BUILDER, BUILD, request, problem, Patch)
 
+
+def with_problem(request: str, problem: str | None) -> str:
+    return f"{request}\n\nYour last answer could not be used: {problem}" if problem else request
+
+
+class Claude(Prompted):
+    """Claude through Anthropic's API, which is billed by use.
+
+    It finds its key in ANTHROPIC_API_KEY or an `ant` sign-in.
+    """
+
+    def __init__(self, client: anthropic.Anthropic | None = None) -> None:
+        try:
+            self._client = client or anthropic.Anthropic()
+        except anthropic.AnthropicError as error:
+            raise ClaudeError(f"Hemi could not set up Claude. {error}") from error
+
     def _ask[T: BaseModel](
         self, model: str, system: str, request: str, problem: str | None, answer: type[T]
     ) -> T:
-        if problem:
-            request += f"\n\nYour last answer could not be used: {problem}"
+        request = with_problem(request, problem)
         # A request that a safety check declines is retried on another model. Haiku has no such
         # fallback.
         falls_back = model == BUILDER

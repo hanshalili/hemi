@@ -25,13 +25,19 @@ To try a recording instead, use `uv run hemi listen --file conversation.wav` wit
 Type a conversation into a text file, one line per turn as `Name: what they said`, with a blank line wherever people paused. There are four invented ones in `evals/builds/conversations/`.
 
 ```sh
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 uv run hemi build evals/builds/conversations/trip-planner.txt
 ```
 
 When the plan sounds finished, Hemi lists the ideas and asks before it builds. The app, each version, the prompt Hemi wrote and who thought of what land in a new folder under `data/builds/`. Open `app.html` in a browser.
 
-This uses Claude through Anthropic's API, which costs money: expect well under a dollar for one conversation. The words in the file go to Anthropic, so use only conversations whose speakers agreed.
+Hemi reaches Claude through [Claude Code](https://claude.com/claude-code), so you need it installed and signed in with your Claude plan (run `claude` once). There is no charge per use, but it counts against your plan's limits, and your plan's privacy settings apply. The words in the file go to Anthropic either way, so use only conversations whose speakers agreed.
+
+To use Anthropic's API instead, which is billed by use at well under a dollar for one conversation:
+
+```sh
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+uv run hemi build --through api evals/builds/conversations/trip-planner.txt
+```
 
 ## Develop
 
