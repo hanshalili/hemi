@@ -23,7 +23,8 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; }
   font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
 }
 .top-links a { padding: 0.35rem 0; border-bottom: 1px solid transparent; }
-.top-links a:hover { border-color: var(--ink); }
+.top-links a:hover, .top-links a[aria-current="page"] { border-color: var(--ink); }
+.top-links a[aria-current="page"] { color: var(--ink); }
 .top .cta { margin-left: auto; }
 
 /* One screen, one message */
