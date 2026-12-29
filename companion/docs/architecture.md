@@ -14,8 +14,8 @@ microphone → transcription → speaker identity → consent → triage → mem
 
 | Stage | Job | Status |
 | --- | --- | --- |
-| Capture and transcription | Audio to finished `Utterance` objects | Not built |
-| Speaker identity | Match a voice to an enrolled person, on the device | Not built |
+| Capture and transcription | Audio to finished `Utterance` objects: `src/hemi/audio.py`, `local_speech.py`, `listening.py` | Built. Not yet tried on a real Mac microphone |
+| Speaker identity | Match a voice to an enrolled person, on the device: plugs into `src/hemi/speakers.py` | Not built, so every voice is "unknown" |
 | Consent | Decide what may be stored: `src/hemi/consent.py` | Rules built and tested |
 | Triage | Classify and rank a conversation: `src/hemi/triage.py` | Ranking built and tested, classifier not built |
 | Memory | Store, search and forget | Not built |
@@ -23,11 +23,13 @@ microphone → transcription → speaker identity → consent → triage → mem
 
 Until a voice is matched and consent is checked, words live only in memory.
 
+`listen` cuts sound into segments at pauses, asks the speaker tracker who spoke when, and transcribes each turn. Two minutes without speech ends a conversation. Only then are its speaker names final, so storage has to wait for `ConversationEnded`.
+
 ## What Hemi keeps
 
 | Data | Kept | Where |
 | --- | --- | --- |
-| Raw audio | Deleted within 24 hours, after a final transcription pass | Device |
+| Raw audio | Not saved today. If a final transcription pass needs it, deleted within 24 hours | Device |
 | Transcripts of consenting people | Until the owner or the speaker deletes them | Device, encrypted |
 | Summaries, facts and commitments | Same as the transcript they came from | Device, encrypted |
 | Voiceprints | Until consent ends | Device, encrypted, never sent |
@@ -52,7 +54,11 @@ All made on 2026-12-29 and open to change.
 
 **Python for the core.** The speech and speaker models we want to try have Python support, and it is quick to change. The phone app will need Swift later. The rules here are small enough to port.
 
-**Soniox for live transcription, to be tested against our own audio.** It lists $0.12 an hour for real time, labels up to 15 speakers, and says it keeps neither real-time audio nor transcripts and does not train on them. It also says real-time speaker labels are less accurate than its file-based ones. Checked 2026-12-29. FluidAudio, which runs on Apple devices, is the fallback if audio must not leave the device.
+**Transcription runs on the Mac.** This replaces the first plan, which was Soniox. NVIDIA's Parakeet TDT 0.6B v2 runs through sherpa-onnx, costs nothing, needs no account and sends no one's voice anywhere. It is English only (CC-BY-4.0); v3 of the same model covers more languages and made slightly more mistakes on our English samples. Soniox ($0.12 an hour, checked 2026-12-29) stays the option if accuracy in noisy places is not good enough, or when the toy has no Mac nearby.
+
+**Hemi listens for quieter speech than the detector's default.** Silero VAD at its default threshold of 0.5 noticed soft openings late after silence and missed some sentences completely. With 0.25 and 0.8 seconds of sound from before each detection, `evals/listening/quiet_speech.py` went from up to 13 wrong words of 32 to at most 1, except for a faint voice in louder noise, where about half the words are still wrong. The cost is that Hemi may pick up more background speech.
+
+**A pause of 0.5 seconds ends a segment.** Words are final a median of 1.1 seconds after someone stops speaking (95th percentile 2.1, from 7 utterances on a 4-core Linux machine, `evals/listening/latency.py`). Half of that median is the pause itself. Measure again on the Mac.
 
 **Voice matching runs locally.** Voiceprints are biometric data, so they should never reach a vendor. CAM++ is the first model to try. It is 29 MB and Apache-2.0.
 

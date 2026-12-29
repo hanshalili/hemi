@@ -13,6 +13,7 @@ Run companion commands from `companion/`.
 
 - Install: `uv sync`
 - Check everything before you call work done: `uv run ruff check . && uv run pyright && uv run pytest`
+- Hear it work: `uv run hemi listen --file <16 kHz mono WAV>`. Without `--file` it uses the microphone.
 - One test: `uv run pytest tests/test_triage.py -k promise`
 - Dashboard tests, from the top folder: `npm test`
 
