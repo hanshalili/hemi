@@ -15,6 +15,7 @@ Run companion commands from `companion/`.
 - Check everything before you call work done: `uv run ruff check . && uv run pyright && uv run pytest`
 - Hear it work: `uv run hemi listen --file <16 kHz mono WAV>`. Without `--file` it uses the microphone.
 - One test: `uv run pytest tests/test_triage.py -k promise`
+- Speaker accuracy, after any change in `src/hemi/identity/`: see `companion/evals/speakers/README.md`. It needs a large download, so it does not run in CI.
 - Dashboard tests, from the top folder: `npm test`
 
 ## Rules that shape the companion

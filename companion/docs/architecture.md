@@ -15,7 +15,7 @@ microphone → transcription → speaker identity → consent → triage → mem
 | Stage | Job | Status |
 | --- | --- | --- |
 | Capture and transcription | Audio to finished `Utterance` objects: `src/hemi/audio.py`, `local_speech.py`, `listening.py` | Built. Not yet tried on a real Mac microphone |
-| Speaker identity | Match a voice to an enrolled person, on the device: plugs into `src/hemi/speakers.py` | Not built, so every voice is "unknown" |
+| Speaker identity | Match a voice to an enrolled person, on the device: `src/hemi/identity/` | Built and measured on public recordings. Not yet connected to `hemi listen`, because voiceprints have nowhere to be kept |
 | Consent | Decide what may be stored: `src/hemi/consent.py` | Rules built and tested |
 | Triage | Classify and rank a conversation: `src/hemi/triage.py` | Ranking built and tested, classifier not built |
 | Memory | Store, search and forget | Not built |
@@ -60,7 +60,11 @@ All made on 2026-12-29 and open to change.
 
 **A pause of 0.5 seconds ends a segment.** Words are final a median of 1.1 seconds after someone stops speaking (95th percentile 2.1, from 7 utterances on a 4-core Linux machine, `evals/listening/latency.py`). Half of that median is the pause itself. Measure again on the Mac.
 
-**Voice matching runs locally.** Voiceprints are biometric data, so they should never reach a vendor. CAM++ is the first model to try. It is 29 MB and Apache-2.0.
+**Voice matching runs locally.** Voiceprints are biometric data, so they should never reach a vendor. The model is CAM++ from 3D-Speaker, 29 MB and Apache-2.0. It was as accurate as the larger models we compared and about three times faster.
+
+**Hemi follows voices window by window, and settles names when the conversation ends.** It describes the voice four times a second and finds the likeliest path through the voices it has met. A voice is named only when it is close to one voiceprint and clearly ahead of the next, so Hemi says "not sure" often. On 100 speakers it was never tuned on, in groups of five and seven with strangers talking nearby, 93% of the names it gave were right and it named 51% of known people's speech. On two real meetings of four people through one table microphone the figures were 97% and 74%. `evals/speakers/README.md` has the full results, their limits and what did not work.
+
+**A model that splits speech by voice is not used.** pyannote's segmentation model missed many changes of speaker in a group and took background strangers for a second speaker. Removing it changed no result.
 
 **SQLite for memory.** One encrypted file on the owner's device, with full-text and vector search. Nothing to host, and easy to back up or destroy.
 
