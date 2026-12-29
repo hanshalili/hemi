@@ -1,3 +1,40 @@
+import { Library } from "./library.js";
+
+// "Your Hemi": numbers counted from conversations this visitor chose to keep in this browser.
+// Reading only. Nothing is written and no request is made.
+const glance = document.querySelector("#yours");
+if (glance) {
+  let storage = null;
+  try { storage = window.localStorage; } catch { storage = null; }
+  const library = new Library(storage);
+  const kept = library.kept;
+  const people = new Set();
+  let words = 0;
+  let minutes = 0;
+  for (const conversation of kept) {
+    const last = conversation.turns[conversation.turns.length - 1];
+    minutes += Math.max(0, Date.parse(last.at) - Date.parse(conversation.startedAt)) / 60000;
+    for (const turn of conversation.turns) {
+      words += turn.text.split(/\s+/).filter(Boolean).length;
+      if (turn.speaker) people.add(turn.speaker.toLowerCase());
+    }
+  }
+  const tell = (name, value) => {
+    const place = glance.querySelector(`[data-stat="${name}"]`);
+    if (place) place.textContent = value;
+  };
+  const count = (value) => Math.round(value).toLocaleString();
+  tell("conversations", count(kept.length));
+  tell("minutes", count(minutes));
+  tell("words", count(words));
+  tell("people", count(people.size));
+  if (!kept.length) {
+    tell("status", library.keeping
+      ? "Keeping is on, and no conversation has been kept in this browser yet."
+      : "Nothing is kept in this browser yet. Turn on keeping in the app and your numbers appear here.");
+  }
+}
+
 // Shows one accessory feature at a time while the visitor scrolls through the features section.
 // Without this script, or with reduced motion, the section is a plain list.
 const section = document.querySelector(".scrolly");
