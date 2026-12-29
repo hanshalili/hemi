@@ -186,7 +186,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; }
 .scrolly[data-step="2"] .puck { transform: translateZ(calc(var(--mm) * 30)); }
 .scrolly[data-step="2"] .puck-shadow { opacity: 0.25; transform: scale(1.2); }
 .scrolly[data-step="3"] .rig { transform: rotateX(8deg) rotateY(14deg) rotateZ(-2deg) scale(1.12); }
-.scrolly[data-step="3"] .eye:first-child { transform: scale(0.9); box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 10) calc(var(--mm) * 3) #fff; }
+.scrolly[data-step="3"] .eye { transform: scale(0.9); box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 10) calc(var(--mm) * 3) #fff; }
 .scrolly[data-step="4"] .rig { transform: rotateX(10deg) rotateY(-36deg) rotateZ(4deg); }
 .scrolly[data-step="4"] .eye { background: #3a3a3a; box-shadow: none; }
 .scrolly[data-step="4"] .mute { background: #e0782f; box-shadow: 0 0 calc(var(--mm) * 4) #e0782f; }
