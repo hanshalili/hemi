@@ -1,0 +1,15 @@
+Abel: After dinner we always argue about the tip. Can we make a tip calculator?
+Mina: Sure. You type the bill and pick a percentage.
+Farid: Fifteen, eighteen or twenty, as buttons.
+Abel: And it shows the tip and the total.
+Lena: Fine by me.
+Mina: That's all it needs. Bill, three buttons, tip and total.
+Abel: Done. That's the app.
+
+Sora: Honestly, the tip isn't the fight. The fight is who had what.
+Lena: That's true. Farid had the lobster.
+Farid: One time.
+Sora: So forget the tip calculator. Make it split the bill by what each person ordered instead.
+Abel: Oh. Yeah, that's the real problem. You add each dish and who had it.
+Mina: And it tells each person what they owe. I'm in, do that instead.
+Lena: Agreed, by item, not a tip calculator.

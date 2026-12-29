@@ -1,0 +1,282 @@
+/* Layout: a fixed sidebar, one centred column of turns, and the composer docked below it.
+   The colours and type are the Hemi dashboard's: one dark theme, greys and the system font.
+   Red is used only to say "listening". */
+:root {
+  --paper: #212121;
+  --side: #171717;
+  --raised: #262626;
+  --hover: #303030;
+  --line: #383838;
+  --ink: #f0f0f0;
+  --soft: #ababab;
+  --head: #000000;
+  --eye: #ffffff;
+  --live: #e29b9b;
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --column: 46rem;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* The face */
+.face { width: 1.75rem; height: 1.75rem; flex: none; }
+.face-head { fill: var(--head); stroke: var(--eye); stroke-width: 1; }
+.face-eye { fill: var(--eye); transform-box: fill-box; transform-origin: center; }
+.face-big { width: 5rem; height: 5rem; }
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.12); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .face-eye { animation: blink 5s infinite; }
+  [data-state="listening"] .face-eye { animation-duration: 2.6s; }
+}
+
+/* Frame */
+.app { display: flex; height: 100%; }
+.side {
+  width: 17rem; flex: none;
+  display: flex; flex-direction: column; gap: 1.25rem;
+  padding: 0.875rem 0.75rem;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.side-top { display: flex; align-items: center; justify-content: space-between; }
+.brand {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.25rem 0.5rem;
+  color: inherit; text-decoration: none;
+  font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em;
+  border-radius: 0.5rem;
+}
+.icon-button {
+  display: grid; place-items: center;
+  width: 2.25rem; height: 2.25rem;
+  background: none; border: 0; border-radius: 0.5rem;
+}
+.icon-button:hover, .side-action:hover { background: var(--hover); }
+svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.icon-button svg, .side-action svg, .mic svg { width: 1.25rem; height: 1.25rem; }
+#close-side, #open-side { display: none; }
+
+.side-action {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.55rem 0.6rem;
+  background: none; border: 0; border-radius: 0.6rem;
+  text-align: left; font-weight: 600;
+}
+.side-group { display: flex; flex-direction: column; gap: 0.35rem; }
+.side-grow { flex: 1; }
+.side-group h2 {
+  padding: 0 0.6rem;
+  font-size: 0.78rem; font-weight: 600; color: var(--soft);
+}
+.skill, .conversations button {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.92rem;
+}
+.skill { color: var(--soft); }
+.skill small { font-size: 0.72rem; flex: none; }
+.skill.is-ready { color: var(--ink); }
+.skill.is-ready small {
+  padding: 0.05rem 0.45rem;
+  background: var(--ink); color: var(--paper);
+  border-radius: 1rem; font-weight: 600;
+}
+.conversations button { background: none; border: 0; text-align: left; }
+.conversations button:hover { background: var(--hover); }
+.conversations span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversations small { color: var(--soft); flex: none; font-variant-numeric: tabular-nums; }
+.side-empty, .side-foot { padding: 0 0.6rem; font-size: 0.82rem; color: var(--soft); }
+.scrim { display: none; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bar {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+.bar-title { font-weight: 700; display: none; }
+.status {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line); border-radius: 2rem;
+  font-size: 0.85rem; color: var(--soft);
+}
+.status-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--soft); }
+[data-state="listening"] .status { color: var(--live); border-color: var(--live); font-weight: 600; }
+[data-state="listening"] .status-dot { background: var(--live); }
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-state="listening"] .status-dot, [data-state="starting"] .status-dot { animation: pulse 1.4s infinite; }
+}
+
+/* What Hemi heard */
+.stream {
+  flex: 1; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column;
+  padding: 0.5rem 1rem 1.5rem;
+}
+.stream > * { width: 100%; max-width: var(--column); margin-inline: auto; }
+.welcome {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  text-align: center;
+}
+.welcome h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.02em; text-wrap: balance; }
+.welcome p { color: var(--soft); max-width: 26rem; }
+.has-turns .welcome { display: none; }
+.turns { display: flex; flex-direction: column; gap: 1.1rem; }
+.turn { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.2rem 0.75rem; }
+.turn-badge {
+  grid-row: span 2;
+  display: grid; place-items: center;
+  width: 2.25rem; height: 2.25rem;
+  border-radius: 50%;
+  background: var(--raised); border: 1px solid var(--line);
+  font-size: 0.8rem; font-weight: 700; color: var(--soft);
+}
+.turn-who { display: flex; align-items: baseline; gap: 0.6rem; font-size: 0.85rem; font-weight: 600; }
+.turn-who time { font-weight: 400; color: var(--soft); font-variant-numeric: tabular-nums; }
+.turn-text { font-size: 1.05rem; overflow-wrap: anywhere; }
+.break {
+  display: flex; align-items: center; gap: 0.75rem;
+  font-size: 0.8rem; color: var(--soft);
+}
+.break::before, .break::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.preview {
+  margin-top: 1.1rem; padding-left: 3rem;
+  font-size: 1.05rem; color: var(--soft); overflow-wrap: anywhere;
+}
+
+/* The composer */
+.dock { padding: 0 1rem 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.dock > * { width: 100%; max-width: var(--column); margin-inline: auto; }
+.composer {
+  display: flex; align-items: flex-end; gap: 0.5rem;
+  padding: 0.45rem 0.45rem 0.45rem 1.1rem;
+  background: var(--raised);
+  border: 1px solid var(--line); border-radius: 1.75rem;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+.composer textarea {
+  flex: 1; min-width: 0;
+  max-height: 40vh; padding: 0.6rem 0; resize: none;
+  background: none; border: 0; outline: 0;
+  font: inherit; color: inherit; line-height: 1.4;
+}
+.composer textarea::placeholder { color: var(--soft); opacity: 1; }
+.send {
+  flex: none;
+  display: grid; place-items: center;
+  width: 2.6rem; height: 2.6rem;
+  background: var(--hover); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 50%;
+}
+.send:hover:not(:disabled) { background: var(--line); }
+.send:disabled { opacity: 0.4; cursor: default; }
+.send svg { width: 1.25rem; height: 1.25rem; }
+.link { padding: 0; background: none; border: 0; color: var(--ink); text-decoration: underline; font-size: inherit; }
+
+/* What Hemi says back */
+.turn-badge .face { width: 2.25rem; height: 2.25rem; }
+.is-hemi .turn-badge { border: 0; background: none; }
+.is-working .turn-text { color: var(--soft); }
+.card { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.card ul { display: flex; flex-direction: column; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }
+.card small { color: var(--soft); overflow-wrap: anywhere; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.card-actions .button:disabled { opacity: 0.5; cursor: default; }
+.app-frame {
+  width: 100%; height: min(32rem, 60vh);
+  background: #fff;
+  border: 1px solid var(--line); border-radius: 0.9rem;
+}
+.card a { color: var(--ink); }
+.card summary { cursor: pointer; color: var(--soft); font-size: 0.92rem; }
+.card details ul { margin-top: 0.5rem; font-size: 0.92rem; }
+.mic {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1.05rem 0.6rem 0.85rem;
+  background: var(--ink); color: var(--paper);
+  border: 0; border-radius: 2rem;
+  font-weight: 700;
+}
+.mic:hover { opacity: 0.86; }
+.mic:disabled { opacity: 0.5; cursor: progress; }
+.mic-stop { display: none; }
+.mic-stop rect { fill: currentColor; }
+[data-state="listening"] .mic { background: var(--live); color: var(--side); }
+[data-state="listening"] .mic-start { display: none; }
+[data-state="listening"] .mic-stop { display: block; }
+.dock-note { text-align: center; font-size: 0.78rem; color: var(--soft); }
+.alert {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--live); border-radius: 0.9rem;
+  color: var(--ink); font-size: 0.92rem;
+}
+.alert.is-notice { border-color: var(--line); color: var(--soft); }
+[hidden] { display: none !important; }
+
+/* Asking first */
+.ask-everyone {
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  background: var(--raised); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 1.25rem;
+}
+.ask-everyone::backdrop { background: rgb(0 0 0 / 0.5); }
+.ask-everyone h2 { font-size: 1.25rem; letter-spacing: -0.01em; }
+.ask-everyone p { margin-top: 0.5rem; color: var(--soft); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1.25rem; }
+.button {
+  padding: 0.6rem 1rem;
+  background: none; border: 1px solid var(--line); border-radius: 2rem;
+  font-weight: 600;
+}
+.button-main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* Phones: the sidebar becomes a drawer */
+@media (max-width: 760px) {
+  #close-side, #open-side { display: grid; }
+  .bar-title { display: inline; }
+  .side {
+    position: fixed; inset: 0 auto 0 0; z-index: 2;
+    width: min(18rem, 86vw);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .menu-open .side { transform: none; }
+  .menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 1; background: rgb(0 0 0 / 0.45); }
+  .mic span { display: none; }
+  .mic { padding: 0.7rem; }
+  .preview { padding-left: 0; }
+}
+
+/* The online version cannot build yet */
+.is-online .local-only { display: none; }
+.is-online #skill-build { color: var(--soft); }
+.is-online #skill-build small { background: none; color: var(--soft); padding: 0; font-weight: 400; }
+.composer textarea:disabled { cursor: not-allowed; }

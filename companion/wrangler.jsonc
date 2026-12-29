@@ -1,0 +1,9 @@
+// Hemi's site on Cloudflare: plain files, no server code. It is its own project, separate from
+// anything else in the account. Deploy from this folder with `npx wrangler deploy`.
+{
+  "name": "hemi",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./src/hemi/site"
+  }
+}

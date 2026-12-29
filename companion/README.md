@@ -4,9 +4,27 @@
 
 A small companion that listens to your conversations, knows who is speaking, remembers what matters and helps. Its main use is a group brainstorm: it credits each person's ideas, then builds a bare-bones version of what they described.
 
-**Status: listening.** Hemi turns live conversation into text on your Mac. It can tell enrolled voices apart in tests on public recordings ([results](evals/speakers/README.md)), but that is not connected to live listening yet. It can't remember or act yet. The rules for consent, importance and permissions are built and tested. See [the architecture](docs/architecture.md).
+**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. Hemi can tell enrolled voices apart in tests on public recordings ([results](evals/speakers/README.md)), but that is not connected to listening yet, so the two are not joined. See [the architecture](docs/architecture.md).
 
-## Listen on a Mac
+## Hemi online
+
+The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open its link, press **Start listening** and allow the microphone. There is nothing to install.
+
+Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
+
+## Open Hemi's site on your Mac
+
+You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Start listening**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
+
+The first start downloads the speech model (about 480 MB), and macOS asks to let Terminal use the microphone. A Terminal window stays open while Hemi runs. Close it to stop Hemi.
+
+From a terminal, `uv run hemi web` does the same.
+
+To build an app, type or paste a conversation into the box at the bottom, one line per turn as `Name: what they said`, and press the arrow. **Try an example** fills in an invented one. Hemi shows the ideas it found and asks before it builds. The app then appears in the page, and each version is kept in a new folder under `data/builds/`. This needs Claude Code, as described under "Build an app from a conversation" below, and the typed words go to Anthropic.
+
+The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing it hears. Those words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
+
+## Listen in the terminal
 
 You need [uv](https://docs.astral.sh/uv/). From this folder:
 
@@ -19,6 +37,25 @@ The first run downloads the speech model (about 480 MB). macOS then asks to let 
 Hemi understands English for now. Sound and words stay on the Mac, and Hemi saves neither. The words do stay in the terminal window until you clear it, and macOS can restore that text when it reopens the window. Tell the people around you before you start.
 
 To try a recording instead, use `uv run hemi listen --file conversation.wav` with a 16 kHz, mono, 16-bit WAV file.
+
+## Build an app from a conversation
+
+Type a conversation into a text file, one line per turn as `Name: what they said`, with a blank line wherever people paused. There are four invented ones in `evals/builds/conversations/`.
+
+```sh
+uv run hemi build evals/builds/conversations/trip-planner.txt
+```
+
+When the plan sounds finished, Hemi lists the ideas and asks before it builds. The app, each version, the prompt Hemi wrote and who thought of what land in a new folder under `data/builds/`. Open `app.html` in a browser.
+
+Hemi reaches Claude through [Claude Code](https://claude.com/claude-code), so you need it installed and signed in with your Claude plan (run `claude` once). There is no charge per use, but it counts against your plan's limits, and your plan's privacy settings apply. The words in the file go to Anthropic either way, so use only conversations whose speakers agreed.
+
+To use Anthropic's API instead, which is billed by use at well under a dollar for one conversation:
+
+```sh
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+uv run hemi build --through api evals/builds/conversations/trip-planner.txt
+```
 
 ## Develop
 

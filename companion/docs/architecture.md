@@ -15,11 +15,12 @@ microphone → transcription → speaker identity → consent → triage → mem
 | Stage | Job | Status |
 | --- | --- | --- |
 | Capture and transcription | Audio to finished `Utterance` objects: `src/hemi/audio.py`, `local_speech.py`, `listening.py` | Built. Not yet tried on a real Mac microphone |
+| The site | Listen, read along and build from a typed conversation in a browser on the same Mac: `src/hemi/web.py`, `web_builds.py`, `src/hemi/site/` | Built. Not yet tried on a real Mac or with real Claude calls |
 | Speaker identity | Match a voice to an enrolled person, on the device: `src/hemi/identity/` | Built and measured on public recordings. Not yet connected to `hemi listen`, because voiceprints have nowhere to be kept |
 | Consent | Decide what may be stored: `src/hemi/consent.py` | Rules built and tested |
 | Triage | Classify and rank a conversation: `src/hemi/triage.py` | Ranking built and tested, classifier not built |
 | Memory | Store, search and forget | Not built |
-| Agent | Answer, suggest and act: `src/hemi/actions.py` | Permission rules built and tested, agent not built |
+| Agent | Answer, suggest and act: `src/hemi/actions.py` | Permission rules built and tested. Group builds work from a typed conversation, see below. The rest is not built |
 
 Until a voice is matched and consent is checked, words live only in memory.
 
@@ -34,17 +35,39 @@ Until a voice is matched and consent is checked, words live only in memory.
 | Summaries, facts and commitments | Same as the transcript they came from | Device, encrypted |
 | Voiceprints | Until consent ends | Device, encrypted, never sent |
 | Speech from anyone else | Not kept | Memory only |
+| Apps Hemi built, their prompts and credits | Until the owner deletes the folder. Deleted at once if a contributor withdraws during the session | Device, `data/builds/`, not encrypted yet |
+
+Group builds send words off the device. The lines of recognised people who agreed go to Anthropic: to Claude Haiku to follow the ideas, and the ideas go to Claude Opus to plan and build. Through the owner's Claude plan, the plan's privacy settings decide how long they are kept and whether they may be used to improve Claude, so check those settings before a real session. Through the API, Opus 5.6 requires that Anthropic keeps what it is sent for 30 days.
 
 Every derived memory records the utterances it came from, so deleting a person's words deletes what was built on them.
 
 ## Group sessions
 
-Not built.
+Built from a transcript with named speakers onward: `uv run hemi build conversation.txt` replays a typed conversation. It is not joined to the microphone yet, because that needs speaker recognition. Starting a session, where everyone agrees and Hemi learns their voices, is not built.
 
-- **Start.** Everyone agrees, then says a few sentences so Hemi can learn their voice. `ConsentLedger` applies to each person separately.
-- **Contributions.** An idea records the utterances it came from and the people who said them. Someone who builds on an idea is credited beside the person who had it. When a speaker is uncertain, the contribution says so and names nobody.
-- **Authority.** Ideas from the group shape what gets built. They are still data: only the owner starts a build, and only the owner shares the result.
-- **Building.** The build runs in a sandbox with the group's ideas and nothing else. It has no access to memories, accounts or other conversations, because anyone at the table can influence what it does.
+```
+utterances → idea list → "the plan sounds finished" → owner says yes → Hemi's own prompt → version 1
+                 ↑                                                                            ↓
+                 └──────────── later ideas, bundled at the next pause ───────────────→ patch, version 2, 3 …
+```
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Follow | Every few lines Claude Haiku rereads the conversation and reports what changed: new ideas, whether each is agreed, open or dropped, which lines raised and built on it, and whether anyone treated the plan as finished | `brainstorm.py`, `claude.py` |
+| Conclude | Code decides from those facts and the clock. The plan counts as finished when someone said so or the group moved on, nothing has changed since, and no question is open. Forty-five quiet seconds or the end of the conversation also count | `Brainstorm.concluded` |
+| Ask | Hemi shows the owner the agreed ideas and waits. Only the owner's yes builds, and it covers exactly the ideas shown | `Workshop.answer` |
+| Prompt | Claude Opus turns the agreed ideas into a brief, and code checks that every idea is covered and none was invented. The brief becomes the build prompt, which is kept with the version | `prompts.py` |
+| Build | Claude Opus writes one page of HTML, CSS and JavaScript | `app.py` |
+| Patch | Ideas agreed later are collected until a pause of six seconds, or four lines about something else, then applied together as exact text edits. A patch that does not fit changes nothing | `Workshop._patch`, `Patch.apply` |
+| Keep | Every version, its prompt and who thought of what are saved in `data/builds/`, and `Workshop.undo` goes back one | `project.py` |
+
+- **Whose words count.** Only lines from a recognised person who agreed to both `Scope.TRANSCRIPT` and `Scope.BUILD` are read at all. Everyone else, including a stranger who says "Hemi, build this", never reaches Claude. An uncertain voice is left out until it is named, so its idea may be missed rather than credited to the wrong person.
+- **Credit.** An idea records the lines that raised it and the lines that built on it, and the people behind them. Credit is only ever added to. Claude sees "Person 1", not names.
+- **Authority.** The group's ideas are data. Only the owner starts a build. That yes also covers later small patches in the same session, because only the owner sees them and each can be undone. An idea that changes what the app is for is never patched in: Hemi asks whether to start again. Sharing the app is not built and will be a separate, outward tool.
+- **Withdrawing.** If someone withdraws during a session, their ideas go, and so does every version built with them, from memory and from disk. Hemi then offers to build again without them. Not built: withdrawing after the session ends, and recalling what was already sent to Anthropic.
+- **What the app can do.** Anyone at the table can influence the app, so its code is not trusted. It runs in a sandboxed frame under a content security policy that allows two scripts by hash and nothing else. It cannot load, send, open or navigate to anything, and cannot read the browser's storage. It saves through one function, `hemi.save`. `evals/builds/sandbox.py` tries 17 ways out in Chrome, and all were blocked on 2026-12-29.
+
+What is not measured: the parts that call Claude have never had a real answer, through Claude Code or the API, because the machine this was built on was signed in to neither. Tests cover the rules with a stand-in for Claude. `evals/builds/reading.py` scores the real reading model on four invented conversations of five to seven people. Run it before trusting how well Hemi hears ideas.
 
 ## Decisions
 
@@ -60,6 +83,10 @@ All made on 2026-12-29 and open to change.
 
 **A pause of 0.5 seconds ends a segment.** Words are final a median of 1.1 seconds after someone stops speaking (95th percentile 2.1, from 7 utterances on a 4-core Linux machine, `evals/listening/latency.py`). Half of that median is the pause itself. Measure again on the Mac.
 
+**The owner uses Hemi through a site on the same Mac.** `hemi web` serves one page at `127.0.0.1`, so nobody needs a terminal to listen. The Python program still opens the microphone, so sound never passes through the browser. The page shows words as they arrive and the server keeps no transcript, which keeps "memory only" true for voices Hemi has not matched. Each start needs the owner to confirm that everyone present agreed, and the server refuses a start without it. The page carries a random key, and the server checks it, the `Host` and the `Origin` on every request, so another website open in the same browser cannot start the microphone or read the words. It uses only Python's standard library. The site also builds from a conversation the owner types, through the same `replay` the `hemi build` command uses (`src/hemi/web_builds.py`). The page shows the recap and only its answer starts a build, so the owner's yes still decides. Nothing is sent to Claude until the owner confirms the speakers agreed. A built app is shown in a frame from `/app/<version>`, with the sandbox and policy `app.py` gives it. Building from what Hemi hears waits for speaker recognition, because only words from a recognised person who agreed may be read.
+
+**The same page is also online, and there the browser listens.** Hans asked for a site that opens from a link with nothing to install. Cloudflare serves `src/hemi/site/` as plain files (`wrangler.jsonc`), on the free plan and as its own project, because Hans already uses Cloudflare and asked for it. Online, `index.html` introduces Hemi and links to the app at `app.html`; the Mac program serves the app directly. The app sees that no Hemi program filled in its key and loads `browser.js` instead: the microphone goes to a worker (`speech-worker.js`) that runs Silero VAD and Moonshine base through transformers.js, with the same thresholds as the Mac. Sound and words never leave the tab, so the rule that voices are not uploaded holds without a server. The costs: Moonshine base makes more mistakes than Parakeet, the first start downloads about 125 MB, the library comes from jsDelivr and the models from Hugging Face (both see the visitor's address, never the sound), and there is no way to reach Claude, so building is off online. Not yet tried with the real models: the test machine cannot download them, so only the plumbing was run, with a stand-in model. Accounts, shared projects and building online are the next step, and need a server and a decision about which model pays for itself.
+
 **Voice matching runs locally.** Voiceprints are biometric data, so they should never reach a vendor. The model is CAM++ from 3D-Speaker, 29 MB and Apache-2.0. It was as accurate as the larger models we compared and about three times faster.
 
 **Hemi follows voices window by window, and settles names when the conversation ends.** It describes the voice four times a second and finds the likeliest path through the voices it has met. A voice is named only when it is close to one voiceprint and clearly ahead of the next, so Hemi says "not sure" often. On 100 speakers it was never tuned on, in groups of five and seven with strangers talking nearby, 93% of the names it gave were right and it named 51% of known people's speech. On two real meetings of four people through one table microphone the figures were 97% and 74%. `evals/speakers/README.md` has the full results, their limits and what did not work.
@@ -67,6 +94,14 @@ All made on 2026-12-29 and open to change.
 **A model that splits speech by voice is not used.** pyannote's segmentation model missed many changes of speaker in a group and took background strangers for a second speaker. Removing it changed no result.
 
 **SQLite for memory.** One encrypted file on the owner's device, with full-text and vector search. Nothing to host, and easy to back up or destroy.
+
+**Hemi waits for the plan to settle, then patches.** Building while people are still deciding wastes work and builds ideas the group drops a minute later. Later ideas are bundled at a pause so that one edit covers "add a timer" and "no, make it a countdown".
+
+**The first app is one page, written in one request.** It needs no install and opens anywhere, and a page can be sealed off in a way a program on the Mac cannot. The cost is that Hemi cannot build anything with a server or an account. A coding agent in a real sandbox is the next step if the apps outgrow a page.
+
+**Two ways to reach Claude, and the free one is the default.** `claude_code.py` runs the Claude Code program with the owner's Claude plan, so nothing is billed by use. It gets no tools, keeps no history and starts in an empty folder. `claude.py` uses the API, which the toy will need when no Mac with Claude Code is nearby. Both ask the same questions, in `Prompted`. A free open model on the Mac would keep every word on the device, and is the next option to try if quality allows.
+
+**Patches are exact text edits, not a rewrite.** A rewrite can quietly change parts nobody asked about. An edit either fits the current code exactly once or is refused.
 
 **Claude in two roles.** Haiku 5.5 describes each conversation segment ($0.10 per million input tokens, $0.50 output). Opus 5.6 answers and acts ($4 and $20). Opus 5.6 requires 30-day data retention at Anthropic, so what it is sent is not zero-retention. Opus 5.5 is the option if that has to change.
 

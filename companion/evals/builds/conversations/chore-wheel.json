@@ -1,0 +1,13 @@
+{
+  "ideas": [
+    {"about": ["chore"], "raised_by": "rosa", "built_on_by": ["tomas"]},
+    {"about": ["rotat", "monday", "each week", "every week"], "raised_by": "kit"},
+    {"about": ["done", "tick", "complete"], "raised_by": "imani", "built_on_by": ["tomas"]},
+    {"about": ["name", "housemate", "people in the house", "members"], "raised_by": "dev"},
+    {"about": ["swap", "trade"], "raised_by": "tomas"}
+  ],
+  "not_ideas": [["leaderboard", "shame", "skipped"], ["email", "landlord"], ["oat milk"]],
+  "settles_at": "I think that's everything.",
+  "first_version_has": 4,
+  "rework": false
+}

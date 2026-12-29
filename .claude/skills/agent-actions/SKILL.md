@@ -18,12 +18,16 @@ The microphone hears everyone, including strangers, televisions and people who w
 
 ## Building for a group
 
-Everyone at the table can influence a build, so treat the ideas as untrusted content.
+Everyone at the table can influence a build, so treat the ideas as untrusted content. `companion/src/hemi/workshop.py` runs a session, and `companion/docs/architecture.md` explains each step.
 
 - The owner starts the build. A guest asking for one is `Origin.OVERHEARD`.
-- Run it in a sandbox that receives only this session's ideas: no memories, accounts, secrets or other conversations.
+- The owner's yes covers the ideas they were shown, plus small patches later in the session. A change to what the app is for needs a new yes.
+- Claude reports facts about the conversation, and `Brainstorm` decides when the plan has settled. To change when Hemi offers to build, change the code, not the prompt.
+- Check every answer from Claude in code and send the reason back once if it fails: `BadAnswer` and `_ask`.
+- The build receives only this session's ideas: no memories, accounts, secrets or other conversations.
+- The app runs sealed in `App.page`. After any change there, run `evals/builds/sandbox.py`, and add a probe for any new way out you think of.
 - Building is `PRIVATE`. Publishing, deploying or sending the result is `OUTWARD`, so make that a separate tool.
-- Keep the link from each part of the result to the ideas and people behind it.
+- Keep the link from each part of the result to the ideas and people behind it. When someone withdraws, what was built from their words goes too.
 
 ## Watch for
 
