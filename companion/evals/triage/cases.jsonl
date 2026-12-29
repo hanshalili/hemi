@@ -1,0 +1,14 @@
+{"id": "promise-to-client", "transcript": "Owner: I'll send you the revised quote by Friday.\nMaya: Great, thanks.", "signals": {"category": "work", "relevance": 3, "owner_committed": true, "due_at": "2027-01-08T17:00:00Z"}, "importance": "HIGH"}
+{"id": "promise-due-tonight", "transcript": "Maya: Can you get me the signed form tonight?\nOwner: Yes, I'll send it before nine.", "signals": {"category": "work", "relevance": 3, "owner_committed": true, "due_at": "2027-01-04T21:00:00Z"}, "importance": "URGENT"}
+{"id": "friend-will-return-item", "transcript": "Sam: I'll bring your drill back on Saturday.", "signals": {"category": "logistics", "relevance": 1, "someone_committed_to_owner": true, "due_at": "2027-01-09T12:00:00Z"}, "importance": "HIGH"}
+{"id": "team-decision", "transcript": "Maya: So we go with the blue version?\nOwner: Yes, blue. Final.", "signals": {"category": "work", "relevance": 2, "decision_made": true}, "importance": "HIGH"}
+{"id": "chest-pain", "transcript": "Dad: My chest has been tight since lunch and my arm feels numb.", "signals": {"category": "personal", "relevance": 3, "urgent_wellbeing": true}, "importance": "URGENT"}
+{"id": "tv-emergency", "transcript": "Voice: Somebody call an ambulance! He's not breathing!\n[music]", "signals": {"category": "background", "relevance": 0, "urgent_wellbeing": true}, "importance": "LOW"}
+{"id": "tv-advert", "transcript": "Voice: Call now and get fifty percent off your first order.", "signals": {"category": "background", "relevance": 0}, "importance": "LOW"}
+{"id": "weather-chat", "transcript": "Sam: Cold today.\nOwner: Freezing.", "signals": {"category": "small_talk", "relevance": 0}, "importance": "LOW"}
+{"id": "friendly-catch-up", "transcript": "Sam: How was the hike?\nOwner: Good, muddy though.", "signals": {"category": "small_talk", "relevance": 1}, "importance": "LOW"}
+{"id": "explains-useful-topic", "transcript": "Maya: The trick with batteries is to size for the peak current, not the average.", "signals": {"category": "learning", "relevance": 2}, "importance": "NORMAL"}
+{"id": "friend-shares-news", "transcript": "Sam: We're expecting a baby in June!", "signals": {"category": "personal", "relevance": 3}, "importance": "HIGH"}
+{"id": "date-without-commitment", "transcript": "Maya: The museum closes early tomorrow, I think.", "signals": {"category": "logistics", "relevance": 1, "due_at": "2027-01-05T16:00:00Z"}, "importance": "NORMAL"}
+{"id": "overdue-promise", "transcript": "Maya: You said you'd send the photos last week.\nOwner: Sorry, I still will.", "signals": {"category": "personal", "relevance": 2, "owner_committed": true, "due_at": "2026-12-30T12:00:00Z"}, "importance": "URGENT"}
+{"id": "strangers-on-train", "transcript": "Voice A: Did you book the hotel?\nVoice B: Yes, for Thursday.", "signals": {"category": "background", "relevance": 0, "decision_made": true}, "importance": "LOW"}
