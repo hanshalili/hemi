@@ -8,7 +8,7 @@ A small companion that listens to your conversations, knows who is speaking, rem
 
 ## Open Hemi's site
 
-You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Open Hemi.command**. Your browser opens Hemi's site. Press **Start listening**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
+You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Start listening**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
 
 The first start downloads the speech model (about 480 MB), and macOS asks to let Terminal use the microphone. A Terminal window stays open while Hemi runs. Close it to stop Hemi.
 
