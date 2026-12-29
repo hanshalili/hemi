@@ -12,6 +12,12 @@ Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudfla
 
 Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
 
+Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Turn on **Keep conversations on this device** to find them again after closing the page; they are saved in that browser only, and turning it off deletes them. Tell people before you start that Hemi keeps what is said.
+
+The **Orchestrator** and the **Agents** on the left show how Hemi will hand out work. They are a preview with example content, and nothing is connected to them yet.
+
+To start from an iPhone's Action button: in the Shortcuts app make a shortcut with **Open URLs** set to `https://hemi.computer/app?listen`, then choose it under Settings, Action Button, Shortcut. Pressing the button opens Hemi asking whether everyone agreed, and one tap starts listening.
+
 ## Open Hemi's site on your Mac
 
 You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Start listening**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.

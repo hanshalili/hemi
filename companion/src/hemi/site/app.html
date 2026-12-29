@@ -27,28 +27,34 @@
     </div>
 
     <button class="side-action" id="clear" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      <span>New session</span>
+      <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+      <span>Orchestrator</span>
     </button>
 
-    <nav class="side-group" aria-label="What Hemi can do">
-      <h2>Hemi can</h2>
-      <ul>
-        <li class="skill is-ready"><span>Listen and write it down</span><small>Ready</small></li>
-        <li class="skill is-ready" id="skill-build"><span>Build an app from a typed conversation</span><small>Ready</small></li>
-        <li class="skill"><span>Know who is talking</span><small>Soon</small></li>
-        <li class="skill"><span>Build from what it hears</span><small>Soon</small></li>
-        <li class="skill"><span>Answer your questions</span><small>Later</small></li>
-      </ul>
+    <nav class="side-group" aria-label="Agents">
+      <h2>Agents <small class="tag">Preview</small></h2>
+      <ol class="conversations" id="agents"></ol>
     </nav>
 
-    <nav class="side-group side-grow" aria-label="Conversations in this session">
-      <h2>This session</h2>
+    <nav class="side-group side-grow" aria-label="Conversations">
+      <h2><span id="conversations-title">Heard this session</span>
+        <button class="icon-button mini" id="new" type="button" aria-label="New conversation" title="New conversation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </h2>
+      <label class="visually-hidden" for="search">Search conversations</label>
+      <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
       <ol class="conversations" id="conversations"></ol>
       <p class="side-empty" id="no-conversations">Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.</p>
     </nav>
 
-    <p class="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
+    <div class="keep" id="keep-row" hidden>
+      <button class="switch" id="keep" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Keep conversations on this device</span>
+      </button>
+    </div>
+    <p class="side-foot" id="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -57,7 +63,23 @@
       <button class="icon-button" id="open-side" type="button" aria-label="Open the menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
-      <span class="bar-title">Hemi</span>
+      <div class="bar-title" id="bar-title">
+        <button class="title" id="title" type="button"></button>
+        <small class="tag" id="title-tag" hidden></small>
+        <label class="visually-hidden" for="title-edit">The name of this conversation</label>
+        <input class="title-edit" id="title-edit" type="text" maxlength="120" hidden>
+      </div>
+      <div class="bar-actions" id="bar-actions" hidden>
+        <button class="icon-button" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
+        </button>
+        <button class="icon-button" id="download" type="button" aria-label="Download this conversation as a text file" title="Download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+        </button>
+        <button class="icon-button" id="delete" type="button" aria-label="Delete this conversation" title="Delete">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
+        </button>
+      </div>
       <span class="status" id="status" role="status"><i class="status-dot"></i><span id="status-text">Not listening</span></span>
     </header>
 
@@ -65,9 +87,10 @@
       <div class="welcome" id="welcome">
         <svg class="face face-big" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
         <h1>Ready when everyone is.</h1>
-        <p>Press the microphone and Hemi writes down what it hears, live. Or type a conversation below and Hemi builds the app it describes.</p>
+        <p>Press the microphone and Hemi writes down what it hears, live. <span class="local-only">Or type a conversation below and Hemi builds the app it describes.</span></p>
+        <p class="coming"><small class="tag">Preview</small> Soon you ask the Orchestrator for work here, and it hands each piece to an agent you can follow on the left. <button class="link" id="example-chat" type="button">See an example</button></p>
       </div>
-      <ol class="turns" id="turns"></ol>
+      <div class="turns-home" id="turns-home"></div>
       <p class="preview" id="preview" hidden></p>
     </section>
 
@@ -85,7 +108,7 @@
           <span id="mic-label">Start listening</span>
         </button>
       </form>
-      <p class="dock-note">What Hemi hears stays on this device. <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
+      <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
 </div>
@@ -93,7 +116,7 @@
 <dialog class="ask-everyone" id="agree" aria-labelledby="agree-title">
   <form method="dialog">
     <h2 id="agree-title">Has everyone here agreed?</h2>
-    <p>Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.</p>
+    <p id="agree-text">Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.</p>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Not yet</button>
       <button class="button button-main" value="yes" type="submit" id="agree-yes">Everyone agreed, start</button>
@@ -108,6 +131,31 @@
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Not yet</button>
       <button class="button button-main" value="yes" type="submit">They agreed, read it</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="ask-everyone" id="confirm" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button class="button" value="no" type="submit" id="confirm-no">Cancel</button>
+      <button class="button button-main" value="yes" type="submit" id="confirm-yes"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="ask-everyone" id="who" aria-labelledby="who-title">
+  <form method="dialog">
+    <h2 id="who-title">Who said this?</h2>
+    <label class="visually-hidden" for="who-name">Their name</label>
+    <input class="field" id="who-name" type="text" maxlength="60" placeholder="A name, or leave empty for Someone" autocomplete="off">
+    <div class="chips" id="who-known"></div>
+    <label class="check" id="who-all-row" hidden><input type="checkbox" id="who-all"> <span id="who-all-text"></span></label>
+    <div class="dialog-actions">
+      <button class="button" value="no" type="submit">Cancel</button>
+      <button class="button button-main" value="yes" type="submit">Save</button>
     </div>
   </form>
 </dialog>

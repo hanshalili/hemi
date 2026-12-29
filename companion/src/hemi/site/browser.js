@@ -42,6 +42,8 @@ function ears() {
 
 export const transport = {
   canBuild: false,
+  // Words can be kept in this browser, when the visitor chooses that.
+  canKeep: true,
 
   connect(onMessage) {
     receive = onMessage;
