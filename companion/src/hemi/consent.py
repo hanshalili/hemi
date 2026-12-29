@@ -14,6 +14,8 @@ from hemi.models import Model, Utterance
 class Scope(StrEnum):
     TRANSCRIPT = "transcript"
     VOICEPRINT = "voiceprint"
+    BUILD = "build"
+    """Their words may go to Claude, which works out the group's ideas and builds from them."""
 
 
 class Consent(Model):

@@ -19,7 +19,7 @@ microphone → transcription → speaker identity → consent → triage → mem
 | Consent | Decide what may be stored: `src/hemi/consent.py` | Rules built and tested |
 | Triage | Classify and rank a conversation: `src/hemi/triage.py` | Ranking built and tested, classifier not built |
 | Memory | Store, search and forget | Not built |
-| Agent | Answer, suggest and act: `src/hemi/actions.py` | Permission rules built and tested, agent not built |
+| Agent | Answer, suggest and act: `src/hemi/actions.py` | Permission rules built and tested. Group builds work from a typed conversation, see below. The rest is not built |
 
 Until a voice is matched and consent is checked, words live only in memory.
 
@@ -34,17 +34,39 @@ Until a voice is matched and consent is checked, words live only in memory.
 | Summaries, facts and commitments | Same as the transcript they came from | Device, encrypted |
 | Voiceprints | Until consent ends | Device, encrypted, never sent |
 | Speech from anyone else | Not kept | Memory only |
+| Apps Hemi built, their prompts and credits | Until the owner deletes the folder. Deleted at once if a contributor withdraws during the session | Device, `data/builds/`, not encrypted yet |
+
+Group builds send words off the device. The lines of recognised people who agreed go to Anthropic: to Claude Haiku 5.5 to follow the ideas, and the ideas go to Claude Opus 5.6 to plan and build. Opus 5.6 requires that Anthropic keeps what it is sent for 30 days.
 
 Every derived memory records the utterances it came from, so deleting a person's words deletes what was built on them.
 
 ## Group sessions
 
-Not built.
+Built from a transcript with named speakers onward: `uv run hemi build conversation.txt` replays a typed conversation. It is not joined to the microphone yet, because that needs speaker recognition. Starting a session, where everyone agrees and Hemi learns their voices, is not built.
 
-- **Start.** Everyone agrees, then says a few sentences so Hemi can learn their voice. `ConsentLedger` applies to each person separately.
-- **Contributions.** An idea records the utterances it came from and the people who said them. Someone who builds on an idea is credited beside the person who had it. When a speaker is uncertain, the contribution says so and names nobody.
-- **Authority.** Ideas from the group shape what gets built. They are still data: only the owner starts a build, and only the owner shares the result.
-- **Building.** The build runs in a sandbox with the group's ideas and nothing else. It has no access to memories, accounts or other conversations, because anyone at the table can influence what it does.
+```
+utterances → idea list → "the plan sounds finished" → owner says yes → Hemi's own prompt → version 1
+                 ↑                                                                            ↓
+                 └──────────── later ideas, bundled at the next pause ───────────────→ patch, version 2, 3 …
+```
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Follow | Every few lines Claude Haiku rereads the conversation and reports what changed: new ideas, whether each is agreed, open or dropped, which lines raised and built on it, and whether anyone treated the plan as finished | `brainstorm.py`, `claude.py` |
+| Conclude | Code decides from those facts and the clock. The plan counts as finished when someone said so or the group moved on, nothing has changed since, and no question is open. Forty-five quiet seconds or the end of the conversation also count | `Brainstorm.concluded` |
+| Ask | Hemi shows the owner the agreed ideas and waits. Only the owner's yes builds, and it covers exactly the ideas shown | `Workshop.answer` |
+| Prompt | Claude Opus turns the agreed ideas into a brief, and code checks that every idea is covered and none was invented. The brief becomes the build prompt, which is kept with the version | `prompts.py` |
+| Build | Claude Opus writes one page of HTML, CSS and JavaScript | `app.py` |
+| Patch | Ideas agreed later are collected until a pause of six seconds, or four lines about something else, then applied together as exact text edits. A patch that does not fit changes nothing | `Workshop._patch`, `Patch.apply` |
+| Keep | Every version, its prompt and who thought of what are saved in `data/builds/`, and `Workshop.undo` goes back one | `project.py` |
+
+- **Whose words count.** Only lines from a recognised person who agreed to both `Scope.TRANSCRIPT` and `Scope.BUILD` are read at all. Everyone else, including a stranger who says "Hemi, build this", never reaches Claude. An uncertain voice is left out until it is named, so its idea may be missed rather than credited to the wrong person.
+- **Credit.** An idea records the lines that raised it and the lines that built on it, and the people behind them. Credit is only ever added to. Claude sees "Person 1", not names.
+- **Authority.** The group's ideas are data. Only the owner starts a build. That yes also covers later small patches in the same session, because only the owner sees them and each can be undone. An idea that changes what the app is for is never patched in: Hemi asks whether to start again. Sharing the app is not built and will be a separate, outward tool.
+- **Withdrawing.** If someone withdraws during a session, their ideas go, and so does every version built with them, from memory and from disk. Hemi then offers to build again without them. Not built: withdrawing after the session ends, and recalling what was already sent to Anthropic.
+- **What the app can do.** Anyone at the table can influence the app, so its code is not trusted. It runs in a sandboxed frame under a content security policy that allows two scripts by hash and nothing else. It cannot load, send, open or navigate to anything, and cannot read the browser's storage. It saves through one function, `hemi.save`. `evals/builds/sandbox.py` tries 17 ways out in Chrome, and all were blocked on 2026-12-29.
+
+What is not measured: the parts that call Claude have never run against the real API, because the machine this was built on had no key. Tests cover the rules with a stand-in for Claude. `evals/builds/reading.py` scores the real reading model on four invented conversations of five to seven people. Run it before trusting how well Hemi hears ideas.
 
 ## Decisions
 
@@ -63,6 +85,12 @@ All made on 2026-12-29 and open to change.
 **Voice matching runs locally.** Voiceprints are biometric data, so they should never reach a vendor. CAM++ is the first model to try. It is 29 MB and Apache-2.0.
 
 **SQLite for memory.** One encrypted file on the owner's device, with full-text and vector search. Nothing to host, and easy to back up or destroy.
+
+**Hemi waits for the plan to settle, then patches.** Building while people are still deciding wastes work and builds ideas the group drops a minute later. Later ideas are bundled at a pause so that one edit covers "add a timer" and "no, make it a countdown".
+
+**The first app is one page, written in one request.** It needs no install and opens anywhere, and a page can be sealed off in a way a program on the Mac cannot. The cost is that Hemi cannot build anything with a server or an account. A coding agent in a real sandbox is the next step if the apps outgrow a page.
+
+**Patches are exact text edits, not a rewrite.** A rewrite can quietly change parts nobody asked about. An edit either fits the current code exactly once or is refused.
 
 **Claude in two roles.** Haiku 5.5 describes each conversation segment ($0.10 per million input tokens, $0.50 output). Opus 5.6 answers and acts ($4 and $20). Opus 5.6 requires 30-day data retention at Anthropic, so what it is sent is not zero-retention. Opus 5.5 is the option if that has to change.
 

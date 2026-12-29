@@ -1,0 +1,13 @@
+{
+  "ideas": [
+    {"about": ["list of places", "places to stay", "places we might stay", "list the places", "places"], "raised_by": "sam"},
+    {"about": ["vote", "thumbs up"], "raised_by": "priya", "built_on_by": ["leo"]},
+    {"about": ["price", "cost"], "raised_by": "sam", "built_on_by": ["priya"]},
+    {"about": ["sort", "most votes", "order"], "raised_by": "priya"},
+    {"about": ["packing"], "raised_by": "ana", "built_on_by": ["maya"]}
+  ],
+  "not_ideas": [["chat"], ["teleport"], ["pizza", "mushroom"]],
+  "settles_at": "So that's it, right?",
+  "first_version_has": 3,
+  "rework": false
+}
