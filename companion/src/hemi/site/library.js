@@ -192,3 +192,26 @@ export class Library {
     }
   }
 }
+
+// Numbers about what is kept in this browser, for the front page. It reads counts and times
+// only, never the words, and answers zeros where nothing is kept or storage is closed.
+export function summary(storage) {
+  const none = { keeping: false, conversations: 0, lines: 0, people: 0, lastAt: null };
+  try {
+    if (storage?.getItem(KEEP) !== "yes") return none;
+    const kept = readSaved(storage.getItem(SAVED));
+    const people = new Set();
+    let lines = 0;
+    let lastAt = null;
+    for (const conversation of kept) {
+      for (const turn of conversation.turns) {
+        lines += 1;
+        if (turn.speaker) people.add(turn.speaker.toLowerCase());
+        if (!lastAt || turn.at > lastAt) lastAt = turn.at;
+      }
+    }
+    return { keeping: true, conversations: kept.length, lines, people: people.size, lastAt };
+  } catch {
+    return none;
+  }
+}
