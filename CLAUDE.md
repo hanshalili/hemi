@@ -17,6 +17,7 @@ Run companion commands from `companion/`.
 - Build from a typed conversation: `uv run hemi build evals/builds/conversations/trip-planner.txt`. It calls Claude through Claude Code and Hans's plan. `--through api` and `evals/builds/reading.py` are billed by use, so ask Hans before running those.
 - After changing `src/hemi/app.py`: `uv run --with playwright python evals/builds/sandbox.py`
 - One test: `uv run pytest tests/test_triage.py -k promise`
+- Speaker accuracy, after any change in `src/hemi/identity/`: see `companion/evals/speakers/README.md`. It needs a large download, so it does not run in CI.
 - Dashboard tests, from the top folder: `npm test`
 
 ## Rules that shape the companion

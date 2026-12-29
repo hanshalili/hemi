@@ -18,9 +18,12 @@ import sherpa_onnx  # pyright: ignore[reportMissingTypeStubs]
 from hemi.audio import SAMPLE_RATE, Samples
 
 MODELS = Path.home() / ".cache" / "hemi" / "models"
-RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
+RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
 PARAKEET = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 PARAKEET_SHA256 = "32138e576b4f074155bb3c51f3a7c242c741948b5fce2c6e670cfbf43ccd4775"
+VOICE_MODEL = "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+"""CAM++ from 3D-Speaker, Apache-2.0. Tells voices apart. See `hemi.identity`."""
+VOICE_MODEL_SHA256 = "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5"
 SILERO = "silero_vad.onnx"
 SILERO_SHA256 = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
 
@@ -42,11 +45,11 @@ class ModelError(Exception):
     """The speech models are not usable. The message is written for the owner."""
 
 
-def _download(name: str, sha256: str, folder: Path) -> Path:
+def _download(name: str, sha256: str, folder: Path, tag: str = "asr-models") -> Path:
     # curl comes with macOS, uses its certificates and shows progress.
     target = folder / name
     command = ["curl", "--fail", "--location", "--progress-bar", "--output", str(target)]
-    if subprocess.run([*command, f"{RELEASES}/{name}"], check=False).returncode != 0:
+    if subprocess.run([*command, f"{RELEASES}/{tag}/{name}"], check=False).returncode != 0:
         raise ModelError("The speech models did not download. Check the internet and try again.")
     with target.open("rb") as file:
         if hashlib.file_digest(file, "sha256").hexdigest() != sha256:
@@ -61,6 +64,10 @@ def install_models(say: Callable[[str], None], folder: Path = MODELS) -> None:
         scratch = Path(scratch_name)
         if not (folder / SILERO).exists():
             _download(SILERO, SILERO_SHA256, scratch).rename(folder / SILERO)
+        if not (folder / VOICE_MODEL).exists():
+            # The project that publishes it spells the tag this way.
+            tag = "speaker-recongition-models"
+            _download(VOICE_MODEL, VOICE_MODEL_SHA256, scratch, tag).rename(folder / VOICE_MODEL)
         if not (folder / PARAKEET).exists():
             say("Downloading the speech model once (about 480 MB)...")
             archive = _download(f"{PARAKEET}.tar.bz2", PARAKEET_SHA256, scratch)

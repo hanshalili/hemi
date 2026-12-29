@@ -4,7 +4,7 @@
 
 A small companion that listens to your conversations, knows who is speaking, remembers what matters and helps. Its main use is a group brainstorm: it credits each person's ideas, then builds a bare-bones version of what they described.
 
-**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. The two are not joined yet, because Hemi can't tell voices apart. See [the architecture](docs/architecture.md).
+**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. Hemi can tell enrolled voices apart in tests on public recordings ([results](evals/speakers/README.md)), but that is not connected to listening yet, so the two are not joined. See [the architecture](docs/architecture.md).
 
 ## Hemi online
 
