@@ -8,9 +8,17 @@ A small companion that listens to your conversations, knows who is speaking, rem
 
 ## Hemi online
 
-The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open its link, press **Start listening** and allow the microphone. There is nothing to install.
+Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, choose **Open Hemi**, press **Start listening** and allow the microphone. There is nothing to install.
 
 Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
+
+Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Turn on **Keep conversations on this device** to find them again after closing the page; they are saved in that browser only, and turning it off deletes them. Tell people before you start that Hemi keeps what is said.
+
+**Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
+
+The **Orchestrator** and the **Agents** on the left show how Hemi will hand out work. They are a preview with example content, and nothing is connected to them yet.
+
+To start from an iPhone's Action button: in the Shortcuts app make a shortcut with **Open URLs** set to `https://hemi.computer/app?listen`, then choose it under Settings, Action Button, Shortcut. Pressing the button opens Hemi asking whether everyone agreed, and one tap starts listening.
 
 ## Open Hemi's site on your Mac
 

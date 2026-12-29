@@ -3,113 +3,190 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#212121">
-<meta name="description" content="Hemi is a little companion that listens with your group, writes down who said what, and builds what you described.">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Meet Hemi, the one that listens to the whole group. It writes down what everyone says and turns the ideas into something you can build.">
 <title>Hemi</title>
+<link rel="icon" href="hemi-icon.png" type="image/png" sizes="64x64">
 <link rel="icon" href="hemi.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="hemi-touch.png">
 <link rel="stylesheet" href="hemi.css">
 <link rel="stylesheet" href="intro.css">
 </head>
 <body class="intro">
 
 <header class="top">
-  <a class="brand" href="#hello">
-    <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-    <span>Hemi</span>
-  </a>
+  <a class="brand" href="#hello"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg><span>Hemi</span></a>
   <nav class="top-links" aria-label="On this page">
-    <a href="#does">What it does</a>
+    <a href="#listen">Listen</a>
+    <a href="#voices">Voices</a>
+    <a href="#build">Build</a>
     <a href="#private">Privacy</a>
-    <a href="#toy">The toy</a>
+    <a href="#phone">Phone</a>
   </nav>
-  <a class="button button-main" href="app">Open Hemi</a>
+  <a class="cta cta-small" href="app">Open Hemi</a>
 </header>
 
 <main>
-  <section class="hero" id="hello">
-    <div class="hero-words">
-      <h1>A little companion that listens with you.</h1>
-      <p>Hemi sits with your group, writes down what everyone says, and turns the ideas into something you can use.</p>
-      <div class="hero-actions">
-        <a class="button button-main button-big" href="app">Open Hemi</a>
-        <a class="button button-big" href="#does">See what it does</a>
-      </div>
-      <p class="fine">Free. Nothing to install. Your voice stays on your device.</p>
+  <section class="screen" id="hello">
+    <div class="scene scene-face" data-state="listening" aria-hidden="true">
+      <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+      <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
     </div>
-    <div class="hero-face" data-state="listening" aria-hidden="true">
-      <svg class="face" viewBox="0 0 64 64"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-      <span class="ring"></span><span class="ring"></span>
+    <div class="say">
+      <h1>The one that listens to the whole group</h1>
+      <p>Meet Hemi. It sits with your group, writes down what everyone says, and turns the ideas into something you can build.</p>
+      <a class="cta" href="app">Open Hemi</a>
     </div>
   </section>
 
-  <section class="rows" id="does" aria-labelledby="does-title">
-    <h2 id="does-title">What Hemi does</h2>
-
-    <article class="row">
-      <div class="row-words">
-        <span class="chip is-now">Works today</span>
-        <h3>It writes the conversation down, live.</h3>
-        <p>Press one button and the words appear as people speak. Close the page and they are gone, because Hemi saves nothing it hears.</p>
-      </div>
-      <div class="panel" aria-hidden="true">
-        <p class="line"><b>Someone</b> What if it just split the bill by what each person ordered?</p>
-        <p class="line"><b>Someone</b> Yes, and you take a photo of the receipt.</p>
-        <p class="line is-soft">It should remember who usually pays …</p>
-      </div>
-    </article>
-
-    <article class="row">
-      <div class="row-words">
-        <span class="chip">In the works</span>
-        <h3>It knows who is talking.</h3>
-        <p>Hemi learns each voice at the table, so every idea is credited to the person who had it. When it is not sure, it says so and names nobody.</p>
-      </div>
-      <div class="panel people" aria-hidden="true">
-        <span class="person">N</span><span class="person">E</span><span class="person">W</span><span class="person">S</span><span class="person">J</span><span class="person is-unknown">?</span>
-        <p class="fine">Five known voices. One it won't guess at.</p>
-      </div>
-    </article>
-
-    <article class="row">
-      <div class="row-words">
-        <span class="chip is-now">Works on a Mac today</span>
-        <h3>It builds what you described.</h3>
-        <p>When the plan settles, Hemi lists the ideas and asks before it builds a bare-bones app. Ideas that come later are patched in as new versions.</p>
-      </div>
-      <div class="panel" aria-hidden="true">
-        <p class="line"><b>Hemi</b> It sounds like the plan is ready. Build this?</p>
-        <ul class="ideas"><li>Add the team by name</li><li>Show whose week it is</li><li>Let two people swap</li></ul>
-        <span class="button button-main">Build it</span>
-      </div>
-    </article>
+  <section class="screen" id="listen">
+    <div class="scene scene-words" aria-hidden="true">
+      <p>What if it just split the bill by what each person ordered?</p>
+      <p>Yes, and you take a photo of the receipt.</p>
+      <p>It should remember who usually pays, so it can say whose turn it is.</p>
+      <p class="is-live">Keep it to one screen. Photo, names …</p>
+    </div>
+    <div class="say">
+      <span class="tag is-now">Works today</span>
+      <h2>Every word, as it is said</h2>
+      <p>Press one button and the conversation writes itself down, live. Close the page and it is gone.</p>
+      <a class="cta" href="app">Start listening</a>
+    </div>
   </section>
 
-  <section class="private" id="private" aria-labelledby="private-title">
-    <h2 id="private-title">Private on purpose</h2>
-    <ul class="promises">
-      <li><h3>Voices stay put</h3><p>Listening runs inside your own browser. No sound is uploaded, and there is no Hemi server to upload it to.</p></li>
-      <li><h3>Everyone agrees first</h3><p>Hemi asks whether the whole room said yes before it starts, every time.</p></li>
-      <li><h3>Nothing is kept</h3><p>What Hemi hears lives in the open page only. Closing it forgets everything.</p></li>
+  <section class="screen" id="voices">
+    <div class="scene scene-people" aria-hidden="true">
+      <span>N</span><span>E</span><span>W</span><span>S</span><span>J</span><span class="is-unknown">?</span>
+    </div>
+    <div class="say">
+      <span class="tag">In the works</span>
+      <h2>Knows who said what</h2>
+      <p>Hemi is made for five or more people talking at once. It credits each idea to the right person, and says "not sure" instead of guessing.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="build">
+    <div class="scene scene-build" aria-hidden="true">
+      <div class="sheet">
+        <b>It sounds like the plan is ready. Build this?</b>
+        <ul><li>Add the team by name</li><li>Show whose week it is</li><li>Let two people swap</li><li>Tick when it is done</li></ul>
+        <span class="sheet-yes">Build it</span>
+      </div>
+    </div>
+    <div class="say">
+      <span class="tag">In the works</span>
+      <h2>From talk to done</h2>
+      <p>When the ideas settle, Hemi writes the prompt for you, ready for your AI to build. Claude, ChatGPT or whichever you use: you are never locked in. On a Mac, Hemi can already build a first version itself.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="private">
+    <div class="say say-wide">
+      <span class="tag is-now">How it is built</span>
+      <h2>Private, and you can see it</h2>
+      <ul class="facts">
+        <li><b>Your voice is never uploaded</b><span>Listening runs inside your own browser.</span></li>
+        <li><b>Everyone agrees first</b><span>Hemi asks whether the whole room said yes, every time.</span></li>
+        <li><b>Nothing is kept</b><span>What Hemi hears lives in the open page only.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="screen" id="phone">
+    <div class="scene scene-phone" aria-hidden="true">
+      <div class="model">
+        <div class="rig">
+          <div class="slab stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <div class="slab-back"><span class="lens-block"><span class="lens"></span><span class="lens"></span><span class="lens"></span><span class="flash"></span></span><span class="puck-shadow"></span></div>
+          </div>
+          <div class="puck stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            <div class="puck-face"><span class="eye"></span><span class="eye"></span></div>
+            <span class="mute"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="say">
+      <span class="tag">Coming soon</span>
+      <h2>Snaps on. Disappears.</h2>
+      <p>Hemi for the back of your phone. Designed to be 4.15 mm thin, with magnets that hold it in place and eyes that glow only when the microphones are on.</p>
+      <a class="cta" href="app">Try Hemi today</a>
+    </div>
+  </section>
+
+  <section class="scrolly" id="features" data-step="0">
+    <div class="scrolly-pin">
+      <div class="scrolly-view" aria-hidden="true">
+        <div class="model">
+          <div class="rig">
+            <div class="slab stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <div class="slab-back"><span class="lens-block"><span class="lens"></span><span class="lens"></span><span class="lens"></span><span class="flash"></span></span><span class="puck-shadow"></span></div>
+            </div>
+            <div class="puck stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <div class="puck-face"><span class="eye"></span><span class="eye"></span></div>
+              <span class="mute"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scrolly-text">
+        <span class="tag">Coming soon · design goals</span>
+        <ol class="steps">
+          <li class="step is-on"><h2>Snaps on, stays on</h2><p>Magnets hold Hemi to the back of your phone. No case, no clip, nothing to set up.</p></li>
+          <li class="step"><h2>Just over 4 mm thin</h2><p>Our design goal is 4.15 mm thin and about 23 g, so your phone still slides into a pocket.</p></li>
+          <li class="step"><h2>Charge it and forget it</h2><p>Designed for about two weeks per charge, at five hours of listening a day, without storing your audio. Lift it off and it sits face up on the table.</p></li>
+          <li class="step"><h2>The left eye is the button</h2><p>Press it once to start or stop listening. Hold it down to leave yourself a note. Press twice to mark a moment you want to find again.</p></li>
+          <li class="step"><h2>You can see it listening</h2><p>The eyes are designed to glow only when the microphones are on. One switch cuts their power.</p></li>
+        </ol>
+        <div class="step-tabs" role="group" aria-label="Features">
+          <button type="button" class="is-on">Magnetic</button><button type="button">Thin</button><button type="button">Battery</button><button type="button">Button</button><button type="button">Mute</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="plain" id="parts">
+    <div class="plain-head"><span class="tag">Coming soon</span><h2>Every part has a job</h2></div>
+    <div class="parts">
+      <svg class="parts-view" viewBox="0 0 400 400" aria-hidden="true">
+        <defs><radialGradient id="parts-body" cx="0.35" cy="0.28" r="0.9"><stop offset="0" stop-color="#2a2a2a"/><stop offset="0.55" stop-color="#0c0c0c"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+        <rect x="178" y="30" width="44" height="14" rx="6" fill="#050505" stroke="#555"/>
+        <rect x="360" y="182" width="12" height="30" rx="4" fill="#e0782f"/>
+        <circle cx="200" cy="200" r="165" fill="url(#parts-body)" stroke="#5c5c5c" stroke-width="2"/>
+        <circle cx="200" cy="200" r="132" fill="none" stroke="#4a4a4a" stroke-width="1.5" stroke-dasharray="3 7"/>
+        <g fill="#000" stroke="#777"><circle cx="83" cy="83" r="3"/><circle cx="317" cy="83" r="3"/><circle cx="83" cy="317" r="3"/><circle cx="317" cy="317" r="3"/></g>
+        <g fill="none" stroke="#fff" stroke-width="2.5" opacity="0.85"><rect x="130" y="151" width="47" height="98" rx="23.5"/><rect x="223" y="151" width="47" height="98" rx="23.5"/></g>
+        <rect x="138" y="159" width="31" height="82" rx="15.5" fill="#fff"/><rect x="231" y="159" width="31" height="82" rx="15.5" fill="#fff"/>
+        <g class="parts-dots"><circle cx="153" cy="274" r="13"/><text x="153" y="279">1</text><circle cx="247" cy="274" r="13"/><text x="247" y="279">2</text><circle cx="62" cy="62" r="13"/><text x="62" y="67">3</text><circle cx="366" cy="158" r="13"/><text x="366" y="163">4</text><circle cx="200" cy="66" r="13"/><text x="200" y="71">5</text><circle cx="200" cy="332" r="13"/><text x="200" y="337">6</text></g>
+      </svg>
+      <ol class="parts-list">
+        <li><strong>Left eye</strong><span>It is also the button. Press to start or stop, hold for a note, press twice to mark a moment.</span></li>
+        <li><strong>Glow rings</strong><span>A ring around each eye, designed to light only while the microphones are on.</span></li>
+        <li><strong>Four microphones</strong><span>They listen through tiny openings in the rim, so the face stays clean.</span></li>
+        <li><strong>Mute switch</strong><span>A real switch on the rim that turns the microphones and the glow off.</span></li>
+        <li><strong>USB-C port</strong><span>Charges with the cable you already have.</span></li>
+        <li><strong>Magnet ring</strong><span>Hidden under the back, it holds Hemi to your phone.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="plain" id="box">
+    <div class="plain-head"><span class="tag">Coming soon</span><h2>What we plan to put in the box</h2></div>
+    <ul class="box">
+      <li><strong>Hemi</strong><span>The accessory itself.</span></li>
+      <li><strong>Magnet ring</strong><span>A stick-on ring for phones and cases without magnets.</span></li>
+      <li><strong>USB-C cable</strong><span>For charging.</span></li>
+      <li><strong>Start guide</strong><span>How to set it up and how to ask the room first.</span></li>
     </ul>
   </section>
 
-  <section class="toy" id="toy" aria-labelledby="toy-title">
-    <div class="toy-body" aria-hidden="true">
-      <svg class="face" viewBox="0 0 64 64"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-    </div>
-    <div class="row-words">
-      <span class="chip">Planned</span>
-      <h2 id="toy-title">One day, a toy on the table.</h2>
-      <p>Hemi is meant to be a small round friend you can see, so nobody wonders whether something is listening. The website comes first, and the toy follows once the listening is good enough to deserve a body.</p>
-      <a class="button button-main button-big" href="app">Open Hemi</a>
-    </div>
-  </section>
 </main>
 
 <footer class="foot">
-  <span>Hemi is an open project.</span>
-  <a href="https://github.com/hanshalili/hemi">See the code on GitHub</a>
+  <span>Hemi is an open project</span>
+  <a href="https://github.com/hanshalili/hemi">Code on GitHub</a>
 </footer>
 
+<script type="module" src="intro.js"></script>
 </body>
 </html>
