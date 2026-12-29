@@ -49,6 +49,18 @@ function tone(id, value, label) {
   element.classList.toggle('negative', value <= -.005);
 }
 
+// The likely range is centered on the starting price. Older saved tracks only have the scenario range.
+function likelyRange(estimate) {
+  const range = estimate?.range;
+  if (range) return { low: range.low, high: range.high, label: `Likely range (${Math.round(range.coverage * 100)}%)` };
+  return { low: estimate?.low, high: estimate?.high, label: 'Scenario range' };
+}
+
+function rangeLabel(estimate) {
+  const { low, high } = likelyRange(estimate);
+  return Number.isFinite(low) && Number.isFinite(high) ? `${money(low)} – ${money(high)}` : '—';
+}
+
 function renderFeed() {
   const market = snapshot?.market;
   const state = disconnected ? 'offline' : market?.mode;
@@ -125,9 +137,9 @@ function renderHourOutlook({ market, forecast, model }, track, view) {
   const prefix = pinned ? 'Pinned' : disconnected || market.mode !== 'live' ? 'Last reading' : 'Live forecast';
   const end = Number.isFinite(endTime) ? ` · ${trackingClock.format(endTime * 1000)} UTC close` : '';
   put('hour-origin', outlook ? `${prefix}${end}` : 'Awaiting a fresh completed candle');
-  put('hour-price', money(estimate?.target));
-  put('hour-price-range', Number.isFinite(estimate?.low) && Number.isFinite(estimate?.high)
-    ? `${money(estimate.low)} – ${money(estimate.high)}` : '');
+  put('hour-price-label', likelyRange(estimate).label);
+  put('hour-price', rangeLabel(estimate));
+  put('hour-price-range', estimate ? `Ghost target ${money(estimate.target)}` : '');
 
   const momentum = outlook?.momentum;
   const movement = { up: 'Rising', down: 'Falling', mixed: 'Unclear' }[momentum?.direction];
@@ -154,7 +166,9 @@ function renderHourOutlook({ market, forecast, model }, track, view) {
 function renderMarket({ market, forecast }, track) {
   const window = windows[horizon];
   const estimate = track?.forecast ?? forecast[horizon];
-  const points = estimate?.points ?? [];
+  const range = estimate?.range;
+  const points = (estimate?.points ?? []).map((point, index) => range
+    ? { ...point, low: range.points[index].low, high: range.points[index].high } : point);
   const quoteAt = track?.quoteAt ?? market.quoteAt;
   const newestMarketCandle = market.candles.at(-1);
   const awaitingCurrentCandle = newestMarketCandle && newestMarketCandle.time + 300 <= quoteAt;
@@ -168,6 +182,7 @@ function renderMarket({ market, forecast }, track) {
   chart.update({
     candles: aggregateCandles(history, window.candles, quoteAt, track ? undefined : market.price),
     points,
+    banded: Boolean(range),
     price: track?.startPrice ?? market.price,
     quoteAt,
     candleSeconds: window.candles,
@@ -175,6 +190,7 @@ function renderMarket({ market, forecast }, track) {
     comparison: track ? { id: track.id, quoteAt, actual: track.actual, live: disconnected ? null : track.live } : null,
   });
   byId('ghost-scale-key').hidden = points.length < 2;
+  byId('range-key').hidden = !range;
   byId('forecast-momentum').hidden = points.length < 3;
   if (points.length > 1) {
     const prices = points.map(point => point.price);
@@ -201,13 +217,18 @@ function renderForecast({ forecast, market }, track, summarizesTarget) {
   const confirmation = Number.isFinite(estimate?.llm?.movePct) ? ` Model estimate ${signed(estimate.llm.movePct)}.` : '';
   put('signal-reason', disconnected && !track ? 'Connection lost. Showing the last estimate.'
     : estimate ? (estimate.reason ?? '') + confirmation : 'Waiting for price history.');
-  put('forecast-evidence', !track && (disconnected || market.mode === 'stale') ? 'Last estimate'
+  put('forecast-evidence', (estimate?.range ? 'Ghost path: ' : '') + (!track && (disconnected || market.mode === 'stale') ? 'Last estimate'
     : estimate?.pathMode === 'historical' ? 'Historical edge in replay'
     : estimate?.pathMode === 'limited' ? 'Best guess · Limited evidence'
-      : estimate?.pathMode === 'flat' ? 'Limited chart history' : 'Waiting for data');
-  tone('move', estimate?.movePct, signed(estimate?.movePct));
+      : estimate?.pathMode === 'flat' ? 'Limited chart history' : 'Waiting for data'));
+  const range = estimate?.range;
+  put('move-label', range ? 'likely move' : 'projected move');
+  if (range) tone('move', 0, `±${percent(range.movePct, 2)}`);
+  else tone('move', estimate?.movePct, signed(estimate?.movePct));
+  put('move-note', range ? `The price should stay within this about ${Math.round(range.coverage * 10)} times in 10. It could go either way.` : '');
+  put('forecast-range-label', likelyRange(estimate).label);
   put('target', money(estimate?.target));
-  put('forecast-range', estimate ? `${money(estimate.low)} – ${money(estimate.high)}` : '—');
+  put('forecast-range', rangeLabel(estimate));
   put('threshold', estimate ? `±${percent(estimate.thresholdPct, 2)}` : '—');
   put('agreement', estimate?.matches && estimate.movePct !== 0 ? percent(estimate.agreement * 100) : '—');
 }
@@ -262,6 +283,8 @@ function renderMonitor({ market, forecast, model, outcomes, ghostScores, trainin
   const evidence = ghostScores?.[horizon];
   put('ghost-live-error', evidence?.samples
     ? `${percent(evidence.forecastMaePct, 3)} / ${percent(evidence.flatMaePct, 3)} (${evidence.samples})` : 'Awaiting outcomes');
+  put('range-live-coverage', evidence?.rangeSamples
+    ? `${percent(evidence.rangeCoverage * 100)} of ${evidence.rangeSamples} (aim 80%)` : 'Awaiting outcomes');
   put('ghost-live-direction', evidence?.qualifiedDirections?.length ? evidence.qualifiedDirections.join(', ')
     : evidence?.samples ? 'Below qualification' : 'Collecting data');
   byId('training-state').dataset.state = training?.state ?? 'waiting';

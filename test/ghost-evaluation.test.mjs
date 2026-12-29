@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { RANGE_MODEL_VERSION } from '../lib/range-model.mjs';
 import { applyLiveGhostGate, compareGhostPrices, evaluateGhostOutcomes } from '../lib/ghost-evaluation.mjs';
 
 const version = 'ghost-fixture';
@@ -45,6 +46,20 @@ test('one settled outcome can beat flat without earning a trade signal', () => {
   assert.equal(selected['1h'].largeMoveSamples, 1);
   assert.deepEqual(selected['1h'].qualifiedDirections, []);
   assert.equal(selected['2h'].forecastMaePct, null);
+});
+
+test('live range coverage counts only closes scored against the current range model', () => {
+  const withRange = (offset, low, high, version = RANGE_MODEL_VERSION) => {
+    const row = settledRow(start + offset * 7200);
+    return { ...row, prediction: { ...row.prediction, range: { low, high, version } } };
+  };
+  const score = evaluateGhostOutcomes([
+    withRange(0, 96, 104), withRange(1, 98, 102), withRange(2, 95, 105, 'retired'), settledRow(start + 3 * 7200),
+  ], options)['1h'];
+  assert.equal(score.samples, 4);
+  assert.equal(score.rangeSamples, 2);
+  assert.equal(score.rangeCoverage, 0.5);
+  assert.equal(evaluateGhostOutcomes([settledRow(start)], options)['1h'].rangeCoverage, null);
 });
 
 test('repeated and overlapping evaluation windows cannot increase sample count', () => {

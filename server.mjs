@@ -12,6 +12,7 @@ import { createHistoricalArchive } from './lib/history.mjs';
 import { applyLiveGhostGate, evaluateGhostOutcomes } from './lib/ghost-evaluation.mjs';
 import { createGhostPathTracker } from './lib/ghost-path-tracker.mjs';
 import { createNextHourForecaster } from './lib/next-hour.mjs';
+import { addLikelyRanges } from './lib/range-model.mjs';
 
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '127.0.0.1';
@@ -75,7 +76,8 @@ function checkSentiment(now) {
 
 function buildForecast(market, sentiment, now) {
   const forecaster = market.mode === 'demo' ? forecastDemo : forecastMarket;
-  return forecaster({ ...market, now, sentiment: sentiment.score, liveQuoteAt: market.quoteAt });
+  const result = forecaster({ ...market, now, sentiment: sentiment.score, liveQuoteAt: market.quoteAt });
+  return { ...result, forecast: addLikelyRanges(result.forecast, market.candles) };
 }
 
 function liveEvidence(source, now) {

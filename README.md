@@ -1,23 +1,39 @@
-# Hemi Bitcoin
+# Hemi
 
-A live dashboard that forecasts the Bitcoin price 1, 2, 4 and 8 hours ahead, then checks each forecast against what really happened.
+A live Bitcoin dashboard that says how far the price is likely to move in the next 1, 2, 4 and 8 hours, then checks itself against what really happened.
 
 **[Open the live dashboard](https://hemi.go.altare.global/)**
 
-![Hemi dashboard with sample data](docs/dashboard-demo.png)
+![Hemi dashboard showing the likely price range](docs/dashboard-demo.png)
 
 *Shown with sample data.*
 
 ## How well does it work?
 
-So far the forecasts do no better than assuming the price stays the same. On December 29, 2026, the live 1-hour view showed:
+**It can predict how much Bitcoin will move, but not which way.** I trained on Bitcoin prices from 2023 to 2025, then tested on 2026.
 
-| Measure | Hemi | Assuming no change |
+| Window | Error in predicted volatility, compared with repeating the last hour | How often the price ended inside the 80% range |
 | --- | --- | --- |
-| Average error on 64 scored live forecasts | 0.378% | 0.378% |
-| Correct direction in historical replays | 48% | n/a |
+| 1 hour | 22% lower | 79% |
+| 2 hours | 26% lower | 79% |
+| 4 hours | 32% lower | 78% |
+| 8 hours | 38% lower | 79% |
 
-The dashboard shows "No signal" until the forecasts beat that simple baseline. Saving every forecast and scoring it in public is the point of the project. This is not investment advice.
+Each row covers about 8,700 hourly forecasts. Volatility means how much the price moves around during the window.
+
+**Direction did not work.** A model for up or down looked 0.3% better than "no change" in 2025, but that edge disappeared in 2026, so I left it out. The older Ghost path, drawn as a line on the chart, was also no better than "no change". The dashboard shows "No signal" unless live results prove otherwise.
+
+The test prices come from Binance (BTC/USDT), while the dashboard uses Coinbase (BTC/USD). The Model monitor counts how often the range holds on live prices. This is not investment advice.
+
+### How the range works
+
+The model looks at how much the price moved over the last 15 minutes, hour, 4 hours, day and week, plus the time of day and whether it is a weekend. It is a ridge regression on log volatility, similar to the [HAR model](https://doi.org/10.1093/jjfinec/nbp001). [`research/train.py`](research/train.py) downloads the data, fits the model, tests it and writes [`research/results.json`](research/results.json).
+
+```sh
+python -m pip install numpy pandas
+python research/train.py download
+python research/train.py
+```
 
 ## Run locally
 
@@ -39,13 +55,13 @@ The Blueprint uses the paid 0.5 CPU, 512 MB plan for continuous operation. The N
 
 ## Forecasts and training
 
-Hemi keeps a rolling local archive of up to 30 days of five-minute Coinbase candles. It compares recent price patterns, volatility, range, and volume with earlier chart segments from the same exchange. The Ghost can blend those paths with matches based on volume-weighted returns and changes in momentum. For each horizon, it selects the blend using earlier replay windows and measures intermediate price and endpoint errors on later windows. In the Ghost chart, the zoomed price axis on the right shows the projected five-minute path. The summary below shows the scenario range and the projected move in each half of the horizon. [Rolling-origin evaluation](https://otexts.com/fpp3/toolbox.html#time-series-cross-validation) · [Damped trend](https://otexts.com/fpp3/holt.html)
+Hemi keeps a rolling local archive of up to 30 days of five-minute Coinbase candles. It compares recent price patterns, volatility, range, and volume with earlier chart segments from the same exchange. The Ghost can blend those paths with matches based on volume-weighted returns and changes in momentum. For each horizon, it selects the blend using earlier replay windows and measures intermediate price and endpoint errors on later windows. In the Ghost chart, the zoomed price axis on the right shows the projected five-minute path. The shaded band shows the likely range, which needs one week of candles. Until then, the dashboard shows the Ghost's scenario range. [Rolling-origin evaluation](https://otexts.com/fpp3/toolbox.html#time-series-cross-validation) · [Damped trend](https://otexts.com/fpp3/holt.html)
 
 The Model monitor shows replay performance and live mean absolute error against an unchanged-price baseline. Live validation uses forecasts from the current model version and exchange. A directional call requires a large projected move, historical agreement, and at least 24 nonoverlapping live outcomes with an error at least 3% below flat. Each direction also needs enough accurate large-move calls.
 
 The Ghost chart opens in Live forecast mode and shows the latest exchange quote time. Hemi freezes one path per timeframe in the background. In Tracking mode, actual prices appear as same-exchange five-minute candles close at the plotted times. Hover or tap to inspect Ghost and actual prices at one timestamp. The chart labels values between observed closes as interpolated. The dashed flat baseline holds the price at capture, and the dashed live quote updates between scored closes. The comparison reports average dollar error across matched closes and error at the final close. It checks turns using consecutive 15-minute moves of at least 0.05% in opposite directions. Use Last result to review a previous path. Tracking runs while the server is up and resumes from `.signal/ghost-paths.json`.
 
-The 1h outlook shows the Ghost price target, projected 15-minute return, and expected realized volatility over the hour. The momentum and volatility models use completed five-minute candles. Hemi selects models on earlier windows and reports mean absolute error on later windows against flat momentum and last-hour volatility. Volatility is the square root of the sum of squared five-minute log returns, shown in nonannualized percent. A 1h pin with an outlook scores momentum after the 15-minute close and volatility once all 12 closes are available. [Realized volatility](https://www.nber.org/system/files/working_papers/w8160/w8160.pdf)
+The 1h outlook shows the likely range, Ghost price target, projected 15-minute return, and expected realized volatility over the hour. The momentum and volatility models use completed five-minute candles. Hemi selects models on earlier windows and reports mean absolute error on later windows against flat momentum and last-hour volatility. Volatility is the square root of the sum of squared five-minute log returns, shown in nonannualized percent. A 1h pin with an outlook scores momentum after the 15-minute close and volatility once all 12 closes are available. [Realized volatility](https://www.nber.org/system/files/working_papers/w8160/w8160.pdf)
 
 Run `node scripts/watch-ghost.mjs --name my-comparison --source coinbase` to pin a live forecast for each window. The watcher compares the pinned target and starting price with the exact same-exchange candle close. Reuse the same name to resume the comparison. The report is saved to `.signal/ghost-comparisons/<name>/report.md`.
 

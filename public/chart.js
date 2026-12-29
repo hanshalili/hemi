@@ -169,7 +169,7 @@ function futureSample(points, observed, time) {
 export function createMarketChart(canvas) {
   const context = canvas.getContext('2d');
   const initialDescription = canvas.getAttribute('aria-description');
-  let data = { candles: [], points: [], candleSeconds: 300, historySeconds: 28800, comparison: null };
+  let data = { candles: [], points: [], candleSeconds: 300, historySeconds: 28800, comparison: null, banded: false };
   let frame = null;
   let samples = [];
   let pointer = null;
@@ -299,14 +299,18 @@ export function createMarketChart(canvas) {
     }
   }
 
-  function drawGhost(points, x, y, top, bottom) {
-    traceForecast(context, points, x, y);
-    context.lineTo(x(points.at(-1).time), bottom);
-    context.lineTo(x(points[0].time), bottom);
+  function drawGhost(points, x, y, top, bottom, banded) {
+    traceForecast(context, banded ? points.map(({ time, high }) => ({ time, price: high })) : points, x, y);
+    if (banded) {
+      for (const point of points.toReversed()) context.lineTo(x(point.time), y(point.low));
+    } else {
+      context.lineTo(x(points.at(-1).time), bottom);
+      context.lineTo(x(points[0].time), bottom);
+    }
     context.closePath();
     const fill = context.createLinearGradient(0, top, 0, bottom);
     fill.addColorStop(0, 'rgba(190, 182, 247, 0.19)');
-    fill.addColorStop(1, 'rgba(190, 182, 247, 0.02)');
+    fill.addColorStop(1, `rgba(190, 182, 247, ${banded ? 0.19 : 0.02})`);
     context.fillStyle = fill;
     context.fill();
     traceForecast(context, points, x, y);
@@ -394,6 +398,7 @@ export function createMarketChart(canvas) {
     let forecastDomain = null;
     if (target) {
       const projectedPrices = points.map((point) => point.price);
+      if (data.banded) projectedPrices.push(target.low, target.high);
       if (observed) {
         for (const close of observed.closes) projectedPrices.push(close.price);
         if (observed.live) projectedPrices.push(observed.live.price);
@@ -427,7 +432,8 @@ export function createMarketChart(canvas) {
     const seamWidth = Math.max(34, Math.ceil(context.measureText(seamTitle).width) + 12);
     const seamSpace = seamWidth / 2 + 6;
     const historyTitleFits = context.measureText('BTC PRICE').width + seamSpace <= historyWidth;
-    const forecastTitle = context.measureText('GHOST · ZOOMED').width + seamSpace <= forecastWidth ? 'GHOST · ZOOMED' : 'GHOST';
+    const [longTitle, shortTitle] = data.banded ? ['LIKELY RANGE · GHOST', 'LIKELY RANGE'] : ['GHOST · ZOOMED', 'GHOST'];
+    const forecastTitle = context.measureText(longTitle).width + seamSpace <= forecastWidth ? longTitle : shortTitle;
     const forecastTitleFits = context.measureText(forecastTitle).width + seamSpace <= forecastWidth;
 
     if (target) {
@@ -484,7 +490,7 @@ export function createMarketChart(canvas) {
     drawCandles(candles, x, historyY, historyWidth * data.candleSeconds / historySpan, top, volumeTop, bottom, compact);
     context.restore();
     if (target) {
-      drawGhost(points, x, forecastY, top, priceBottom);
+      drawGhost(points, x, forecastY, top, priceBottom, data.banded);
       marker(right, targetY, 3.5, palette.forecast, palette.surface);
       if (observed) {
         line(nowX, currentY, right, currentY, palette.baseline, [5, 4]);
@@ -614,11 +620,11 @@ export function createMarketChart(canvas) {
     update({
       candles = [], points = [], price, quoteAt, historyHours = 8,
       candleSeconds = 300, historySeconds = historyHours * 3600,
-      comparison = null,
+      comparison = null, banded = false,
     }) {
       if (Boolean(comparison) !== Boolean(data.comparison) || comparison?.id !== data.comparison?.id ||
           candleSeconds !== data.candleSeconds || historySeconds !== data.historySeconds) clearSelection();
-      data = { candles, points, price, quoteAt, candleSeconds, historySeconds, comparison };
+      data = { candles, points, price, quoteAt, candleSeconds, historySeconds, comparison, banded };
       schedule();
     },
     destroy() {

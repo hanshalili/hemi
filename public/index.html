@@ -137,7 +137,7 @@
                 </header>
                 <dl class="hour-metrics">
                   <div class="hour-price-metric">
-                    <dt>1h price target</dt>
+                    <dt id="hour-price-label">Likely range</dt>
                     <dd id="hour-price">—</dd>
                     <small id="hour-price-range"></small>
                   </div>
@@ -157,7 +157,7 @@
                 <details class="hour-replay" id="hour-replay" hidden>
                   <summary>Historical replay error</summary>
                   <dl class="metric-list">
-                    <div><dt>1h price / unchanged price</dt><dd id="hour-price-replay">—</dd></div>
+                    <div><dt>Ghost price / unchanged price</dt><dd id="hour-price-replay">—</dd></div>
                     <div><dt>Momentum / flat</dt><dd id="hour-momentum-replay">—</dd></div>
                     <div><dt>Volatility / last hour</dt><dd id="hour-volatility-replay">—</dd></div>
                   </dl>
@@ -179,6 +179,7 @@
               </div>
               <footer class="market-footer" aria-label="Chart legend">
                 <span class="chart-key" id="ghost-scale-key" hidden><i aria-hidden="true"></i>Ghost · zoomed scale</span>
+                <span class="chart-key range-key" id="range-key" title="The price should stay inside this band about 80% of the time" hidden><i aria-hidden="true"></i>Likely range (80%)</span>
                 <span class="chart-key actual-key" id="ghost-actual-key" title="Confirmed five-minute closes" hidden><i aria-hidden="true"></i>Actual price</span>
                 <span class="chart-key live-quote-key" id="ghost-live-quote-key" title="Latest exchange quote, excluded from close scoring" hidden><i aria-hidden="true"></i>Live quote</span>
                 <span class="chart-key flat-key" id="ghost-flat-key" hidden><i aria-hidden="true"></i>Flat baseline</span>
@@ -211,8 +212,9 @@
             <div class="forecast-summary" id="forecast" tabindex="-1">
               <div>
                 <div class="projection">
-                  <span class="caption"><span id="forecast-horizon">1h</span> projected move</span>
+                  <span class="caption"><span id="forecast-horizon">1h</span> <span id="move-label">likely move</span></span>
                   <strong id="move">—</strong>
+                  <p id="move-note" class="forecast-evidence"></p>
                   <p id="forecast-evidence" class="forecast-evidence"></p>
                 </div>
                 <dl class="forecast-momentum" aria-label="Projected momentum" id="forecast-momentum" hidden>
@@ -222,11 +224,11 @@
               </div>
               <dl class="metric-list forecast-metrics">
                 <div id="forecast-target-metric">
-                  <dt>Target</dt>
+                  <dt>Ghost target</dt>
                   <dd id="target">—</dd>
                 </div>
                 <div id="forecast-range-metric">
-                  <dt>Scenario range</dt>
+                  <dt id="forecast-range-label">Likely range</dt>
                   <dd id="forecast-range">—</dd>
                 </div>
                 <div>
@@ -360,6 +362,10 @@
             <div>
               <dt title="Mean absolute error for this forecast window and venue. Flat predicts the starting price.">Live error / flat</dt>
               <dd id="ghost-live-error">Awaiting outcomes</dd>
+            </div>
+            <div>
+              <dt title="How often the final price landed inside the likely range. A good 80% range holds about 80% of the time.">Live range held</dt>
+              <dd id="range-live-coverage">Awaiting outcomes</dd>
             </div>
             <div>
               <dt>Live directional evidence</dt>
