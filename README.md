@@ -49,7 +49,7 @@ Open the app’s public HTTPS address. Check `/healthz`, confirm the market feed
 
 ## Host on Render
 
-The [Render Blueprint](render.yaml) deploys a single Node web service from GitHub and mounts a 1 GB persistent disk. The service collects live prices and settles tracked forecasts in the background. It stores the candle archive and result ledgers under `HEMI_DATA_DIR` so they survive a restart. The cloud service builds its own archive and starts its own tracking history on first deploy. Its public URL appears in the Render dashboard. [Deploy on Render](https://render.com/deploy?repo=https://github.com/hanshalili/hemi-bitcoin) · [Render persistent disks](https://render.com/docs/disks)
+The [Render Blueprint](render.yaml) deploys a single Node web service from GitHub and mounts a 1 GB persistent disk. The service collects live prices and settles tracked forecasts in the background. It stores the candle archive and result ledgers under `HEMI_DATA_DIR` so they survive a restart. The cloud service builds its own archive and starts its own tracking history on first deploy. Its public URL appears in the Render dashboard. [Deploy on Render](https://render.com/deploy?repo=https://github.com/hanshalili/hemi) · [Render persistent disks](https://render.com/docs/disks)
 
 The Blueprint uses the paid 0.5 CPU, 512 MB plan for continuous operation. The Node forecast and tracking run on Render. The optional Apple Silicon MLX trainer runs locally. To verify the cloud service, check `/healthz` and open the dashboard until it displays live pricing and an active forecast in Tracking mode. Render keeps the disk attached during a code rollback. [Render pricing](https://render.com/pricing) · [Deploy rollback](https://render.com/docs/rollbacks)
 

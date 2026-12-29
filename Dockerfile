@@ -1,6 +1,6 @@
 FROM node:24-bookworm-slim
 
-LABEL org.opencontainers.image.source="https://github.com/hanshalili/hemi-bitcoin"
+LABEL org.opencontainers.image.source="https://github.com/hanshalili/hemi"
 
 WORKDIR /app
 
