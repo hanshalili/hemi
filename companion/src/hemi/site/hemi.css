@@ -274,3 +274,9 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   .mic { padding: 0.7rem; }
   .preview { padding-left: 0; }
 }
+
+/* The online version cannot build yet */
+.is-online .local-only { display: none; }
+.is-online #skill-build { color: var(--soft); }
+.is-online #skill-build small { background: none; color: var(--soft); padding: 0; font-weight: 400; }
+.composer textarea:disabled { cursor: not-allowed; }

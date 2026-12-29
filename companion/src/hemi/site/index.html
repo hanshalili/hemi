@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#212121">
+<meta name="description" content="Hemi listens to a conversation and writes it down live, on your own device.">
 <meta name="hemi-key" content="{{key}}">
 <title>Hemi</title>
 <link rel="icon" href="hemi.svg" type="image/svg+xml">
@@ -32,7 +33,7 @@
       <h2>Hemi can</h2>
       <ul>
         <li class="skill is-ready"><span>Listen and write it down</span><small>Ready</small></li>
-        <li class="skill is-ready"><span>Build an app from a typed conversation</span><small>Ready</small></li>
+        <li class="skill is-ready" id="skill-build"><span>Build an app from a typed conversation</span><small>Ready</small></li>
         <li class="skill"><span>Know who is talking</span><small>Soon</small></li>
         <li class="skill"><span>Build from what it hears</span><small>Soon</small></li>
         <li class="skill"><span>Answer your questions</span><small>Later</small></li>
@@ -45,7 +46,7 @@
       <p class="side-empty" id="no-conversations">Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.</p>
     </nav>
 
-    <p class="side-foot">Runs on this Mac only. Hemi saves nothing it hears, so closing this page forgets it. Apps it builds are kept in the builds folder.</p>
+    <p class="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -82,7 +83,7 @@
           <span id="mic-label">Start listening</span>
         </button>
       </form>
-      <p class="dock-note">What Hemi hears stays on this Mac. A typed conversation goes to Claude to be built. <button class="link" id="example" type="button">Try an example</button></p>
+      <p class="dock-note">What Hemi hears stays on this device. <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
 </div>
@@ -111,6 +112,6 @@
 
 <template id="hemi-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></template>
 
-<script src="hemi.js"></script>
+<script type="module" src="hemi.js"></script>
 </body>
 </html>

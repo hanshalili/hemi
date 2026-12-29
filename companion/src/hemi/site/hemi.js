@@ -1,5 +1,7 @@
 // The page for Hemi's site. It keeps what it shows in this tab only, and saves nothing.
-"use strict";
+//
+// The same page works two ways. Opened from the Hemi program on a computer, it talks to that
+// program. Opened from the web, there is no program, so the browser itself does the listening.
 
 const $ = (id) => document.getElementById(id);
 const app = $("app");
@@ -11,6 +13,8 @@ const mic = $("mic");
 const agree = $("agree");
 
 const key = document.querySelector('meta[name="hemi-key"]').content;
+// The Hemi program writes its key into the page. On the web the placeholder is still there.
+const online = key.startsWith("{{");
 
 // Talks to the Hemi program on this computer. `window.hemiDemo` replaces it in the preview.
 const server = {
@@ -34,7 +38,10 @@ const server = {
   showApp(frame, number) { frame.src = `app/${number}`; },
   appLink(number) { return `app/${number}`; },
 };
-const hemi = window.hemiDemo ?? server;
+const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transport : server);
+const noAnswer = online
+  ? "Hemi did not respond. Reload the page and try again."
+  : "Hemi did not answer. Is it still open in Terminal?";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 let currentConversation = null;
@@ -151,7 +158,7 @@ function receive(message) {
 
 mic.addEventListener("click", () => {
   if (app.dataset.state === "listening") {
-    hemi.stop().catch(() => tell("Hemi did not answer. Is it still open in Terminal?"));
+    hemi.stop().catch(() => tell(noAnswer));
   } else {
     agree.showModal();
   }
@@ -163,7 +170,7 @@ agree.addEventListener("close", () => {
   setState("starting");
   hemi.start().catch(() => {
     setState("idle");
-    tell("Hemi did not answer. Is it still open in Terminal?");
+    tell(noAnswer);
   });
 });
 
@@ -188,6 +195,14 @@ let working = null;
 
 function refreshSend() {
   send.disabled = buildState !== "idle" || !ask.value.trim();
+}
+
+if (hemi.canBuild === false) {
+  // Building needs Claude, which the online version has no way to reach yet.
+  ask.disabled = true;
+  ask.placeholder = "Building apps from a conversation is not online yet. Listening is.";
+  $("example").hidden = true;
+  document.body.classList.add("is-online");
 }
 
 function fitAsk() {
