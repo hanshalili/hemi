@@ -1,0 +1,26 @@
+[project]
+name = "hemi"
+version = "0.1.0"
+description = "A personal agent that listens, remembers who said what, and helps."
+requires-python = ">=3.13"
+dependencies = ["pydantic>=2.11"]
+
+[dependency-groups]
+dev = ["pyright>=1.1.400", "pytest>=8.4", "ruff>=0.12"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.pyright]
+include = ["src", "tests", "../.claude/hooks"]
+typeCheckingMode = "strict"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

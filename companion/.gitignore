@@ -1,0 +1,17 @@
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Anything Hemi heard. Never commit it, least of all to a public repository.
+data/
+*.wav
+*.opus
+*.ogg
+*.mp3
+*.m4a
+*.flac
+*.pcm
+*.db
+*.sqlite
+*.sqlite3
+*.npy

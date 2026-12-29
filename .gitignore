@@ -6,3 +6,7 @@ node_modules/
 .DS_Store
 research/data
 __pycache__/
+
+# Claude Code, personal settings
+CLAUDE.local.md
+.claude/settings.local.json
