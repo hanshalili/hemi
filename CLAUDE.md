@@ -2,7 +2,7 @@
 
 This repository holds two separate products that share a name and a logo:
 
-- **The companion**, in `companion/`: a personal agent in a small toy. It listens to its owner's live conversations, knows who is speaking, remembers what was said, ranks what matters and helps. This is the active work.
+- **The companion**, in `companion/`: a personal agent in a small toy. It listens to its owner's live conversations, knows who is speaking, remembers what was said, ranks what matters and helps. Its main use is a group of five or more people sharing ideas: Hemi credits each person's contributions, then builds a bare-bones version of what they described. This is the active work.
 - **The Bitcoin dashboard**, everywhere else: a live Node app. A push to `main` that touches its files publishes a new image. Leave it alone unless the task is about the dashboard.
 
 Hans owns both. The companion's vision is still moving, so prefer choices that are cheap to reverse. `companion/docs/architecture.md` has its pipeline, what is built, and the reason for each choice. Read it before changing how stages connect, and update it in the same change.
