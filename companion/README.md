@@ -14,7 +14,9 @@ The first start downloads the speech model (about 480 MB), and macOS asks to let
 
 From a terminal, `uv run hemi web` does the same.
 
-The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing. The words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
+To build an app, type or paste a conversation into the box at the bottom, one line per turn as `Name: what they said`, and press the arrow. **Try an example** fills in an invented one. Hemi shows the ideas it found and asks before it builds. The app then appears in the page, and each version is kept in a new folder under `data/builds/`. This needs Claude Code, as described under "Build an app from a conversation" below, and the typed words go to Anthropic.
+
+The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing it hears. Those words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
 
 ## Listen in the terminal
 

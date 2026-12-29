@@ -1,17 +1,23 @@
 import json
+import queue
 import threading
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime
 from http.client import HTTPResponse
+from pathlib import Path
 
 import numpy as np
 import pytest
+from test_replay import TRANSCRIPT, HearsListsAndPlans
 
 from hemi.audio import CHUNK_SAMPLES, SAMPLE_RATE, AudioError, Chunk, Samples, seconds
+from hemi.brainstorm import Idea, Reading
 from hemi.speakers import SpeakerTracker, SpeakerTurn, SpeechSegment, UnknownSpeakers
 from hemi.web import Feed, Listener, Site, Sound, site
+from hemi.web_builds import Builder
+from hemi.workshop import ClaudeError, Line, NotSignedIn
 
 START = datetime(2027, 1, 4, 12, tzinfo=UTC)
 
@@ -95,11 +101,11 @@ class NamesLate:
 
 def listening(
     room: Room, new_speakers: Callable[[], SpeakerTracker] = UnknownSpeakers
-) -> tuple[Listener, Callable[[str], dict[str, str]]]:
+) -> tuple[Listener, Callable[[str], dict[str, object]]]:
     feed = Feed()
     page = feed.join()
 
-    def next_of(kind: str) -> dict[str, str]:
+    def next_of(kind: str) -> dict[str, object]:
         while True:
             message = page.get(timeout=5)
             if message["type"] == kind:
@@ -185,8 +191,8 @@ def test_a_page_that_stops_reading_is_dropped() -> None:
 
 
 @pytest.fixture
-def served() -> Iterator[Site]:
-    server = site(0, Room().open)
+def served(tmp_path: Path) -> Iterator[Site]:
+    server = site(0, Room().open, HearsListsAndPlans, lambda: START, lambda _: tmp_path / "app")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server
@@ -250,11 +256,11 @@ def test_the_live_feed_needs_the_pages_key(served: Site) -> None:
 def test_the_page_follows_a_session_from_start_to_stop(served: Site) -> None:
     feed = ask(served, f"/events?key={served.key}")
 
-    def next_of(kind: str) -> dict[str, str]:
+    def next_of(kind: str) -> dict[str, object]:
         while True:
             line = feed.readline().decode()
             if line.startswith("data: "):
-                message: dict[str, str] = json.loads(line[6:])
+                message: dict[str, object] = json.loads(line[6:])
                 if message["type"] == kind:
                     return message
 
@@ -265,4 +271,139 @@ def test_the_page_follows_a_session_from_start_to_stop(served: Site) -> None:
     ask(served, "/api/stop", headers, b"")
     while next_of("state")["state"] != "idle":
         pass
+    feed.close()
+
+
+class Table:
+    """A builder with a pretend Claude, and what it told the page."""
+
+    def __init__(self, folder: Path, mind: Callable[[], HearsListsAndPlans]) -> None:
+        self.folder = folder
+        self.sent: queue.Queue[dict[str, object]] = queue.Queue()
+        self.builder = Builder(mind, self.sent.put, lambda: START, lambda _: folder)
+
+    def next_of(self, kind: str) -> dict[str, object]:
+        while True:
+            message = self.sent.get(timeout=5)
+            if message["type"] == kind:
+                return message
+
+    def no_to_everything(self) -> dict[str, object]:
+        """Hemi asks again when the group adds something. The answer stays no."""
+        self.builder.answer(False)
+        while (message := self.sent.get(timeout=5))["type"] != "finished":
+            if message["type"] == "offer":
+                self.builder.answer(False)
+        return message
+
+
+@pytest.fixture
+def table(tmp_path: Path) -> Table:
+    return Table(tmp_path / "app", HearsListsAndPlans)
+
+
+def test_a_typed_conversation_is_not_read_until_its_speakers_agreed(table: Table) -> None:
+    assert not table.builder.start(TRANSCRIPT, speakers_agreed=False)
+    assert table.builder.state == "idle"
+    assert table.sent.empty()
+
+
+def test_the_owner_is_shown_the_ideas_and_nothing_is_built_before_a_yes(table: Table) -> None:
+    table.builder.start(TRANSCRIPT, speakers_agreed=True)
+    offer = table.next_of("offer")
+    assert offer["ideas"] == ["A list of places."]
+    assert table.builder.state == "asking"
+    assert table.builder.page(1) is None
+    assert not table.folder.exists()
+    table.no_to_everything()
+    table.builder.wait(5)
+
+
+def test_a_yes_builds_the_app_and_a_later_idea_patches_it(table: Table) -> None:
+    table.builder.start(TRANSCRIPT, speakers_agreed=True)
+    table.next_of("offer")
+    assert table.builder.answer(True)
+    first = table.next_of("version")
+    assert (first["number"], first["title"]) == (1, "Trip")
+    assert first["credits"] == [
+        {"idea": "A list of places.", "raised_by": ["maya"], "built_on_by": []}
+    ]
+    assert table.next_of("version")["title"] == "Trip!"
+    assert table.next_of("finished")["versions"] == 2
+    table.builder.wait(5)
+    page = table.builder.page(2)
+    assert page is not None and "Trip!" in page
+    assert (table.folder / "app.html").read_text(encoding="utf-8") == page
+
+
+def test_a_no_builds_nothing(table: Table) -> None:
+    table.builder.start(TRANSCRIPT, speakers_agreed=True)
+    assert table.no_to_everything()["versions"] == 0
+    table.builder.wait(5)
+    assert not table.folder.exists()
+
+
+def test_an_answer_with_no_offer_waiting_does_nothing(table: Table) -> None:
+    assert not table.builder.answer(True)
+
+
+def test_a_second_conversation_waits_for_the_first(table: Table) -> None:
+    table.builder.start(TRANSCRIPT, speakers_agreed=True)
+    table.next_of("offer")
+    assert not table.builder.start(TRANSCRIPT, speakers_agreed=True)
+    table.no_to_everything()
+    table.builder.wait(5)
+
+
+def test_a_line_that_is_not_someone_speaking_is_explained(table: Table) -> None:
+    table.builder.start("just some words", speakers_agreed=True)
+    assert "Line 1" in str(table.next_of("error")["text"])
+    table.builder.wait(5)
+    assert table.builder.state == "idle"
+
+
+def test_being_signed_out_of_claude_is_explained(tmp_path: Path) -> None:
+    class SignedOut(HearsListsAndPlans):
+        def read(
+            self, lines: list[Line], ideas: Mapping[str, Idea], problem: str | None
+        ) -> Reading:
+            raise NotSignedIn("Claude Code is not signed in.")
+
+    table = Table(tmp_path / "app", SignedOut)
+    table.builder.start(TRANSCRIPT, speakers_agreed=True)
+    assert table.next_of("error")["text"] == "Claude Code is not signed in."
+    table.builder.wait(5)
+    assert table.builder.state == "idle"
+    assert issubclass(NotSignedIn, ClaudeError)
+
+
+def test_the_site_builds_only_for_its_own_page(served: Site) -> None:
+    body = json.dumps({"text": TRANSCRIPT, "speakers_agreed": True}).encode()
+    assert refused(served, "/api/build", {"X-Hemi-Key": "guess"}, body) == 403
+    assert refused(served, "/api/build", {"X-Hemi-Key": served.key}, b"{}") == 409
+    assert served.builder.state == "idle"
+
+
+def test_the_page_follows_a_build_and_can_open_the_app(served: Site) -> None:
+    feed = ask(served, f"/events?key={served.key}")
+
+    def next_of(kind: str) -> dict[str, object]:
+        while True:
+            line = feed.readline().decode()
+            if line.startswith("data: "):
+                message: dict[str, object] = json.loads(line[6:])
+                if message["type"] == kind:
+                    return message
+
+    headers = {"X-Hemi-Key": served.key}
+    body = json.dumps({"text": TRANSCRIPT, "speakers_agreed": True}).encode()
+    ask(served, "/api/build", headers, body)
+    next_of("offer")
+    ask(served, "/api/answer", headers, json.dumps({"yes": True}).encode())
+    assert next_of("version")["number"] == 1
+    next_of("finished")
+    app = ask(served, "/app/2")
+    assert "Trip!" in app.read().decode()
+    assert app.headers["Content-Security-Policy"] == "frame-ancestors 'self'"
+    assert refused(served, "/app/9", {}) == 404
     feed.close()

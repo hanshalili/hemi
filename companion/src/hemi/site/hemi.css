@@ -174,18 +174,48 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .dock { padding: 0 1rem 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .dock > * { width: 100%; max-width: var(--column); margin-inline: auto; }
 .composer {
-  display: flex; align-items: center; gap: 0.5rem;
+  display: flex; align-items: flex-end; gap: 0.5rem;
   padding: 0.45rem 0.45rem 0.45rem 1.1rem;
   background: var(--raised);
   border: 1px solid var(--line); border-radius: 1.75rem;
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
 }
-.composer input {
+.composer textarea {
   flex: 1; min-width: 0;
+  max-height: 40vh; padding: 0.6rem 0; resize: none;
   background: none; border: 0; outline: 0;
-  text-overflow: ellipsis;
+  font: inherit; color: inherit; line-height: 1.4;
 }
-.composer input::placeholder { color: var(--soft); opacity: 1; }
+.composer textarea::placeholder { color: var(--soft); opacity: 1; }
+.send {
+  flex: none;
+  display: grid; place-items: center;
+  width: 2.6rem; height: 2.6rem;
+  background: var(--hover); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 50%;
+}
+.send:hover:not(:disabled) { background: var(--line); }
+.send:disabled { opacity: 0.4; cursor: default; }
+.send svg { width: 1.25rem; height: 1.25rem; }
+.link { padding: 0; background: none; border: 0; color: var(--ink); text-decoration: underline; font-size: inherit; }
+
+/* What Hemi says back */
+.turn-badge .face { width: 2.25rem; height: 2.25rem; }
+.is-hemi .turn-badge { border: 0; background: none; }
+.is-working .turn-text { color: var(--soft); }
+.card { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.card ul { display: flex; flex-direction: column; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }
+.card small { color: var(--soft); overflow-wrap: anywhere; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.card-actions .button:disabled { opacity: 0.5; cursor: default; }
+.app-frame {
+  width: 100%; height: min(32rem, 60vh);
+  background: #fff;
+  border: 1px solid var(--line); border-radius: 0.9rem;
+}
+.card a { color: var(--ink); }
+.card summary { cursor: pointer; color: var(--soft); font-size: 0.92rem; }
+.card details ul { margin-top: 0.5rem; font-size: 0.92rem; }
 .mic {
   flex: none;
   display: inline-flex; align-items: center; gap: 0.5rem;

@@ -32,8 +32,9 @@
       <h2>Hemi can</h2>
       <ul>
         <li class="skill is-ready"><span>Listen and write it down</span><small>Ready</small></li>
+        <li class="skill is-ready"><span>Build an app from a typed conversation</span><small>Ready</small></li>
         <li class="skill"><span>Know who is talking</span><small>Soon</small></li>
-        <li class="skill"><span>Build an app from your ideas</span><small>Soon</small></li>
+        <li class="skill"><span>Build from what it hears</span><small>Soon</small></li>
         <li class="skill"><span>Answer your questions</span><small>Later</small></li>
       </ul>
     </nav>
@@ -44,7 +45,7 @@
       <p class="side-empty" id="no-conversations">Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.</p>
     </nav>
 
-    <p class="side-foot">Runs on this Mac only. Hemi saves nothing, so closing this page forgets it all.</p>
+    <p class="side-foot">Runs on this Mac only. Hemi saves nothing it hears, so closing this page forgets it. Apps it builds are kept in the builds folder.</p>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -61,7 +62,7 @@
       <div class="welcome" id="welcome">
         <svg class="face face-big" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
         <h1>Ready when everyone is.</h1>
-        <p>Press the microphone and Hemi writes down what it hears, live.</p>
+        <p>Press the microphone and Hemi writes down what it hears, live. Or type a conversation below and Hemi builds the app it describes.</p>
       </div>
       <ol class="turns" id="turns"></ol>
       <p class="preview" id="preview" hidden></p>
@@ -70,15 +71,18 @@
     <footer class="dock">
       <p class="alert" id="alert" role="alert" hidden></p>
       <form class="composer" id="composer">
-        <label class="visually-hidden" for="ask">Ask Hemi</label>
-        <input id="ask" type="text" placeholder="Asking Hemi questions comes later. For now it listens." disabled>
+        <label class="visually-hidden" for="ask">A conversation to build from</label>
+        <textarea id="ask" rows="1" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
+        <button class="send" id="send" type="submit" aria-label="Build from this conversation" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
         <button class="mic" id="mic" type="button" aria-pressed="false">
           <svg class="mic-start" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>
           <svg class="mic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
           <span id="mic-label">Start listening</span>
         </button>
       </form>
-      <p class="dock-note">Hemi understands English for now. Sound and words stay on this Mac.</p>
+      <p class="dock-note">What Hemi hears stays on this Mac. A typed conversation goes to Claude to be built. <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
 </div>
@@ -93,6 +97,19 @@
     </div>
   </form>
 </dialog>
+
+<dialog class="ask-everyone" id="agree-build" aria-labelledby="agree-build-title">
+  <form method="dialog">
+    <h2 id="agree-build-title">Did the people in it agree?</h2>
+    <p>Hemi sends these words to Claude through your Claude plan to work out the ideas and build the app. Send only a conversation whose speakers said yes to that.</p>
+    <div class="dialog-actions">
+      <button class="button" value="no" type="submit">Not yet</button>
+      <button class="button button-main" value="yes" type="submit">They agreed, read it</button>
+    </div>
+  </form>
+</dialog>
+
+<template id="hemi-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></template>
 
 <script src="hemi.js"></script>
 </body>
