@@ -44,7 +44,7 @@ def _listen(file: Path | None) -> None:
         chunks = recording(file, _now())
     else:
         _say("● Hemi is listening. Tell the people around you. Press Control-C to stop.")
-        _say("  Everything stays on this Mac, and nothing is saved.\n")
+        _say("  Everything stays on this Mac, and Hemi saves nothing.\n")
         chunks = microphone(_now, _say)
     for event in listen(chunks, detector, transcriber, UnknownSpeakers):
         _show(event, live=sys.stdout.isatty())

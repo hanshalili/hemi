@@ -31,8 +31,12 @@ class SpeechDetector(Protocol):
         """Take more sound and return the segments that have just ended."""
         ...
 
-    def current(self) -> Samples | None:
-        """The speech heard so far in a segment that has not ended."""
+    def speaking(self) -> bool:
+        """Whether a segment is open."""
+        ...
+
+    def current(self) -> Samples:
+        """The speech heard so far in the open segment."""
         ...
 
     def finish(self) -> list[tuple[int, Samples]]:
@@ -129,6 +133,17 @@ def listen(
         if anchor and abs(chunk.started_at - (anchor + seconds(accepted))) > MAX_CLOCK_DRIFT:
             yield from heard(detector.finish(), anchor)
             anchor = None
+
+        # Checked before taking the new sound, so words after a long gap start afresh.
+        if last_speech and not detector.speaking():
+            over = chunk.started_at - last_speech >= CONVERSATION_GAP
+            if over and conversation and conversation.utterances:
+                yield conversation.end()
+            if over:
+                conversation = last_speech = None
+        if anchor and accepted >= MAX_DETECTOR_SAMPLES and not detector.speaking():
+            yield from heard(detector.finish(), anchor)
+            anchor = None
         if anchor is None:
             anchor, accepted = chunk.started_at, 0
 
@@ -136,28 +151,17 @@ def listen(
         accepted += len(chunk.samples)
         yield from heard(finished, anchor)
 
-        speech = detector.current()
-        if speech is not None:
-            if len(speech) >= MIN_PREVIEW_SAMPLES and time.monotonic() >= preview_due:
-                began = time.monotonic()
-                text = transcriber.transcribe(speech)
-                # Rest for twice as long as it took, so a slow computer keeps up.
-                took = time.monotonic() - began
-                preview_due = time.monotonic() + max(MIN_PREVIEW_WAIT, 2 * took)
-                if text:
-                    yield Preview(text=text)
-            continue
-
-        conversation_over = (
-            last_speech is not None and chunk.started_at - last_speech >= CONVERSATION_GAP
-        )
-        if conversation_over or accepted >= MAX_DETECTOR_SAMPLES:
-            yield from heard(detector.finish(), anchor)
-            anchor = None
-        if conversation_over:
-            if conversation and conversation.utterances:
-                yield conversation.end()
-            conversation = last_speech = None
+        if detector.speaking() and time.monotonic() >= preview_due:
+            speech = detector.current()
+            if len(speech) < MIN_PREVIEW_SAMPLES:
+                continue
+            began = time.monotonic()
+            text = transcriber.transcribe(speech)
+            # Rest for twice as long as it took, so a slow computer keeps up.
+            took = time.monotonic() - began
+            preview_due = time.monotonic() + max(MIN_PREVIEW_WAIT, 2 * took)
+            if text:
+                yield Preview(text=text)
 
     if anchor:
         yield from heard(detector.finish(), anchor)

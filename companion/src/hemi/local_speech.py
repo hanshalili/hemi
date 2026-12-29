@@ -27,6 +27,12 @@ SILERO_SHA256 = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd
 END_OF_SPEECH_SECONDS = 0.5
 """A pause this long ends a segment. Shorter answers sooner but cuts sentences in half."""
 MAX_SEGMENT_SECONDS = 20
+SPEECH_THRESHOLD = 0.25
+"""Silero's default of 0.5 missed whole quiet sentences. See docs/architecture.md."""
+LEAD_IN_SAMPLES = SAMPLE_RATE * 4 // 5
+"""Silero notices soft first words late, so each segment also gets the sound just before it."""
+
+RECENT_SAMPLES = (MAX_SEGMENT_SECONDS + 10) * SAMPLE_RATE
 
 # sherpa-onnx has no type information, so its objects are `Any` and stay inside this file.
 _sherpa: Any = sherpa_onnx
@@ -69,32 +75,52 @@ class SileroDetector:
         config = _sherpa.VadModelConfig()
         config.sample_rate = SAMPLE_RATE
         config.silero_vad.model = str(folder / SILERO)
+        config.silero_vad.threshold = SPEECH_THRESHOLD
         config.silero_vad.min_silence_duration = END_OF_SPEECH_SECONDS
         config.silero_vad.max_speech_duration = MAX_SEGMENT_SECONDS
         self._vad = _sherpa.VoiceActivityDetector(config, buffer_size_in_seconds=60)
+        self._forget()
 
     def accept(self, samples: Samples) -> list[tuple[int, Samples]]:
+        self._recent = np.concatenate([self._recent, samples])[-RECENT_SAMPLES:]
+        self._accepted += len(samples)
         self._vad.accept_waveform(samples)
         return self._take()
 
-    def current(self) -> Samples | None:
-        if not self._vad.is_speech_detected():
-            return None
-        return np.asarray(self._vad.current_segment.samples, dtype=np.float32)
+    def speaking(self) -> bool:
+        return bool(self._vad.is_speech_detected())
+
+    def current(self) -> Samples:
+        segment = self._vad.current_segment
+        return self._with_lead_in(segment.start, segment.samples)[1]
 
     def finish(self) -> list[tuple[int, Samples]]:
         self._vad.flush()
         segments = self._take()
         self._vad.reset()
+        self._forget()
         return segments
+
+    def _forget(self) -> None:
+        self._recent: Samples = np.empty(0, dtype=np.float32)
+        self._accepted = 0
+        self._last_end = 0
 
     def _take(self) -> list[tuple[int, Samples]]:
         segments: list[tuple[int, Samples]] = []
         while not self._vad.empty():
             front = self._vad.front
-            segments.append((front.start, np.asarray(front.samples, dtype=np.float32)))
+            segments.append(self._with_lead_in(front.start, front.samples))
+            self._last_end = front.start + len(front.samples)
             self._vad.pop()
         return segments
+
+    def _with_lead_in(self, start: int, speech: list[float]) -> tuple[int, Samples]:
+        recent_start = self._accepted - len(self._recent)
+        # Never reach into the previous segment, or its last word would be heard twice.
+        first = max(start - LEAD_IN_SAMPLES, self._last_end, recent_start)
+        lead_in = self._recent[first - recent_start : start - recent_start]
+        return first, np.concatenate([lead_in, np.asarray(speech, dtype=np.float32)])
 
 
 class ParakeetTranscriber:
