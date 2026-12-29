@@ -4,8 +4,7 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
-import { HEMLINGS, HEMI_EXAMPLE, NOT_CONNECTED } from "./preview.js";
-import { NO_CODE_YET, pickMode } from "./mode.js";
+import { HEMI_EXAMPLE, KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf } from "./projects.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -44,13 +43,11 @@ const server = {
   appLink(number) { return `app/${number}`; },
 };
 const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transport : server);
-// Online, the name in the sidebar and the strip of links across the top lead to Hemi's other
-// pages. On the Mac there are no such pages, so the links stay hidden.
+// Online, the links at the top lead to the page that introduces Hemi. On the Mac there is no
+// such page, so they stay hidden. On a phone the link is the round Home button.
 if (online && !window.hemiDemo) {
-  document.querySelector(".brand").href = "./";
   $("site-links").hidden = false;
-  // On a phone the same two pages are tabs along the bottom, where the strip has no room.
-  $("tab-home").hidden = $("tab-accessory").hidden = false;
+  $("home").hidden = false;
 }
 const noAnswer = online
   ? "Hemi did not respond. Reload the page and try again."
@@ -70,7 +67,7 @@ const canBuild = hemi.canBuild !== false;
 const title = $("title");
 const titleEdit = $("title-edit");
 let shown = null; // the conversation on screen, or null while a room is
-let room = null; // Hemi's own chat or a Hemling's, while one is on screen
+let room = null; // Hemi's own chat or a project, while one is on screen
 let live = null; // the conversation that what Hemi hears goes into
 let liveKey = null;
 const lists = new Map(); // conversation id -> the list that shows it
@@ -163,23 +160,47 @@ function changed(conversation) {
   drawSide();
 }
 
-// Rooms: the chat with Hemi itself, and one for each Hemling it hands work to. They are a layout for now, hold example content
-// and what the visitor types into them, and are never kept.
+// Rooms: the chat with Hemi itself, and one for each project. They are a layout for now, hold
+// example content and what the visitor types into them, and are never kept.
 function makeRoom(title, tag, note) {
   const list = element("ol", "turns");
   if (note) list.append(element("li", "example-note", note));
   return { title, tag, list };
 }
 const chat = makeRoom("Hemi", "Preview", "");
-const hemlings = HEMLINGS.map((agent) => {
-  const made = makeRoom(agent.title, agent.status,
-    "Example. Hemlings are not connected yet, so this shows how following one will look. The people and the app are made up.");
-  for (const turn of agent.turns) sayInRoom(made, turn);
+const projects = PROJECTS.map((project) => {
+  const made = makeRoom(project.title, `Version ${currentVersion(project)}`,
+    "Example. Nothing builds projects here yet, so this shows how one will look. The people and the project are made up.");
+  made.kind = kindOf(`${project.title} ${project.about}`);
+  made.status = project.status;
+  const about = hemiCard(made.list, "", "Hemi");
+  about.append(element("p", "turn-text", `${KINDS[made.kind].name}. ${project.about}`), versionList(project));
+  for (const turn of project.turns) sayInRoom(made, turn);
   return made;
 });
 
+// Every version of a project, newest first. Hemi numbers them itself: the first build is
+// version 1 and each patch is the next one. Earlier ones stay, so there is a way back.
+function versionList(project) {
+  const versions = element("ul", "versions");
+  const newest = currentVersion(project);
+  project.versions.forEach((what, index) => {
+    const number = index + 1;
+    const item = element("li", number === newest ? "is-current" : "");
+    item.append(element("b", "", `v${number}`), element("span", "", what));
+    if (number !== newest) {
+      const back = element("button", "link", "Go back to this");
+      back.type = "button";
+      back.addEventListener("click", previewOnly);
+      item.append(back);
+    }
+    versions.prepend(item);
+  });
+  return versions;
+}
+
 function previewOnly() {
-  tell("This is an example. Hemlings are not connected yet.", true, true);
+  tell("This is an example. Projects are not connected yet.", true, true);
 }
 
 function sayInRoom(to, turn) {
@@ -187,16 +208,11 @@ function sayInRoom(to, turn) {
     const item = element("li", "turn");
     const who = element("div", "turn-who");
     who.append(element("span", "", "You"));
-    if (turn.mode) {
-      const tag = element("span", "mode-tag tag");
-      tag.append(icon(MODE_ICONS[turn.mode]), MODE_NAMES[turn.mode]);
-      who.append(tag);
-    }
     item.append(element("div", "turn-badge", "Y"), who, element("p", "turn-text", turn.text));
     to.list.append(item);
     return;
   }
-  const card = hemiCard(to.list, "", turn.from === "hemling" ? "Hemling" : "Hemi");
+  const card = hemiCard(to.list, "", "Hemi");
   card.append(element("p", "turn-text", turn.text));
   if (turn.list) card.append(list(turn.list));
   if (turn.steps) {
@@ -308,13 +324,18 @@ function drawSide() {
     return item;
   }));
   $("clear").toggleAttribute("aria-current", room === chat);
-  $("hemlings").replaceChildren(...hemlings.map((agent) => {
+  $("projects").replaceChildren(...projects.map((project) => {
     const button = element("button");
     button.type = "button";
-    button.append(element("span", "", agent.title), element("small", agent.tag === "Needs you" ? "needs-you" : "", agent.tag));
-    if (agent === room) button.setAttribute("aria-current", "true");
+    button.title = `${KINDS[project.kind].name}, ${project.status.toLowerCase()}`;
+    button.append(
+      icon(KINDS[project.kind].icon),
+      element("span", "", project.title),
+      element("small", project.status === "Needs you" ? "needs-you" : "", project.status === "Needs you" ? "Needs you" : project.tag.replace("Version ", "v")),
+    );
+    if (project === room) button.setAttribute("aria-current", "true");
     button.addEventListener("click", () => {
-      showRoom(agent);
+      showRoom(project);
       app.classList.remove("menu-open");
     });
     const item = element("li");
@@ -706,39 +727,11 @@ function refreshSend() {
 
 // What sending does depends on what is on screen. On the Mac, typed words are a conversation
 // to build from. Online there is no building: in a conversation they are added to it, and in
-// Hemi's or a Hemling's room they get the answer that nothing is connected yet.
+// Hemi's chat or a project they get the answer that nothing is connected yet.
 function sending() {
   if (room && room !== chat) return "preview";
-  if (shown) return canBuild ? "build" : "note";
-  return canBuild && mode() === "code" ? "build" : "preview";
-}
-
-// Chat or Code. Hemi guesses from what is typed, and a tap on either button decides instead,
-// until the message is sent. Both buttons always show which of the two is on.
-let chosenMode = null;
-function mode() {
-  return chosenMode ?? pickMode(ask.value);
-}
-const MODE_ICONS = { chat: "M5 5h14v10h-8l-4 4v-4H5z", code: "M9 8l-4 4 4 4M15 8l4 4-4 4" };
-const MODE_NAMES = { chat: "Chat", code: "Code" };
-
-function drawMode() {
-  // In a heard conversation typing adds to it, so neither is on there. The two tabs stay,
-  // and a tap on one leads back to Hemi's chat in that mode.
-  const on = shown ? null : mode();
-  $("mode-chat").setAttribute("aria-pressed", String(on === "chat"));
-  $("mode-code").setAttribute("aria-pressed", String(on === "code"));
-  $("mode-why").textContent = shown ? "" : chosenMode
-    ? `You picked ${MODE_NAMES[on]}.`
-    : ask.value.trim() ? `Hemi picked ${MODE_NAMES[on]}. Tap to change.` : "";
-}
-for (const name of ["chat", "code"]) {
-  $(`mode-${name}`).addEventListener("click", () => {
-    if (shown) showRoom(chat);
-    chosenMode = name;
-    drawComposer();
-    ask.focus();
-  });
+  if (canBuild) return "build";
+  return shown ? "note" : "preview";
 }
 
 function drawComposer() {
@@ -746,11 +739,8 @@ function drawComposer() {
   ask.placeholder = {
     build: "Type a conversation to build, like  Ana: what if it split the bill?",
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: mode() === "code"
-      ? "Say what to build. A preview: it is not connected yet."
-      : room === chat ? "Message Hemi. A preview: it is not connected yet." : "Message this Hemling. A preview: it is not connected yet.",
+    preview: room === chat ? "Message Hemi. A preview: it is not connected yet." : "Ask for a change. A preview: it is not connected yet.",
   }[how];
-  drawMode();
   const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
   ask.labels[0].textContent = label;
   send.setAttribute("aria-label", label);
@@ -766,8 +756,7 @@ $("keep-row").hidden = !canKeep;
 function fitAsk() {
   ask.style.height = "auto";
   ask.style.height = `${ask.scrollHeight}px`;
-  // What is typed can change Hemi's guess, and with it what sending does.
-  drawComposer();
+  refreshSend();
 }
 ask.addEventListener("input", fitAsk);
 ask.addEventListener("keydown", (event) => {
@@ -902,14 +891,12 @@ $("composer").addEventListener("submit", (event) => {
   if (how === "note") {
     addTyped(ask.value, shown);
   } else {
-    const as = mode();
-    sayInRoom(room, { from: "you", text: ask.value.trim(), mode: as });
-    sayInRoom(room, { from: room === chat ? "hemi" : "hemling", text: as === "code" ? NO_CODE_YET : NOT_CONNECTED });
+    sayInRoom(room, { from: "you", text: ask.value.trim() });
+    sayInRoom(room, { from: "hemi", text: NOT_CONNECTED });
     stream.classList.add("has-turns");
     stream.scrollTop = stream.scrollHeight;
   }
   ask.value = "";
-  chosenMode = null;
   fitAsk();
 });
 
@@ -921,7 +908,6 @@ agreeBuild.addEventListener("close", () => {
   live = null;
   buildHome = addTyped(text, null);
   ask.value = "";
-  chosenMode = null;
   fitAsk();
   hemi.build(text).catch(() => {
     ask.value = text;
@@ -935,8 +921,6 @@ $("clear").addEventListener("click", () => {
   tell("");
   app.classList.remove("menu-open");
 });
-
-$("plus").addEventListener("click", () => $("new").click());
 
 $("new").addEventListener("click", () => {
   // What Hemi hears next goes into this new conversation's successor, not the one before.

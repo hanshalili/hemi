@@ -222,8 +222,8 @@ def test_the_page_carries_its_key_and_loads_nothing_from_elsewhere(served: Site)
     response = ask(served, "/")
     assert served.key in response.read().decode()
     assert "default-src 'self'" in response.headers["Content-Security-Policy"]
-    files = ("/hemi.css", "/hemi.js", "/library.js", "/mode.js", "/hemi.svg", "/hemi-icon.png")
-    for path in (*files, "/hemi-touch.png", "/preview.js"):
+    files = ("/hemi.css", "/hemi.js", "/library.js", "/projects.js", "/hemi.svg", "/hemi-icon.png")
+    for path in (*files, "/hemi-touch.png"):
         assert ask(served, path).status == 200
 
 
