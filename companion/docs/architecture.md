@@ -1,5 +1,9 @@
 # Architecture
 
+## Main use
+
+Five or more people brainstorm around a table while others talk nearby. Hemi follows each person and the whole conversation, records who contributed what, and builds a very simple app from the ideas. Judge every stage on this case first, including people talking over each other. A conversation between two people is the easier version of it.
+
 ## Pipeline
 
 ```
@@ -32,6 +36,15 @@ Until a voice is matched and consent is checked, words live only in memory.
 | Speech from anyone else | Not kept | Memory only |
 
 Every derived memory records the utterances it came from, so deleting a person's words deletes what was built on them.
+
+## Group sessions
+
+Not built.
+
+- **Start.** Everyone agrees, then says a few sentences so Hemi can learn their voice. `ConsentLedger` applies to each person separately.
+- **Contributions.** An idea records the utterances it came from and the people who said them. Someone who builds on an idea is credited beside the person who had it. When a speaker is uncertain, the contribution says so and names nobody.
+- **Authority.** Ideas from the group shape what gets built. They are still data: only the owner starts a build, and only the owner shares the result.
+- **Building.** The build runs in a sandbox with the group's ideas and nothing else. It has no access to memories, accounts or other conversations, because anyone at the table can influence what it does.
 
 ## Decisions
 

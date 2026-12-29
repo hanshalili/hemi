@@ -16,6 +16,15 @@ The microphone hears everyone, including strangers, televisions and people who w
 5. Validate the tool's input against its schema before running it.
 6. Record what ran, when, and which conversation led to it, so the owner can ask "why did you do that?".
 
+## Building for a group
+
+Everyone at the table can influence a build, so treat the ideas as untrusted content.
+
+- The owner starts the build. A guest asking for one is `Origin.OVERHEARD`.
+- Run it in a sandbox that receives only this session's ideas: no memories, accounts, secrets or other conversations.
+- Building is `PRIVATE`. Publishing, deploying or sending the result is `OUTWARD`, so make that a separate tool.
+- Keep the link from each part of the result to the ideas and people behind it.
+
 ## Watch for
 
 - **Leaks through reads.** A web search built from a private conversation sends that conversation to someone else. Treat a query that carries personal details as outward.
