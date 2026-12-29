@@ -8,7 +8,7 @@ A small companion that listens to your conversations, knows who is speaking, rem
 
 ## Hemi online
 
-The same page is published at https://hanshalili.github.io/hemi/ whenever `src/hemi/site/` changes on `main`. Open the link, press **Start listening** and allow the microphone. There is nothing to install.
+The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open its link, press **Start listening** and allow the microphone. There is nothing to install.
 
 Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
 
