@@ -5,6 +5,7 @@
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
 import { HEMLINGS, HEMI_EXAMPLE, NOT_CONNECTED } from "./preview.js";
+import { NO_CODE_YET, pickMode } from "./mode.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -184,6 +185,11 @@ function sayInRoom(to, turn) {
     const item = element("li", "turn");
     const who = element("div", "turn-who");
     who.append(element("span", "", "You"));
+    if (turn.mode) {
+      const tag = element("span", "mode-tag tag");
+      tag.append(icon(MODE_ICONS[turn.mode]), MODE_NAMES[turn.mode]);
+      who.append(tag);
+    }
     item.append(element("div", "turn-badge", "Y"), who, element("p", "turn-text", turn.text));
     to.list.append(item);
     return;
@@ -701,8 +707,35 @@ function refreshSend() {
 // Hemi's or a Hemling's room they get the answer that nothing is connected yet.
 function sending() {
   if (room && room !== chat) return "preview";
-  if (canBuild) return "build";
-  return shown ? "note" : "preview";
+  if (shown) return canBuild ? "build" : "note";
+  return canBuild && mode() === "code" ? "build" : "preview";
+}
+
+// Chat or Code. Hemi guesses from what is typed, and a tap on either button decides instead,
+// until the message is sent. Both buttons always show which of the two is on.
+let chosenMode = null;
+function mode() {
+  return chosenMode ?? pickMode(ask.value);
+}
+const MODE_ICONS = { chat: "M5 5h14v10h-8l-4 4v-4H5z", code: "M9 8l-4 4 4 4M15 8l4 4-4 4" };
+const MODE_NAMES = { chat: "Chat", code: "Code" };
+
+function drawMode() {
+  // In a heard conversation typing adds to it, so there is no Chat or Code to choose.
+  $("modes").hidden = Boolean(shown);
+  const on = mode();
+  $("mode-chat").setAttribute("aria-pressed", String(on === "chat"));
+  $("mode-code").setAttribute("aria-pressed", String(on === "code"));
+  $("mode-why").textContent = chosenMode
+    ? `You picked ${MODE_NAMES[on]}.`
+    : ask.value.trim() ? `Hemi picked ${MODE_NAMES[on]}. Tap to change.` : "";
+}
+for (const name of ["chat", "code"]) {
+  $(`mode-${name}`).addEventListener("click", () => {
+    chosenMode = name;
+    drawComposer();
+    ask.focus();
+  });
 }
 
 function drawComposer() {
@@ -710,8 +743,11 @@ function drawComposer() {
   ask.placeholder = {
     build: "Type a conversation to build, like  Ana: what if it split the bill?",
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: room === chat ? "Message Hemi. A preview: it is not connected yet." : "Message this Hemling. A preview: it is not connected yet.",
+    preview: mode() === "code"
+      ? "Say what to build. A preview: it is not connected yet."
+      : room === chat ? "Message Hemi. A preview: it is not connected yet." : "Message this Hemling. A preview: it is not connected yet.",
   }[how];
+  drawMode();
   const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
   ask.labels[0].textContent = label;
   send.setAttribute("aria-label", label);
@@ -727,7 +763,8 @@ $("keep-row").hidden = !canKeep;
 function fitAsk() {
   ask.style.height = "auto";
   ask.style.height = `${ask.scrollHeight}px`;
-  refreshSend();
+  // What is typed can change Hemi's guess, and with it what sending does.
+  drawComposer();
 }
 ask.addEventListener("input", fitAsk);
 ask.addEventListener("keydown", (event) => {
@@ -862,12 +899,14 @@ $("composer").addEventListener("submit", (event) => {
   if (how === "note") {
     addTyped(ask.value, shown);
   } else {
-    sayInRoom(room, { from: "you", text: ask.value.trim() });
-    sayInRoom(room, { from: room === chat ? "hemi" : "hemling", text: NOT_CONNECTED });
+    const as = mode();
+    sayInRoom(room, { from: "you", text: ask.value.trim(), mode: as });
+    sayInRoom(room, { from: room === chat ? "hemi" : "hemling", text: as === "code" ? NO_CODE_YET : NOT_CONNECTED });
     stream.classList.add("has-turns");
     stream.scrollTop = stream.scrollHeight;
   }
   ask.value = "";
+  chosenMode = null;
   fitAsk();
 });
 
@@ -879,6 +918,7 @@ agreeBuild.addEventListener("close", () => {
   live = null;
   buildHome = addTyped(text, null);
   ask.value = "";
+  chosenMode = null;
   fitAsk();
   hemi.build(text).catch(() => {
     ask.value = text;
