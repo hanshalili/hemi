@@ -1,0 +1,88 @@
+/* The intro page. It borrows every colour and the face from hemi.css.
+   Layout: a slim top bar, then wide rows that alternate words and a small picture. */
+.intro { display: block; height: auto; }
+html:has(.intro) { height: auto; scroll-behavior: smooth; }
+.intro main, .top, .foot { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
+.intro a { color: inherit; }
+.intro h1, .intro h2, .intro h3 { letter-spacing: -0.02em; text-wrap: balance; line-height: 1.12; }
+.intro p { color: var(--soft); }
+
+.top { display: flex; align-items: center; gap: 1.5rem; padding: 1rem 0; }
+.top-links { display: flex; gap: 1.5rem; margin-left: auto; font-size: 0.95rem; }
+.top-links a { text-decoration: none; color: var(--soft); }
+.top-links a:hover { color: var(--ink); }
+.intro .button { display: inline-block; text-decoration: none; }
+.intro .button-main { color: var(--paper); }
+.button-big { padding: 0.8rem 1.4rem; font-size: 1.05rem; }
+
+.hero {
+  display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 2rem;
+  padding: clamp(2.5rem, 8vw, 6rem) 0;
+}
+.hero-words { display: flex; flex-direction: column; gap: 1.25rem; }
+.hero h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); }
+.hero-words > p { font-size: 1.2rem; max-width: 32rem; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.fine { font-size: 0.88rem; }
+.hero-face { position: relative; display: grid; place-items: center; aspect-ratio: 1; max-width: 22rem; width: 100%; justify-self: center; }
+.hero-face .face { width: 55%; height: 55%; position: relative; z-index: 1; }
+.ring { position: absolute; inset: 22%; border: 1px solid var(--line); border-radius: 50%; }
+.ring + .ring { inset: 6%; }
+@keyframes hear { from { transform: scale(0.8); opacity: 0.9; } to { transform: scale(1.15); opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ring { animation: hear 3s ease-out infinite; }
+  .ring + .ring { animation-delay: 1.5s; }
+}
+
+.rows { display: flex; flex-direction: column; gap: clamp(2.5rem, 6vw, 4.5rem); padding: 3rem 0; }
+.rows > h2, .private > h2 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); }
+.row { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(1.5rem, 5vw, 4rem); }
+.row:nth-of-type(even) .row-words { order: 2; }
+.row-words { display: flex; flex-direction: column; align-items: flex-start; gap: 0.85rem; }
+.row-words h3, .toy h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); }
+.row-words p { font-size: 1.05rem; max-width: 30rem; }
+.chip {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 2rem;
+  font-size: 0.78rem; font-weight: 600; color: var(--soft);
+}
+.chip.is-now { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+.panel {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.85rem;
+  padding: 1.5rem;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 1.25rem;
+}
+.intro .line { color: var(--ink); font-size: 1.02rem; }
+.line b { display: block; font-size: 0.8rem; color: var(--soft); }
+.intro .line.is-soft { color: var(--soft); }
+.ideas { padding-left: 1.1rem; list-style: disc; color: var(--ink); display: flex; flex-direction: column; gap: 0.3rem; }
+.people { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.people .fine { flex-basis: 100%; }
+.person {
+  display: grid; place-items: center;
+  width: 3rem; height: 3rem; border-radius: 50%;
+  background: var(--side); border: 1px solid var(--line);
+  font-weight: 700;
+}
+.person.is-unknown { border-style: dashed; color: var(--soft); }
+
+.private { padding: 3rem 0; display: flex; flex-direction: column; gap: 1.75rem; }
+.promises { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.promises li { padding: 1.5rem; background: var(--side); border: 1px solid var(--line); border-radius: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.promises h3 { font-size: 1.15rem; }
+
+.toy { display: grid; grid-template-columns: 1fr 1.4fr; align-items: center; gap: clamp(1.5rem, 5vw, 4rem); padding: 4rem 0 5rem; }
+.toy-body { display: grid; place-items: center; aspect-ratio: 1; max-width: 16rem; width: 100%; justify-self: center; background: var(--side); border: 1px solid var(--line); border-radius: 50%; }
+.toy-body .face { width: 62%; height: 62%; }
+
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem; padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--soft); }
+
+@media (max-width: 760px) {
+  .top-links { display: none; }
+  .top .button { margin-left: auto; }
+  .hero, .row, .toy, .promises { grid-template-columns: 1fr; }
+  .hero-face { max-width: 13rem; order: -1; }
+  .row:nth-of-type(even) .row-words { order: 0; }
+  .toy-body { max-width: 10rem; }
+}
