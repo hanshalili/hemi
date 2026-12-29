@@ -87,3 +87,14 @@ uv run python evals/speakers/meetings.py AMI_FOLDER
 ```
 
 Each takes about five minutes on four cores. Tune on `--split train` only. `--split test` and the meetings are for reporting.
+
+## The browser's copy
+
+The online app runs the same model and the same tracker, rewritten in JavaScript (`src/hemi/site/voice-model.js`, `voice-tracker.js`). To check that the copy still behaves like the Python code:
+
+```
+cd evals/speakers && npm install && cd ../..
+uv run python evals/speakers/run.py VOICES_FOLDER --split train --javascript
+```
+
+On 2026-12-29 the tuning conversations gave 95.0% of names right and 60.9% of known people's speech named through the JavaScript code, against 95.0% and 60.7% through Python. A voice described by both from the same recording matched exactly. `evals/site/voices.py` tries the whole path in Chrome: giving a voice sample, storing the voiceprint encrypted, naming that person in a later conversation, leaving a guest unnamed and deleting the voiceprint. Through Chrome's microphone path, which resamples the sound, the voiceprint was 0.82 alike to Python's from the same recording.

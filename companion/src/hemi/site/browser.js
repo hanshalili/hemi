@@ -7,6 +7,7 @@ let worker = null;
 let microphone = null;
 let audio = null;
 let wanted = false;
+const asked = new Map();
 
 function stopMicrophone() {
   microphone?.getTracks().forEach((track) => track.stop());
@@ -30,14 +31,33 @@ function ears() {
       if (wanted && microphone) receive({ type: "state", state: "listening" });
       return;
     }
+    if (data.type === "voiceprint") {
+      asked.get(data.ask)?.(data);
+      asked.delete(data.ask);
+      return;
+    }
     if (data.type === "error") { wanted = false; stopMicrophone(); }
     receive(data);
   });
   worker.addEventListener("error", () => {
     worker = null;
+    for (const answer of asked.values()) answer({ problem: "failed" });
+    asked.clear();
     fail("Hemi's ears could not start in this browser. A recent Chrome, Edge or Safari should work.");
   });
   return worker;
+}
+
+export const listening = () => wanted;
+
+// Turns a person's voice sample into a voice description, for voices.js. The sample goes to
+// the worker in this browser and is not kept. Answers { vector, model } or { problem }.
+export function voiceprint(samples) {
+  return new Promise((resolve) => {
+    const ask = crypto.randomUUID();
+    asked.set(ask, resolve);
+    ears().postMessage({ type: "voiceprint", ask, samples }, [samples.buffer]);
+  });
 }
 
 export const transport = {

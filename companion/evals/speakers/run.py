@@ -6,21 +6,65 @@ Use `--split test` only to report a final number. Its 100 speakers must never gu
 """
 
 import argparse
+import json
+import subprocess
+import tempfile
 from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 from conversations import Conversation, Voices, make
 from score import Score, score
 
-from hemi.audio import CHUNK_SAMPLES
+from hemi.audio import CHUNK_SAMPLES, Samples
 from hemi.identity.tracker import VoiceTracker
 from hemi.identity.voiceprint import SherpaEmbedder, Voiceprint
 from hemi.local_speech import MODELS, VOICE_MODEL, SileroDetector, install_models
 from hemi.speakers import SpeakerTurn, SpeechSegment
 
 NOW = datetime(2027, 1, 4, 12, tzinfo=UTC)
+
+
+def segments_of(talk: Conversation) -> list[tuple[int, Samples]]:
+    detector = SileroDetector()
+    segments = [
+        segment
+        for start in range(0, len(talk.samples), CHUNK_SAMPLES)
+        for segment in detector.accept(talk.samples[start : start + CHUNK_SAMPLES])
+    ]
+    return segments + detector.finish()
+
+
+def listen_in_javascript(talk: Conversation) -> tuple[Score, Score]:
+    """The same as `listen`, with the code the browser runs. Needs `npm install` in this folder."""
+    here = Path(__file__).parent
+    segments = segments_of(talk)
+    with tempfile.TemporaryDirectory() as name:
+        folder = Path(name)
+        parts = [samples for _, samples in segments] + list(talk.enrollment.values())
+        starts = np.cumsum([0] + [len(p) for p in parts]).tolist()
+        places = [{"at": at, "length": len(p)} for at, p in zip(starts, parts, strict=False)]
+        people = [
+            {"name": person, **place}
+            for person, place in zip(talk.enrollment, places[len(segments) :], strict=True)
+        ]
+        about = {
+            "model": str(MODELS / VOICE_MODEL),
+            "segments": places[: len(segments)],
+            "enrollment": people,
+        }
+        (folder / "talk.json").write_text(json.dumps(about))
+        (folder / "sound.f32").write_bytes(np.concatenate(parts).astype("<f4").tobytes())
+        subprocess.run(["node", str(here / "browser.mjs"), name], check=True, cwd=here)
+        answer = json.loads((folder / "answer.json").read_text())
+    heard = [
+        (segments[t["segment"]][0], SpeakerTurn(t["start"], t["end"], t["label"], t["person"]))
+        for t in answer["turns"]
+    ]
+    live = {turn.diarization_label: turn.person_id for _, turn in heard}
+    return score(talk, heard, live), score(talk, heard, answer["people"])
 
 
 def listen(talk: Conversation) -> tuple[Score, Score]:
@@ -36,23 +80,17 @@ def listen(talk: Conversation) -> tuple[Score, Score]:
         for person, samples in talk.enrollment.items()
     ]
     tracker = VoiceTracker(embedder, voiceprints)
-    detector = SileroDetector()
-    segments = [
-        segment
-        for start in range(0, len(talk.samples), CHUNK_SAMPLES)
-        for segment in detector.accept(talk.samples[start : start + CHUNK_SAMPLES])
-    ]
     heard: list[tuple[int, SpeakerTurn]] = []
-    for position, samples in segments + detector.finish():
+    for position, samples in segments_of(talk):
         heard += [(position, turn) for turn in tracker.turns(SpeechSegment(samples, NOW))]
     live = {turn.diarization_label: turn.person_id for _, turn in heard}
     return score(talk, heard, live), score(talk, heard, tracker.people())
 
 
-def job(args: tuple[Path, str, int, int]) -> tuple[int, str, Score, Score]:
-    folder, split, size, seed = args
+def job(args: tuple[Path, str, int, int, bool]) -> tuple[int, str, Score, Score]:
+    folder, split, size, seed, javascript = args
     talk = make(Voices(folder, split), size, seed)
-    return size, talk.noise, *listen(talk)
+    return size, talk.noise, *(listen_in_javascript(talk) if javascript else listen(talk))
 
 
 def row(name: str, scores: Iterable[Score]) -> str:
@@ -73,9 +111,14 @@ def main() -> None:
     parser.add_argument("voices", type=Path, help="the unpacked VOiCES devkit")
     parser.add_argument("--split", choices=("train", "test"), default="train")
     parser.add_argument("--each", type=int, default=24, help="conversations per group size")
+    parser.add_argument("--javascript", action="store_true", help="use the browser's voice code")
     args = parser.parse_args()
     install_models(print)
-    jobs = [(args.voices, args.split, size, seed) for size in (5, 7) for seed in range(args.each)]
+    jobs = [
+        (args.voices, args.split, size, seed, args.javascript)
+        for size in (5, 7)
+        for seed in range(args.each)
+    ]
     with ProcessPoolExecutor(4) as pool:
         results = list(pool.map(job, jobs))
 

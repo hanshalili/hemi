@@ -1,0 +1,23 @@
+/* The Voices dialog. Everything else it uses comes from hemi.css. */
+.voices form { display: grid; gap: 0.9rem; }
+.voices-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.voices-list li {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line); border-radius: 0.6rem;
+}
+.voices-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.voices-list small, .voices-none, .voices-note { color: var(--soft); font-size: 0.85rem; }
+.voices-note { min-height: 1.3em; margin: 0; }
+.voices-add {
+  display: grid; gap: 0.7rem;
+  margin: 0; padding: 0.9rem;
+  border: 1px solid var(--line); border-radius: 0.75rem;
+}
+.voices-add legend { padding: 0 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--soft); }
+.voices-read { margin: 0; padding: 0.75rem; border-radius: 0.6rem; }
+.voices progress { width: 100%; height: 0.5rem; accent-color: var(--ink); }
+.voices { width: min(32rem, calc(100% - 2rem)); }
+.voices p, .voices .field, .voices .check, .voices .dialog-actions { margin-top: 0; }
+.voices-list li, .voices-read { background: var(--paper); }
+.voices button:disabled { opacity: 0.45; cursor: default; }
