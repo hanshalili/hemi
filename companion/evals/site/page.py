@@ -97,32 +97,33 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#voices")
     page.wait_for_function("window.voicesOpened === true")
 
-    # Talking to Hemi and the Hemlings are a layout: they answer that nothing is connected.
-    page.fill("#ask", "What did we agree on yesterday?")
-    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#mode-why")).to_have_text("Hemi picked Chat. Tap to change.")
+    # Talking to Hemi is a layout: they answer that nothing is connected.
+    page.fill("#ask", "Build what we talked about")
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
+    # One chat: there is nothing to pick between, only the typing box and the microphone.
+    expect(page.locator("#mode-code, #modes, #plus")).to_have_count(0)
+    # The logo is in the sidebar once, and its entry is called Hemi.
+    expect(page.locator("#side .face")).to_have_count(1)
+    expect(page.locator("#clear")).to_have_text("Hemi")
 
-    # Chat or Code: Hemi guesses from what is typed, shows its guess, and a tap overrides it.
-    page.fill("#ask", "Build what we talked about")
-    expect(page.locator("#mode-code")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#mode-why")).to_have_text("Hemi picked Code. Tap to change.")
-    page.click("#mode-chat")
-    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "true")
-    expect(page.locator("#mode-why")).to_have_text("You picked Chat.")
-    page.click("#mode-code")
-    page.press("#ask", "Enter")
-    expect(page.locator("#turns-home")).to_contain_text("I can't write code yet")
-    expect(page.locator(".mode-tag >> nth=1")).to_have_text("Code")
-    expect(page.locator("#mode-why")).to_have_text("")
     page.click("#clear")
-    page.click("#hemlings button >> nth=1")
-    expect(page.locator("#title")).to_have_text("Name the app")
+    # Projects are examples: each has an icon for its kind and numbers its own versions.
+    projects = page.locator("#projects button")
+    expect(projects).to_have_count(3)
+    icons = page.evaluate(
+        "[...document.querySelectorAll('#projects path')].map((path) => path.getAttribute('d'))"
+    )
+    assert len(set(icons)) == 3, icons
+    projects.nth(2).click()
+    expect(page.locator("#title")).to_have_text("Quiz night")
+    expect(page.locator("#title-tag")).to_have_text("Version 4")
     expect(page.locator("#turns-home")).to_contain_text("Example.")
-    page.click("text=Snack Turn")
+    expect(page.locator(".versions li")).to_have_count(4)
+    expect(page.locator(".versions li >> nth=0")).to_contain_text("v4")
+    page.click(".versions button >> nth=0")
     expect(page.locator("#alert")).to_contain_text("This is an example")
-    shot("2-hemling")
+    shot("2-project")
 
     # Listening: lines land in a conversation of their own, which can be fixed and named.
     page.click("#mic")
@@ -163,12 +164,6 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#hand-done")).to_contain_text("Copied")
     assert page.evaluate("navigator.clipboard.readText()") == prompt
     page.click("#hand >> text=Close")
-
-    # From a conversation, a tap on Chat leads back to Hemi's own chat.
-    page.click("#mode-chat")
-    expect(page.locator("#title")).to_have_text("Hemi")
-    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "true")
-    page.click("#conversations button")
 
     with page.expect_download() as download:
         page.click("#download")
@@ -272,35 +267,22 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
-    for tab in ("tab-home", "tab-accessory"):
-        page.evaluate(f"document.getElementById('{tab}').hidden = false")
-    # The four symbol tabs sit under the typing box, and the plus opens a new conversation.
-    box = page.locator("#composer").bounding_box()
-    tabs = page.locator("#modes").bounding_box()
-    assert box and tabs and tabs["y"] >= box["y"] + box["height"], (box, tabs)
-    expect(page.locator("#modes .tab:visible")).to_have_count(4)
+    # Home is one round button at the top, and the typing box and microphone are at the bottom.
+    page.evaluate("document.getElementById('home').hidden = false")
+    page.evaluate("document.getElementById('site-links').hidden = false")
+    expect(page.locator("#site-links")).to_be_hidden()
+    expect(page.locator("#home")).to_be_in_viewport()
+    expect(page.locator("#home")).to_have_attribute("href", "./")
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
-    page.click("#plus")
-    expect(page.locator("#title")).to_have_text("New conversation")
-    page.click("#open-side")
-    page.click("#clear")
-    expect(page.locator("#side")).not_to_be_in_viewport()
     page.click("#mic")
     page.click("#agree-yes")
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
     expect(page.locator("#download")).to_be_in_viewport()
-    expect(page.locator("#mode-code")).to_have_attribute("aria-pressed", "false")
-    expect(page.locator("#mode-chat")).to_have_attribute("aria-pressed", "false")
     expect(page.locator("#mic")).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
-    for tab in ("tab-home", "tab-accessory", "site-links"):
-        page.evaluate(f"document.getElementById('{tab}').hidden = false")
-    expect(page.locator("#site-links")).to_be_hidden()
-    expect(page.locator("#tab-home")).to_be_in_viewport()
-    expect(page.locator("#tab-accessory")).to_have_attribute("href", "accessory")
-    expect(page.locator("#tab-accessory")).to_be_in_viewport()
+    expect(page.locator("#home")).to_be_in_viewport()
     expect(page.locator("#mic")).to_be_in_viewport()
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"the page is {overflow}px wider than the phone"
@@ -312,17 +294,16 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "1b-hand-off.png"))
     page.click("#hand >> text=Close")
     page.click("#open-side")
-    expect(page.locator("#hemlings button")).to_have_count(3)
+    expect(page.locator("#projects button")).to_have_count(3)
     if shots:
         page.wait_for_timeout(300)
         page.screenshot(path=str(shots / "2-menu.png"))
-    page.click("#hemlings button >> nth=0")
-    expect(page.locator("#title")).to_have_text("Build the snack rota app")
-    expect(page.locator("#mode-code")).to_be_in_viewport()
+    page.click("#projects button >> nth=0")
+    expect(page.locator("#title")).to_have_text("Snack rota")
     expect(page.locator("#mic")).to_be_in_viewport()
     if shots:
         page.wait_for_timeout(300)
-        page.screenshot(path=str(shots / "3-hemling.png"))
+        page.screenshot(path=str(shots / "3-project.png"))
 
 
 if __name__ == "__main__":
