@@ -22,6 +22,10 @@ const MAX_WAITING_PIECES = (60 * RATE) / PIECE;
 
 const tell = (message) => postMessage(message);
 
+// Telling voices apart is in its own file and is loaded only when Hemi knows somebody.
+const voices = () => import("./voice-ears.js");
+const VOICES_BEHIND_PIECES = Math.round((3 * RATE) / PIECE);
+
 let ready = null;
 let detect = null;
 let transcribe = null;
@@ -83,24 +87,63 @@ let conversation = null;
 let lastSpeech = 0;
 let previewDue = 0;
 let count = 0;
+let tracker; // undefined until a conversation starts, null when Hemi knows nobody
+let turnsHeard = []; // { id, label, guess }
+
+async function startTracker() {
+  try {
+    return await (await voices()).trackerForConversation();
+  } catch (error) {
+    console.error(error);
+    tell({ type: "notice", text: "Hemi could not get ready to tell voices apart, so it will not name anyone this time." });
+    return null;
+  }
+}
+
+// Names given while people talk are early guesses. This sends the settled ones.
+function settleNames() {
+  if (tracker) {
+    const people = tracker.people();
+    for (const { id, label, guess } of turnsHeard) {
+      const speaker = people.get(label) ?? "";
+      if (speaker !== guess) tell({ type: "named", id, speaker });
+    }
+  }
+  // The tracker holds descriptions of every voice it heard, known or not. Let them go.
+  tracker = undefined;
+  turnsHeard = [];
+}
 
 async function finish(segment) {
   // Drop the quiet tail, which only gives the model room to invent words.
   const pieces = segment.pieces.slice(0, segment.pieces.length - Math.max(0, segment.quiet - 3));
   const samples = join(pieces);
   if (segment.speech * PIECE < MIN_TURN_SAMPLES) return;
-  const text = await transcribe(samples);
-  if (!text) return;
   conversation ??= crypto.randomUUID();
-  count += 1;
-  tell({
-    type: "heard", id: `${conversation}-${count}`, conversation, speaker: "",
-    at: new Date(segment.startedAt).toISOString(), text,
-  });
+  if (tracker === undefined) tracker = await startTracker();
+  // On a slow device, words come before names: skip the voices when sound is piling up.
+  const behind = waiting.length > VOICES_BEHIND_PIECES;
+  const turns = tracker && !behind
+    ? await tracker.turns(samples)
+    : [{ start: 0, end: samples.length, label: null, person: null }];
+  for (const turn of turns) {
+    if (turn.end - turn.start < MIN_TURN_SAMPLES) continue;
+    const text = await transcribe(samples.subarray(turn.start, turn.end));
+    if (!text) continue;
+    count += 1;
+    const id = `${conversation}-${count}`;
+    const guess = turn.person ?? "";
+    if (turn.label) turnsHeard.push({ id, label: turn.label, guess });
+    tell({
+      type: "heard", id, conversation, speaker: guess,
+      at: new Date(segment.startedAt + (turn.start / RATE) * 1000).toISOString(), text,
+    });
+  }
 }
 
 async function hear({ samples, at }) {
   if (lastSpeech && !open && at - lastSpeech >= CONVERSATION_GAP) {
+    settleNames();
     if (conversation) tell({ type: "ended" });
     conversation = null;
     lastSpeech = 0;
@@ -149,6 +192,7 @@ async function work() {
         open = null;
         recent = [];
         if (segment) await finish(segment);
+        settleNames();
         if (conversation) tell({ type: "ended" });
         conversation = null;
         lastSpeech = 0;
@@ -158,6 +202,8 @@ async function work() {
   } catch (error) {
     waiting.length = 0;
     open = null;
+    tracker = undefined;
+    turnsHeard = [];
     tell({ type: "error", text: "Hemi's ears stopped working in this browser. Reload the page and try again." });
     tell({ type: "state", state: "idle" });
     console.error(error);
@@ -167,6 +213,16 @@ async function work() {
 }
 
 addEventListener("message", async ({ data }) => {
+  if (data.type === "voiceprint") {
+    // A person's voice sample, from the Voices dialog. It needs no speech model.
+    try {
+      tell({ type: "voiceprint", ask: data.ask, ...(await (await voices()).voiceprint(data.samples)) });
+    } catch (error) {
+      console.error(error);
+      tell({ type: "voiceprint", ask: data.ask, problem: "failed" });
+    }
+    return;
+  }
   if (data.type === "load") {
     ready ??= load();
     try {

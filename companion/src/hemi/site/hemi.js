@@ -593,7 +593,9 @@ function drawKeeping() {
     ? "Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it."
     : library.keeping
       ? "Sound is never saved or sent. The words of new conversations are kept in this browser, on this device only, until you delete them."
-      : "Sound and words stay on this device. Nothing is kept, so closing this page forgets it.";
+      : "Sound and words stay on this device. The words are not kept, so closing this page forgets them.";
+  // A voice someone added is kept until it is deleted, so the note must not say nothing is.
+  if (canKeep && !$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
   $("agree-text").textContent = library.keeping
     ? "Hemi will hear everyone in the room and keep the words on this device. Start only if each person knows both and said yes."
     : "Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.";
@@ -904,6 +906,21 @@ $("example-chat").addEventListener("click", () => {
     exampleShown = true;
   }
   showRoom(orchestrator);
+});
+
+// The voices Hemi knows, online only. Everything behind this entry is in voices.js, which is
+// loaded when it is first pressed.
+const voices = $("voices");
+voices.hidden = !(online && !window.hemiDemo) && !window.hemiDemo?.voices;
+voices.addEventListener("click", async () => {
+  app.classList.remove("menu-open");
+  try {
+    const open = window.hemiDemo?.voices ?? (await import("./voices.js")).open;
+    await open();
+  } catch (error) {
+    console.error(error);
+    tell("Hemi could not open Voices. Reload the page and try again.");
+  }
 });
 
 $("open-side").addEventListener("click", () => app.classList.add("menu-open"));

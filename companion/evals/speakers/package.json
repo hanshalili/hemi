@@ -1,0 +1,10 @@
+{
+  "name": "hemi-speaker-evals",
+  "private": true,
+  "type": "module",
+  "description": "Only for browser.mjs, which checks the browser's voice code against the Python one.",
+  "dependencies": {
+    "onnxruntime-node": "1.31.1",
+    "onnxruntime-web": "1.31.1"
+  }
+}
