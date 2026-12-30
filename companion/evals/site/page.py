@@ -94,7 +94,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     )
 
     page.goto(address + "app.html")
-    expect(page.locator("#title")).to_have_text("Hemi")
+    # The chat has no title or label of its own: the name is beside the face in the top bar.
+    expect(page.locator(".bar")).to_be_hidden()
     expect(page.locator("#keep")).to_have_attribute("aria-checked", "false")
     shot("1-hemi")
 
@@ -249,7 +250,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#confirm-yes")
     expect(page.locator("#conversations button")).to_have_count(0)
     assert page.evaluate("localStorage.length") == 0
-    expect(page.locator("#title")).to_have_text("Hemi")
+    # The chat has no title or label of its own: the name is beside the face in the top bar.
+    expect(page.locator(".bar")).to_be_hidden()
 
     # A link for a shortcut opens ready to listen, and still asks first.
     page.goto(address + "app.html?listen")
@@ -301,6 +303,10 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
+    # The big face is the size and height bar.css sets for every page: 6rem, 24% down.
+    box = page.locator(".center-face").bounding_box()
+    assert box and round(box["width"]) == 96 and abs(box["y"] - 0.24 * 852) < 2, box
+    assert abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, box
     # Home and App are at the top right on a phone too, and the face is at the top left.
     page.evaluate("document.getElementById('site-links').hidden = false")
     expect(page.locator("#site-links a")).to_have_text(["Home", "App"])

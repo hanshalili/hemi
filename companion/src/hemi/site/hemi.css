@@ -39,7 +39,6 @@ button { cursor: pointer; }
 .face { width: 1.75rem; height: 1.75rem; flex: none; }
 .face-head { fill: var(--head); stroke: var(--eye); stroke-width: 1; }
 .face-eye { fill: var(--eye); transform-box: fill-box; transform-origin: center; }
-.face-big { width: 5rem; height: 5rem; }
 @keyframes blink {
   0%, 92%, 100% { transform: scaleY(1); }
   96% { transform: scaleY(0.12); }
@@ -148,6 +147,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   display: flex; align-items: center; gap: 0.75rem;
   padding: 0.75rem 1rem;
 }
+.bar[hidden] { display: none; }
 .bar-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; }
 .title {
   max-width: 100%; padding: 0.3rem 0.6rem;
@@ -185,7 +185,10 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .stream > * { width: 100%; max-width: var(--column); margin-inline: auto; }
 .welcome {
   flex: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.75rem;
+  /* The face sits at the height bar.css gives it, the same as on Home. The top bar and this
+     list's own padding are already above it. */
+  padding-top: calc(var(--face-top) - var(--topbar) - 0.5rem);
   text-align: center;
 }
 .welcome h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.02em; text-wrap: balance; }
