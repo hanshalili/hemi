@@ -35,6 +35,11 @@ window.hear = (conversation, number, text) => window.hemiSay({
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path: str) -> str:
+        # Cloudflare serves app.html at /app, and the pages link to it that way.
+        found = super().translate_path(path)
+        return found + ".html" if Path(found + ".html").is_file() else found
+
     def log_message(self, format: str, *args: object) -> None:
         pass
 
