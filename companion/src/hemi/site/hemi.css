@@ -254,18 +254,29 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
    was, and takes the circle's view-transition name so one turns into the other. */
 .orb, .composer, .hearing { view-transition-name: chat-box; }
 #app:not(.is-home) .orb, .is-hearing .orb { display: none; }
-/* The transcript box the circle turns into when Hemi starts listening on the opening screen. */
+/* The recording indicator the circle turns into while Hemi listens. It is also how to stop. */
 .hearing {
-  display: grid; gap: 0.5rem; justify-items: start;
-  min-height: 7.5rem; padding: 1rem 1.1rem;
-  background: var(--raised); border: 1px solid var(--line); border-radius: 1.4rem;
+  display: flex; align-items: center; gap: 0.6rem;
+  min-height: 3.25rem; padding: 0.45rem 0.5rem 0.45rem 1.1rem;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 999px;
 }
-.hearing[hidden] { display: none; }
-.hearing-state { color: var(--soft); font-size: 0.92rem; }
-.hearing-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.3rem; border-radius: 50%; background: var(--soft); }
+.dock > .hearing { width: auto; min-width: min(100%, 17rem); max-width: 100%; align-self: center; }
+.hearing[hidden], .hearing-stop[hidden] { display: none; }
+.hearing-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--soft); }
 [data-state="listening"] .hearing-dot { background: var(--live); }
-.hearing-words { font-size: 1.05rem; min-height: 1.5em; }
-.is-hearing .composer, .is-hearing .dock-row { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-state="listening"] .hearing-dot { animation: hearing-dot 1.6s ease-in-out infinite; }
+}
+@keyframes hearing-dot { 50% { opacity: 0.35; } }
+#hearing-state { flex: 1; font-weight: 600; }
+.hearing-stop {
+  display: flex; align-items: center; gap: 0.3rem;
+  padding: 0.45rem 0.95rem 0.45rem 0.7rem;
+  background: var(--live); color: var(--side); border: 0; border-radius: 999px; font-weight: 700;
+}
+.hearing-stop svg { width: 1.1rem; height: 1.1rem; }
+.hearing-stop rect { fill: currentColor; stroke: none; }
+.is-hearing .composer, .is-hearing .dock-row, .is-hearing .dock-note, .is-hearing .orb { display: none; }
 .dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
@@ -545,15 +556,24 @@ a.button { color: inherit; text-decoration: none; }
 .brand.side-action[aria-current] { background: none; }
 .brand.side-action:hover { background: var(--hover); }
 
-/* Three views of a conversation: the transcript, what Hemi works out, and a first version. */
-.views { display: flex; gap: 0.25rem; padding: 0 1rem 0.5rem; width: 100%; max-width: calc(var(--column) + 2rem); margin-inline: auto; }
-.views[hidden] { display: none; }
-.view { padding: 0.4rem 0.75rem; background: none; border: 1px solid transparent; border-radius: 999px; color: var(--soft); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
-.view:hover { background: var(--hover); }
-.view[aria-selected="true"] { background: var(--raised); border-color: var(--line); color: var(--ink); }
-.view small { font-size: 0.75rem; color: var(--soft); margin-left: 0.15rem; }
+/* Two windows: the transcript, and what Hemi works out, with a line between them. On a
+   computer they stand side by side; on a phone the transcript is above. The line carries
+   the face's view-transition name, so the face is drawn turning into it. */
+.split { flex: 1; min-height: 0; display: flex; }
+.split > .stream { flex: 1; min-width: 0; }
+.divide { flex: none; width: 1px; margin-block: 0.5rem 1rem; background: var(--eye); opacity: 0.55; }
+.divide[hidden], .pane-work[hidden], .pane-hint[hidden] { display: none; }
+.is-split .divide { view-transition-name: center-face; }
+.is-split .welcome { display: none; }
+.pane-work { flex: 1; min-width: 0; overflow-y: auto; padding: 0.5rem 1.25rem 1.5rem; }
+.pane-work > * { max-width: 34rem; margin-inline: auto; }
+.pane-hint { color: var(--soft); padding-top: 0.5rem; }
+@media (max-width: 760px) {
+  .split { flex-direction: column; }
+  .divide { width: auto; height: 1px; margin: 0 1rem; }
+  .pane-work { flex: 0 1 42%; padding: 0.5rem 1rem 0.75rem; }
+}
 .work { display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 1rem; }
-.work[hidden], .turns-home[hidden] { display: none; }
 .work h2 { font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-top: 0.6rem; }
 .work-note { font-size: 0.82rem; color: var(--soft); }
 .work-about { font-size: 1.1rem; }
