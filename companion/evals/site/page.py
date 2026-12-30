@@ -119,21 +119,32 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#clear")
     expect(page.locator("#project-button")).to_be_visible()
 
-    # On a computer the face is large and sits in the middle of the window, sidebar or not,
-    # with the circle and the row under it on the same line.
+    # On a computer the face is large. With the sidebar open, the face, the circle and the
+    # row under it are centred in the space beside it, to the pixel, at several window
+    # widths. With the sidebar hidden they are centred in the whole window.
+    middle_of = (
+        "(id) => { const box = document.querySelector(id).getBoundingClientRect();"
+        " return box.x + box.width / 2; }"
+    )
+    for width in (1024, 1280, 1440, 1920):
+        page.set_viewport_size({"width": width, "height": 800})
+        beside = 272 + (width - 272) / 2
+        for part in ("#welcome .center-face", "#welcome h1", "#orb", "#dock-row"):
+            assert abs(page.evaluate(middle_of, part) - beside) < 1, (width, part)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 800})
     face = page.locator("#welcome .center-face").bounding_box()
     ring = page.locator("#orb").bounding_box()
     assert face and ring and face["width"] >= 150, face
-    assert abs(face["x"] + face["width"] / 2 - 640) < 1, face
-    assert abs(ring["x"] + ring["width"] / 2 - 640) < 1, ring
     assert face["y"] + face["height"] < ring["y"] - 60, (face, ring)
-    # The same holds in a smaller computer window.
-    page.set_viewport_size({"width": 1024, "height": 768})
-    face = page.locator("#welcome .center-face").bounding_box()
-    assert face and abs(face["x"] + face["width"] / 2 - 512) < 1, face
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    expect(page.locator("#mode-button")).to_be_in_viewport()
-    page.set_viewport_size({"width": 1280, "height": 800})
+    page.click("#open-side")
+    page.wait_for_function(f"Math.abs(({middle_of})('#welcome .center-face') - 640) < 1")
+    for part in ("#welcome h1", "#orb", "#dock-row"):
+        assert abs(page.evaluate(middle_of, part) - 640) < 1, part
+    expect(page.locator("#side")).to_be_hidden()
+    page.click("#open-side")
+    page.wait_for_function(f"Math.abs(({middle_of})('#welcome .center-face') - 776) < 1")
+    expect(page.locator("#side")).to_be_visible()
     # The opening screen is one circle with three round buttons in an upside-down triangle:
     # Listen and Conversation on top, Chat under them. There is no typing box until Chat.
     boxes = [page.locator(it).bounding_box() for it in ("#listen-big", "#talk-big", "#chat-big")]

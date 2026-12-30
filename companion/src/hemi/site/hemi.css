@@ -51,7 +51,13 @@ button { cursor: pointer; }
 /* Frame */
 .app { display: flex; height: 100%; }
 [data-page="app"] body { padding-top: var(--topbar); }
-.app[data-side="closed"] .side { display: none; }
+/* On a computer the sidebar slides away, so what is beside it glides to the middle of the
+   window, and back when it opens. Hidden, it cannot be reached by keyboard either. */
+@media (min-width: 761px) {
+  .side { transition: margin-left 0.32s cubic-bezier(0.3, 0, 0.1, 1), visibility 0s; }
+  .app[data-side="closed"] .side { margin-left: -17rem; visibility: hidden; transition-delay: 0s, 0.32s; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 .side {
   width: 17rem; flex: none;
   display: flex; flex-direction: column; gap: 1.25rem;
@@ -191,20 +197,11 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   text-align: center;
 }
 .welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
-/* On a computer the face is larger, and everything in the main area lines up with the
-   middle of the window, not the middle of the space beside the sidebar: the same width as
-   the sidebar is left empty on the right. */
+/* On a computer the face is larger. It is centred in the space beside the sidebar, and in
+   the whole window once the sidebar is hidden. */
 @media (min-width: 761px) {
   .welcome .center-face { width: min(11rem, 24svh); height: min(11rem, 24svh); }
   .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
-}
-@media (min-width: 900px) {
-  /* The opening screen is centred this way in any window wide enough to hold it. */
-  .app[data-side="open"]:has(.stream:not(.has-turns)) .main { padding-right: 17rem; }
-}
-@media (min-width: 1200px) {
-  /* A conversation needs its width, so it follows only in a wide window. */
-  .app[data-side="open"] .main { padding-right: 17rem; }
 }
 .welcome h1 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
 /* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
