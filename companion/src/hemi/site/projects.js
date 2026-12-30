@@ -26,6 +26,15 @@ const KIND_WORDS = [
   ["app", /\b(app|rota|tool|calculator|timer|planner|reminder)s?\b/i],
 ];
 
+// A quiet tint for a project's icon: greys with a little colour in them. It is picked from the
+// project's name, so each project looks picked at random and keeps its tint between visits.
+export const TINTS = ["#9aa7b4", "#b0a595", "#93a89c", "#aa9fb0", "#b3aa8e", "#8ea5a8", "#b09a9a", "#a3a3a3"];
+export function tintOf(title) {
+  let sum = 0;
+  for (const letter of title) sum = (sum * 31 + letter.codePointAt(0)) % 9973;
+  return TINTS[sum % TINTS.length];
+}
+
 // The kind of a project, from the words that describe it. Plain rules, checked in order.
 export function kindOf(words) {
   for (const [kind, pattern] of KIND_WORDS) if (pattern.test(words)) return kind;
