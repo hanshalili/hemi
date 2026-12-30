@@ -504,8 +504,32 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "0-home.png"))
     page.click("#listen-big")
     page.click("#agree-yes")
+    # The circle turns into a transcript box that says what Hemi is doing, and shows the
+    # words it is in the middle of hearing. The first finished line opens the conversation.
+    expect(page.locator("#hearing")).to_contain_text("Listening. Start talking")
+    expect(page.locator("#orb")).to_be_hidden()
+    expect(page.locator("#hearing-stop")).to_be_in_viewport()
+    assert page.evaluate(
+        "getComputedStyle(document.getElementById('hearing')).viewTransitionName"
+    ) == ("chat-box")
+    page.evaluate("hemiSay({ type: 'preview', text: 'we keep forgetting' })")
+    expect(page.locator("#hearing-words")).to_have_text("we keep forgetting …")
+    expect(page.locator("#hearing-state")).to_have_text("Hearing speech.")
+    expect(page.locator("#preview")).to_be_hidden()
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    if shots:
+        page.screenshot(path=str(shots / "0b-hearing.png"))
+    # Stopping before anything was heard turns it back into the circle.
+    page.click("#hearing-stop")
+    expect(page.locator("#orb")).to_be_visible()
+    expect(page.locator("#hearing")).to_be_hidden()
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#listen-big")
+    page.click("#agree-yes")
+    expect(page.locator("#hearing")).to_be_visible()
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
+    expect(page.locator("#hearing")).to_be_hidden()
     expect(page.locator("#download")).to_be_in_viewport()
     # Beside the transcript, Hemi shows what it works out and a first version, live. Plain
     # rules do it on the device: an idea, someone else backing it, and an open question.

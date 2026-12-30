@@ -252,8 +252,20 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .is-home .dock-note { display: none; }
 /* Chat pressed, nothing said yet: the typing box stands in the middle, where the circle
    was, and takes the circle's view-transition name so one turns into the other. */
-.orb, .composer { view-transition-name: chat-box; }
-#app:not(.is-home) .orb { display: none; }
+.orb, .composer, .hearing { view-transition-name: chat-box; }
+#app:not(.is-home) .orb, .is-hearing .orb { display: none; }
+/* The transcript box the circle turns into when Hemi starts listening on the opening screen. */
+.hearing {
+  display: grid; gap: 0.5rem; justify-items: start;
+  min-height: 7.5rem; padding: 1rem 1.1rem;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 1.4rem;
+}
+.hearing[hidden] { display: none; }
+.hearing-state { color: var(--soft); font-size: 0.92rem; }
+.hearing-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.3rem; border-radius: 50%; background: var(--soft); }
+[data-state="listening"] .hearing-dot { background: var(--live); }
+.hearing-words { font-size: 1.05rem; min-height: 1.5em; }
+.is-hearing .composer, .is-hearing .dock-row { display: none; }
 .dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }

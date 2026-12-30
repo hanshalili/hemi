@@ -127,6 +127,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-4l-3.5 3v-3H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM9 9.3h6M9 12h3.5"/></svg>
         </button>
       </div>
+      <div class="hearing" id="hearing" role="status" hidden>
+        <p class="hearing-state"><i class="hearing-dot"></i> <span id="hearing-state"></span></p>
+        <p class="hearing-words" id="hearing-words"></p>
+        <button class="button button-small" id="hearing-stop" type="button">Stop</button>
+      </div>
       <form class="composer" id="composer">
         <label class="visually-hidden" for="ask">A conversation to build from</label>
         <textarea id="ask" rows="2" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
