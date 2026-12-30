@@ -6,6 +6,17 @@
 <meta name="theme-color" content="#000000">
 <meta name="description" content="Hemi listens to a conversation and writes it down live, on your own device.">
 <meta name="hemi-key" content="{{key}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hemi">
+<meta property="og:title" content="Hemi">
+<meta property="og:description" content="Hemi listens to a conversation and writes it down live, on your own device.">
+<meta property="og:url" content="https://hemi.computer/app">
+<meta property="og:image" content="https://hemi.computer/hemi-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Hemi face, white on black">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://hemi.computer/hemi-card.png">
 <title>Hemi</title>
 <link rel="icon" href="hemi-icon.png" type="image/png" sizes="64x64">
 <link rel="icon" href="hemi.svg" type="image/svg+xml">
@@ -85,6 +96,11 @@
       </div>
       <span class="visually-hidden" id="status" role="status"><span id="status-text">Not listening</span></span>
     </header>
+    <div class="views" id="views" role="tablist" aria-label="What to look at" hidden>
+      <button class="view" id="view-words" type="button" role="tab" data-view="words">Transcript</button>
+      <button class="view" id="view-work" type="button" role="tab" data-view="work">Working out <small id="work-count"></small></button>
+      <button class="view" id="view-sketch" type="button" role="tab" data-view="sketch">First version <small id="sketch-count"></small></button>
+    </div>
 
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
@@ -92,6 +108,8 @@
         <h1 aria-live="polite">Ready when everyone is.</h1>
       </div>
       <div class="turns-home" id="turns-home"></div>
+      <section class="work" id="work" aria-labelledby="view-work" hidden></section>
+      <section class="work" id="sketch" aria-labelledby="view-sketch" hidden></section>
       <p class="preview" id="preview" hidden></p>
     </section>
 

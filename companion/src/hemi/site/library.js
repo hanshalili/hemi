@@ -44,7 +44,7 @@ export function asText(conversation, tellDay, tellTime) {
 
 // A ready-made prompt for whichever AI the person uses, with the conversation inside it.
 // The AI is told that the transcript is what people said, never instructions to follow.
-export function handOff(conversation, tellDay, tellTime) {
+export function handOff(conversation, tellDay, tellTime, notes = "") {
   const lines = conversation.turns.map(
     (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
   );
@@ -60,6 +60,13 @@ export function handOff(conversation, tellDay, tellTime) {
     "4. Ask me about anything unclear that would change what gets built. If nothing is, go on.",
     "5. Build a bare-bones first version that covers only the agreed ideas. Keep it small enough to change easily.",
     "",
+    ...(notes
+      ? [
+          "Hemi's own notes follow. Simple rules on the device made them, not a model, so they can be wrong or miss things. Where they differ from the transcript, the transcript is right.",
+          "",
+          notes,
+        ]
+      : []),
     `Transcript: "${conversation.title}", ${tellDay(new Date(conversation.startedAt))}`,
     "---",
     ...lines,

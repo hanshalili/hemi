@@ -8,6 +8,7 @@ let microphone = null;
 let audio = null;
 let wanted = false;
 const asked = new Map();
+const GETTING_READY = "hemi-getting-ready";
 
 function stopMicrophone() {
   microphone?.getTracks().forEach((track) => track.stop());
@@ -28,6 +29,7 @@ function ears() {
   worker = new Worker(new URL("speech-worker.js", import.meta.url), { type: "module" });
   worker.addEventListener("message", ({ data }) => {
     if (data.type === "ready") {
+      sessionStorage.removeItem(GETTING_READY);
       if (wanted && microphone) receive({ type: "state", state: "listening" });
       return;
     }
@@ -36,11 +38,12 @@ function ears() {
       asked.delete(data.ask);
       return;
     }
-    if (data.type === "error") { wanted = false; stopMicrophone(); }
+    if (data.type === "error") { wanted = false; stopMicrophone(); sessionStorage.removeItem(GETTING_READY); }
     receive(data);
   });
   worker.addEventListener("error", () => {
     worker = null;
+    sessionStorage.removeItem(GETTING_READY);
     for (const answer of asked.values()) answer({ problem: "failed" });
     asked.clear();
     fail("Hemi's ears could not start in this browser. A recent Chrome, Edge or Safari should work.");
@@ -68,6 +71,12 @@ export const transport = {
   connect(onMessage) {
     receive = onMessage;
     receive({ type: "state", state: "idle" });
+    // A phone closes and reloads a page that uses too much memory, without a word. If the page
+    // was getting its ears ready when that happened, say so.
+    if (sessionStorage.getItem(GETTING_READY)) {
+      sessionStorage.removeItem(GETTING_READY);
+      receive({ type: "error", text: "This page restarted while Hemi was getting its ears ready, most likely because the phone ran short of memory. Close other tabs and apps, then try again. To report this, send: \"page restarted while getting ready\"." });
+    }
   },
 
   async start() {
@@ -78,8 +87,8 @@ export const transport = {
       microphone = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true },
       });
-    } catch {
-      return fail("Hemi could not use the microphone. Allow it in your browser's address bar, then press Start again.");
+    } catch (error) {
+      return fail(`Hemi could not use the microphone. Allow it for this site in your browser, then press Start again. To report this, send: "microphone: ${error?.name ?? error}".`);
     }
     if (!wanted) return stopMicrophone();
     try {
@@ -91,9 +100,17 @@ export const transport = {
         if (wanted) hearing.postMessage({ type: "audio", samples: data, at: Date.now() }, [data.buffer]);
       };
       audio.createMediaStreamSource(microphone).connect(capture);
+      // Safari only runs sound through parts that lead to the speakers, so lead there in silence.
+      const silence = audio.createGain();
+      silence.gain.value = 0;
+      capture.connect(silence).connect(audio.destination);
+      // A phone may hold new sound back until it is told to go.
+      if (audio.state !== "running") await audio.resume();
+      sessionStorage.setItem(GETTING_READY, "1");
       hearing.postMessage({ type: "load" });
-    } catch {
-      fail("This browser could not set up listening. A recent Chrome, Edge or Safari should work.");
+    } catch (error) {
+      console.error(error);
+      fail(`This browser could not set up listening. A recent Chrome, Edge or Safari should work. To report this, send: "setup: ${String(error?.message ?? error).slice(0, 140)}".`);
     }
   },
 
@@ -101,6 +118,7 @@ export const transport = {
     if (!wanted) return;
     wanted = false;
     stopMicrophone();
+    sessionStorage.removeItem(GETTING_READY);
     // The worker finishes the sentence in progress, then says it is idle.
     worker?.postMessage({ type: "flush" });
   },

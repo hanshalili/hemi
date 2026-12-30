@@ -28,6 +28,11 @@ const voices = () => import("./voice-ears.js");
 const LOOK_BACK_EVERY = 5000;
 const VOICES_BEHIND_PIECES = Math.round((3 * RATE) / PIECE);
 
+// Safari, and every browser on an iPhone or iPad, which are Safari underneath.
+const APPLE_BROWSER = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  || (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent));
+let step = "starting";
+let mode = "not chosen";
 let ready = null;
 let detect = null;
 let transcribe = null;
@@ -48,15 +53,30 @@ async function load() {
     tell({ type: "notice", text: `Getting Hemi's ears ready, once. ${percent}% of about ${Math.round(total / 1e6)} MB.` });
   };
 
-  const fast = Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
+  // The graphics chip is faster, but in Safari and on every iPhone and iPad browser it has run
+  // out of memory and taken the page down with it. There Hemi uses the slower, steady way.
+  const fast = !APPLE_BROWSER && Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
+  mode = fast ? "graphics chip" : "processor";
+  step = "loading the speech detector";
   const detector = await AutoModel.from_pretrained(DETECTOR, {
     config: { model_type: "custom" }, dtype: "fp32", progress_callback: progress,
   });
-  const transcriber = await pipeline("automatic-speech-recognition", TRANSCRIBER, {
-    device: fast ? "webgpu" : "wasm",
-    dtype: { encoder_model: "fp32", decoder_model_merged: fast ? "q4" : "q8" },
+  step = "loading the speech model";
+  const wordsFrom = (device) => pipeline("automatic-speech-recognition", TRANSCRIBER, {
+    device,
+    dtype: { encoder_model: "fp32", decoder_model_merged: device === "webgpu" ? "q4" : "q8" },
     progress_callback: progress,
   });
+  let transcriber;
+  try {
+    transcriber = await wordsFrom(fast ? "webgpu" : "wasm");
+  } catch (error) {
+    if (!fast) throw error;
+    console.error(error);
+    mode = "processor, after the graphics chip failed";
+    transcriber = await wordsFrom("wasm");
+  }
+  step = "warming up";
 
   const rate = new Tensor("int64", [RATE], []);
   let memory = new Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
@@ -72,6 +92,13 @@ async function load() {
   };
   // The first run is slow while the model warms up, so do it before anyone speaks.
   await transcribe(new Float32Array(RATE));
+  step = "listening";
+}
+
+// What to send us when something goes wrong: where Hemi was and what the browser said.
+function report(error) {
+  const said = String(error?.message ?? error).replace(/\s+/g, " ").slice(0, 140);
+  return ` To report this, send: "${step}, ${mode}: ${said}".`;
 }
 
 function join(pieces) {
@@ -100,7 +127,7 @@ async function startTracker() {
     return await (await voices()).trackerForConversation();
   } catch (error) {
     console.error(error);
-    tell({ type: "notice", text: "Hemi could not get ready to tell voices apart, so it will not say who is talking this time." });
+    tell({ type: "notice", text: `Hemi could not get ready to tell voices apart, so it will not say who is talking this time.${report(error)}` });
     return null;
   }
 }
@@ -279,7 +306,7 @@ async function work() {
     numbers = new Map();
     highest = 0;
     lookBackDue = 0;
-    tell({ type: "error", text: "Hemi's ears stopped working in this browser. Reload the page and try again." });
+    tell({ type: "error", text: `Hemi's ears stopped working in this browser. Reload the page and try again.${report(error)}` });
     tell({ type: "state", state: "idle" });
     console.error(error);
   } finally {
@@ -300,6 +327,11 @@ addEventListener("message", async ({ data }) => {
   }
   if (data.type === "load") {
     ready ??= load();
+    // A slow connection looks the same as a stuck page. Say what Hemi is doing while it waits.
+    const waited = setInterval(() => {
+      tell({ type: "notice", text: `Still getting Hemi's ears ready (${step}). The first time can take a few minutes on a phone.` });
+    }, 30000);
+    ready.finally(() => clearInterval(waited)).catch(() => null);
     try {
       await ready;
       tell({ type: "ready" });
@@ -308,7 +340,7 @@ addEventListener("message", async ({ data }) => {
     } catch (error) {
       ready = null;
       console.error(error);
-      tell({ type: "error", text: "Hemi could not get its ears ready. Check the internet and try again. A newer browser may also help." });
+      tell({ type: "error", text: `Hemi could not get its ears ready. Check the internet and try again. A newer browser may also help.${report(error)}` });
       tell({ type: "state", state: "idle" });
     }
     return;
