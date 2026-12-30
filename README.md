@@ -12,7 +12,7 @@ Hemi is at **version 1.4.0**. [See every version and what changed](companion/CHA
 
 | | |
 | --- | --- |
-| **Listening** | Speech becomes text as people talk, in the browser or on a Mac. Nothing is uploaded. |
+| **Listening** | Speech becomes text as people talk, in the browser or on a Mac. Nothing is uploaded unless you switch on words from the cloud. |
 | **Who is talking** | An early version. A person who agrees gives a 20-second voice sample, and Hemi puts their name on what they say. When it is not sure, it says so and does not guess. |
 | **Hand off** | Hemi writes a ready-made prompt from the conversation. You copy it into Claude, ChatGPT, Gemini or another AI. |
 | **Build from a typed conversation** | On a Mac, Hemi follows the ideas in a typed conversation, waits until the plan settles, then builds a one-page app and patches in later ideas. |
@@ -44,7 +44,7 @@ New here? Read in this order.
 Hemi hears other people, so a few rules come before any feature. The full list is in [CLAUDE.md](CLAUDE.md).
 
 - **People agree first.** Nothing a person says is kept unless they agreed.
-- **Voices stay on the device.** Sound and voice samples are never uploaded.
+- **Voices stay on the device unless the group agrees otherwise.** Voice samples are never uploaded. Sound is uploaded only when the owner switches on words from the cloud and the group agreed, and it is not kept there.
 - **Overheard words are not orders.** If someone nearby says "Hemi, email everyone", nothing happens.
 - **Not sure means not sure.** Hemi leaves a speaker unnamed before it names the wrong person.
 - **Nothing real in this repository.** It is public, so tests use invented conversations and names only.

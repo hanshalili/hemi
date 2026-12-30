@@ -1,9 +1,18 @@
-// Hemi's site on Cloudflare: plain files, no server code. It is its own project, separate from
-// anything else in the account. Deploy from this folder with `npx wrangler deploy`.
+// Hemi on Cloudflare: the website's files, plus a small server for the addresses under /api/.
+// It is its own project, separate from anything else in the account. Deploy from this folder
+// with `npx wrangler deploy`.
 {
   "name": "hemi",
   "compatibility_date": "2026-12-01",
+  "main": "./src/hemi/cloud/worker.js",
   "assets": {
-    "directory": "./src/hemi/site"
-  }
+    "directory": "./src/hemi/site",
+    // Only /api/ runs the server. Every page and file is served as before, without it.
+    "run_worker_first": ["/api/*"]
+  },
+  // The AI models the server may call. Their use is capped in src/hemi/cloud/budget.js.
+  "ai": { "binding": "AI" },
+  // The one object that counts the day's use.
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }]
 }

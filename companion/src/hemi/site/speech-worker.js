@@ -1,8 +1,10 @@
 // Turns sound into words inside the browser, off the page's main thread.
 //
 // The speech models are downloaded once from Hugging Face and then run here, on this device.
-// Sound and words are never sent anywhere: this file makes no request except for the models
-// and the library that runs them.
+// Sound and words are sent nowhere, with one exception that is off unless the person turns it
+// on: with "Better words from the cloud", each stretch of speech goes to Hemi's server
+// (src/hemi/cloud/words.js) and on to Whisper at Cloudflare, which sends back the words and
+// keeps nothing. Finding where speech starts and stops, and telling voices apart, stay here.
 const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0";
 const DETECTOR = "onnx-community/silero-vad";
 const TRANSCRIBER = "onnx-community/moonshine-base-ONNX";
@@ -13,9 +15,13 @@ const RATE = 16000;
 const PIECE = 512;
 // The same choices as the Mac version, for the same reasons. See docs/architecture.md.
 const SPEECH_THRESHOLD = 0.25;
-const END_OF_SPEECH_PIECES = Math.round((0.5 * RATE) / PIECE);
+const END_OF_SPEECH_PIECES = Math.round((0.9 * RATE) / PIECE);
 const LEAD_IN_PIECES = Math.round((0.8 * RATE) / PIECE);
 const MAX_SEGMENT_PIECES = Math.round((20 * RATE) / PIECE);
+// Words from the cloud come only when a stretch of speech is finished, so a long one is cut
+// sooner there: nobody should wait 20 seconds to see what was said.
+const MAX_CLOUD_SEGMENT_PIECES = Math.round((12 * RATE) / PIECE);
+const CLOUD_WORDS = new URL("api/words", import.meta.url);
 const MIN_TURN_SAMPLES = RATE / 4;
 const MIN_PREVIEW_SAMPLES = RATE;
 const MIN_PREVIEW_WAIT = 700;
@@ -36,12 +42,29 @@ const APPLE_BROWSER = /iPhone|iPad|iPod/.test(navigator.userAgent)
 let step = "starting";
 let mode = "not chosen";
 let ready = null;
-let wanted = { light: false, small: false, voices: true };
+let wanted = { light: false, small: false, voices: true, cloud: false };
+// True while words come from the cloud. It turns false, until the page is loaded again, when
+// the day's free allowance is used up or the server cannot be reached.
+let cloud = false;
+let cloudStopped = false;
+let deviceWords = null;
 let detect = null;
 let transcribe = null;
 
-// `ears` is what the page asked for: { light, small, voices }. "light" uses a smaller copy of
-// the usual speech model, "small" a smaller model, and without "voices" nobody is told apart.
+// Sends one stretch of speech to Hemi's server and answers its words. Sound travels as plain
+// 16 bit numbers, the smallest form that loses nothing Whisper can hear.
+async function cloudWords(samples) {
+  const sound = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; i += 1) sound[i] = Math.max(-1, Math.min(1, samples[i])) * 32767;
+  const response = await fetch(CLOUD_WORDS, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: sound });
+  if (response.status === 429) throw Object.assign(new Error("used up"), { usedUp: true });
+  if (!response.ok) throw new Error(`the server answered ${response.status}`);
+  return String((await response.json()).text ?? "").trim();
+}
+
+// `ears` is what the page asked for: { light, small, voices, cloud }. "light" uses a smaller
+// copy of the usual speech model, "small" a smaller model, without "voices" nobody is told
+// apart, and with "cloud" the words come from Whisper on Cloudflare instead of this device.
 async function load(ears) {
   const { AutoModel, Tensor, pipeline } = await import(LIBRARY);
   const sizes = new Map();
@@ -62,12 +85,12 @@ async function load(ears) {
   // The graphics chip is faster, but in Safari and on every iPhone and iPad browser it has run
   // out of memory and taken the page down with it. There Hemi uses the slower, steady way.
   const fast = !APPLE_BROWSER && !light && Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
-  mode = `${fast ? "graphics chip" : "processor"}, ${ears.small ? "small" : light ? "light" : "full"} ears, voices ${ears.voices ? "on" : "off"}`;
+  cloud = Boolean(ears.cloud) && !cloudStopped;
+  mode = `${fast ? "graphics chip" : "processor"}, ${cloud ? "cloud" : ears.small ? "small" : light ? "light" : "full"} ears, voices ${ears.voices ? "on" : "off"}`;
   step = "loading the speech detector";
   const detector = await AutoModel.from_pretrained(DETECTOR, {
     config: { model_type: "custom" }, dtype: "fp32", progress_callback: progress,
   });
-  step = "loading the speech model";
   // Measured on recordings across a room (evals/listening/browser_words.mjs): the light copy
   // gets 29% of words wrong where the full one gets 27%, for half the download and far less
   // memory. The small model gets 37% wrong.
@@ -76,31 +99,73 @@ async function load(ears) {
     dtype: { encoder_model: light ? "q8" : "fp32", decoder_model_merged: device === "webgpu" ? "q4" : "q8" },
     progress_callback: progress,
   });
-  let transcriber;
-  try {
-    transcriber = await wordsFrom(fast ? "webgpu" : "wasm");
-  } catch (error) {
-    if (!fast) throw error;
-    console.error(error);
-    mode = `${mode}, after the graphics chip failed`;
-    transcriber = await wordsFrom("wasm");
-  }
-  step = "warming up";
+  // The speech model of this device. With words from the cloud it is fetched only if the
+  // cloud stops answering, so a phone is spared the download and the memory.
+  let onDevice = null;
+  deviceWords = () => (onDevice ??= (async () => {
+    step = "loading the speech model";
+    let transcriber;
+    try {
+      transcriber = await wordsFrom(fast ? "webgpu" : "wasm");
+    } catch (error) {
+      if (!fast) throw error;
+      console.error(error);
+      mode = `${mode}, after the graphics chip failed`;
+      transcriber = await wordsFrom("wasm");
+    }
+    step = "warming up";
+    const run = async (samples) => {
+      // About six and a half tokens a second is as fast as people speak. More is the model repeating itself.
+      const { text } = await transcriber(samples, { max_new_tokens: Math.ceil((samples.length / RATE) * 6.5) + 8 });
+      return text.trim();
+    };
+    // The first run is slow while the model warms up, so do it before anyone speaks.
+    await run(new Float32Array(RATE));
+    step = "listening";
+    return run;
+  })());
 
   const rate = new Tensor("int64", [RATE], []);
   let memory = new Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
+  // This detector was trained to see the last 64 samples of the piece before, in front of each
+  // piece. Without them it misses most speech once there is any noise in the room.
+  const CONTEXT = 64;
+  let before = new Float32Array(CONTEXT);
   detect = async (piece) => {
-    const { stateN, output } = await detector({ input: new Tensor("float32", piece, [1, piece.length]), sr: rate, state: memory });
+    const input = new Float32Array(CONTEXT + piece.length);
+    input.set(before);
+    input.set(piece, CONTEXT);
+    before = piece.slice(-CONTEXT);
+    const { stateN, output } = await detector({ input: new Tensor("float32", input, [1, input.length]), sr: rate, state: memory });
     memory = stateN;
     return output.data[0];
   };
   transcribe = async (samples) => {
-    // About six and a half tokens a second is as fast as people speak. More is the model repeating itself.
-    const { text } = await transcriber(samples, { max_new_tokens: Math.ceil((samples.length / RATE) * 6.5) + 8 });
-    return text.trim();
+    if (cloud) {
+      try {
+        return await cloudWords(samples);
+      } catch (first) {
+        let problem = first;
+        if (!first.usedUp) {
+          // One hiccup on the way is not a reason to give up on the cloud.
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          try { return await cloudWords(samples); } catch (second) { problem = second; }
+        }
+        cloud = false;
+        cloudStopped = true;
+        mode = `${mode}, after the cloud stopped`;
+        console.error(problem);
+        tell({ type: "cloud", on: false });
+        tell({
+          type: "notice",
+          text: problem.usedUp
+            ? "The free cloud allowance is used up for today, so Hemi is switching to the ears on this device. Nothing more is sent. The first time, they take a moment to download."
+            : "Hemi could not reach the cloud, so it is switching to the ears on this device. Nothing more is sent. The first time, they take a moment to download.",
+        });
+      }
+    }
+    return (await deviceWords())(samples);
   };
-  // The first run is slow while the model warms up, so do it before anyone speaks.
-  await transcribe(new Float32Array(RATE));
   step = "listening";
 }
 
@@ -170,7 +235,7 @@ function numbered(voice) {
 // can only tell the voice apart, and nothing when it cannot tell whose voice it is.
 function called(person, voice) {
   if (person) return { speaker: person, known: true };
-  if (!tracker.toldApart(voice)) return { speaker: "", known: false };
+  if (!tracker?.toldApart(voice)) return { speaker: "", known: false };
   return numbered(voice);
 }
 
@@ -300,12 +365,15 @@ async function hear({ samples, at }) {
   open.quiet = speaking ? 0 : open.quiet + 1;
   open.speech += speaking ? 1 : 0;
   if (speaking) lastSpeech = at;
-  if (open.quiet >= END_OF_SPEECH_PIECES || open.pieces.length >= MAX_SEGMENT_PIECES) {
+  if (open.quiet >= END_OF_SPEECH_PIECES || open.pieces.length >= (cloud ? MAX_CLOUD_SEGMENT_PIECES : MAX_SEGMENT_PIECES)) {
     const segment = open;
     open = null;
     await finish(segment);
     return;
   }
+  // Words from the cloud have no preview: each one would send the same sound again and use
+  // up the day's free allowance several times faster.
+  if (cloud) return;
   // Skip the preview when sound is piling up, so a slow computer still keeps up.
   if (waiting.length > 8 || performance.now() < previewDue) return;
   if (open.pieces.length * PIECE < MIN_PREVIEW_SAMPLES) return;
@@ -380,13 +448,18 @@ addEventListener("message", async ({ data }) => {
   if (data.type === "load") {
     wanted = data.ears ?? wanted;
     ready ??= load(wanted);
+    // The person may switch the cloud on or off between sessions without loading the page again.
+    const prepared = ready.then(async () => {
+      cloud = Boolean(wanted.cloud) && !cloudStopped;
+      if (!cloud) await deviceWords();
+    });
     // A slow connection looks the same as a stuck page. Say what Hemi is doing while it waits.
     const waited = setInterval(() => {
       tell({ type: "notice", text: `Still getting Hemi's ears ready (${step}). The first time can take a few minutes on a phone.` });
     }, 30000);
-    ready.finally(() => clearInterval(waited)).catch(() => null);
+    prepared.finally(() => clearInterval(waited)).catch(() => null);
     try {
-      await ready;
+      await prepared;
       tell({ type: "ready" });
       // Fetch the voice model now, so that the first words do not wait for it.
       if (wanted.voices) {

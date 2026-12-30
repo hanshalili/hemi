@@ -9,7 +9,7 @@ When you add, rename or remove a file, update this page in the same change.
 Hemi has two halves that do the same job in two places, and a third that is just starting.
 
 - **The Python program** (`src/hemi/*.py`) runs on a Mac. It listens through the Mac's microphone, follows a group's ideas and builds apps.
-- **The website** (`src/hemi/site/`) is what people see at [hemi.computer](https://hemi.computer). Online, the browser does the listening by itself and there is no server. On a Mac, the Python program serves the same page and does the listening for it.
+- **The website** (`src/hemi/site/`) is what people see at [hemi.computer](https://hemi.computer). Online, the browser does the listening by itself. On a Mac, the Python program serves the same page and does the listening for it.
 - **The iPhone app** (`ios/`) is a first, small app that only listens and shows who said what. It is written in Swift and shares no code with the other two yet.
 
 Sound moves through Hemi in this order. Each step is one or two files.
@@ -113,7 +113,19 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | --- | --- |
 | `browser.js` | Opens the microphone and passes sound to the worker below. Used only online. |
 | `capture.js` | Runs on the browser's sound thread and hands sound on in small pieces. |
-| `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. |
+| `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. With "Better words from the cloud" on, it sends each stretch of speech to the server below for its words instead. |
+
+### The small server, `src/hemi/cloud/`
+
+Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing anyone said.
+
+| File | What it does |
+| --- | --- |
+| `worker.js` | The front door: sends each `/api/` address to its file and gives it the day's budget. |
+| `budget.js` | The hard stop. Counts the AI work done today and refuses more once the free daily amount is used. |
+| `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
+| `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Used only when someone switched on "Better words from the cloud". |
+| `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
 
 ### Who is talking, in the browser
 
@@ -153,6 +165,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | --- | --- |
 | `test_identity.py` | The Python voice tracker, with a pretend voice model. |
 | `site_voices.test.mjs`, `test_site_voices.py` | The browser's copy of the voice tracker. The Python file runs the JavaScript one. |
+| `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |
 
 ## Measurements, `evals/`
@@ -162,7 +175,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | `evals/listening/` | How fast words appear (`latency.py`) and whether quiet voices survive (`quiet_speech.py`). |
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
-| `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`). |
+| `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), words from the cloud (`cloud.py`). |
 | `evals/triage/` | Example conversations for ranking what matters (`cases.jsonl`). |
 
 ## Other files in `companion/`
@@ -172,5 +185,5 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | `CHANGELOG.md` | Every version of Hemi and what changed in it, with how version numbers work. |
 | `versions.tsv` | Each version and the exact state of the code it bookmarks. GitHub reads it to make the tags and release pages. |
 | `pyproject.toml`, `uv.lock` | The Python program's settings and the exact versions of what it depends on. |
-| `wrangler.jsonc` | Tells Cloudflare which folder is the website. |
+| `wrangler.jsonc` | Tells Cloudflare which folder is the website, which file is the server, and what the server may use. |
 | `Hemi.command` | Double-click on a Mac to start Hemi's site there. |
