@@ -26,7 +26,7 @@ window.hemiDemo = {
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
   async start() { window.hemiSay({ type: "state", state: "listening" }); },
   async stop() { window.hemiSay({ type: "state", state: "idle" }); },
-  async voices() { window.voicesOpened = true; },
+  async voices(speaker) { window.voicesOpened = speaker ?? true; },
 };
 window.hear = (conversation, number, text) => window.hemiSay({
   type: "heard", id: `${conversation}-${number}`, conversation, speaker: "",
@@ -436,6 +436,32 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     shot("4-listen-link")
     page.click("#agree-yes")
     expect(page.locator("#status-text")).to_have_text("Listening")
+
+    # After a session, Hemi offers to remember a person it told apart, and only offers: the
+    # question about that person's yes is in the Voices dialog.
+    for number, speaker in enumerate(["Person 1", "Person 2", "Person 2"]):
+        page.evaluate(
+            "([n, speaker]) => hemiSay({ type: 'heard', conversation: 'r', id: `r${n}`,"
+            " speaker, at: new Date().toISOString(), text: 'we could split the bill' })",
+            [number, speaker],
+        )
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#hearing-stop")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
+    heard = "dispatchEvent(new CustomEvent('hemi-voices-heard', { detail: %s }))"
+    page.evaluate(heard % "[{ speaker: 'Person 2', seconds: 48 }]")
+    expect(page.locator("#work")).to_contain_text("Only with that person's yes")
+    shot("5-remember")
+    page.click("#work button:has-text('Remember Person 2')")
+    page.wait_for_function("window.voicesOpened === 'Person 2'")
+    named = "{ detail: { speaker: 'Person 2', name: 'Noor' } }"
+    page.evaluate(f"dispatchEvent(new CustomEvent('hemi-voice-named', {named}))")
+    page.evaluate(heard % "[]")
+    expect(page.locator("#stream .turn-name", has_text="Noor")).to_have_count(2)
+    expect(page.locator("#stream .turn-name", has_text="Person 1")).to_have_count(1)
+    expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
 
     assert not problems, problems
 
