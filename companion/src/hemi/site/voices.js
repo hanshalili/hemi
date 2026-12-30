@@ -3,7 +3,7 @@
 // A person is added only when they are here and say yes themselves. Their sample is turned
 // into a voice description in this browser. The sound is then dropped, and the description is
 // kept on this device by voiceprints.js. Nothing here is sent anywhere.
-import { listening, voiceprint } from "./browser.js";
+import { heard, listening, remember, voiceprint } from "./browser.js";
 import { add, people, remove } from "./voiceprints.js";
 
 const SAMPLE_SECONDS = 20;
@@ -26,6 +26,17 @@ dialog.innerHTML = `
     <p>Hemi can put a name on what someone says once it has heard a sample of their voice. It keeps a description of each voice on this device only. The sample itself is not kept, and nothing is uploaded.</p>
     <ul class="voices-list" id="voices-list"></ul>
     <p class="voices-none" id="voices-none">Hemi knows nobody yet, so every speaker is "Someone".</p>
+
+    <fieldset class="voices-add" id="voices-heard" hidden>
+      <legend>Heard in your last session</legend>
+      <p>Hemi can remember someone it just heard, with no sample to record. Ask them first. This list is forgotten after fifteen minutes, or when you listen again.</p>
+      <label class="visually-hidden" for="voices-heard-who">Which voice</label>
+      <select class="field" id="voices-heard-who"></select>
+      <label class="visually-hidden" for="voices-heard-name">Their name</label>
+      <input class="field" id="voices-heard-name" type="text" maxlength="40" placeholder="Their name" autocomplete="off">
+      <label class="check"><input type="checkbox" id="voices-heard-agreed"> <span>They said yes to Hemi keeping a description of their voice on this device</span></label>
+      <button class="button button-main" id="voices-heard-keep" type="button" disabled>Remember this voice</button>
+    </fieldset>
 
     <fieldset class="voices-add" id="voices-add">
       <legend>Add a person</legend>
@@ -172,10 +183,64 @@ record.addEventListener("click", async () => {
   ready();
 });
 
+// People heard in the last session, who can be remembered without recording a sample.
+const heardBox = $("voices-heard");
+const heardWho = $("voices-heard-who");
+const heardName = $("voices-heard-name");
+const heardAgreed = $("voices-heard-agreed");
+const heardKeep = $("voices-heard-keep");
+
+function drawHeard(pick) {
+  const voices = heard();
+  heardBox.hidden = voices.length === 0;
+  heardWho.replaceChildren(...voices.map((voice) => {
+    const option = document.createElement("option");
+    option.value = voice.speaker;
+    option.textContent = `${voice.speaker}, heard for ${voice.seconds} seconds`;
+    return option;
+  }));
+  if (pick && voices.some((voice) => voice.speaker === pick)) heardWho.value = pick;
+}
+const heardReady = () => { heardKeep.disabled = !(heardName.value.trim() && heardAgreed.checked && heardWho.value); };
+heardName.addEventListener("input", heardReady);
+heardAgreed.addEventListener("change", heardReady);
+addEventListener("hemi-voices-heard", () => { drawHeard(heardWho.value); heardReady(); });
+
+heardKeep.addEventListener("click", async () => {
+  const person = heardName.value.trim();
+  const speaker = heardWho.value;
+  if (known.some((other) => other.name.toLowerCase() === person.toLowerCase())) {
+    note.textContent = `Hemi already knows a ${person}. Use a different name, or delete that voice first.`;
+    return;
+  }
+  heardKeep.disabled = true;
+  const answer = await remember(speaker);
+  if (answer.vector) {
+    await add({ name: person, vector: answer.vector, model: answer.model });
+    note.textContent = `Hemi will know ${person}'s voice next time. No sound was kept.`;
+    heardName.value = "";
+    heardAgreed.checked = false;
+    // The page can now put the name on that person's lines in the session just heard.
+    dispatchEvent(new CustomEvent("hemi-voice-named", { detail: { speaker, name: person } }));
+    await draw();
+  } else if (answer.problem === "known") {
+    note.textContent = `That sounds like ${answer.name}, whom Hemi already knows. Nothing was kept.`;
+  } else if (answer.problem === "gone") {
+    note.textContent = "Hemi has already forgotten that voice. It can be remembered after the next session.";
+  } else {
+    note.textContent = "Hemi could not remember this voice. Nothing was kept.";
+  }
+  drawHeard();
+  heardReady();
+});
+
 dialog.addEventListener("close", () => recording?.stop());
 
-export async function open() {
+// `speaker` picks one of the people just heard, such as "Person 2".
+export async function open(speaker) {
   note.textContent = "";
+  drawHeard(typeof speaker === "string" ? speaker : undefined);
+  heardReady();
   await draw();
   ready();
   dialog.showModal();

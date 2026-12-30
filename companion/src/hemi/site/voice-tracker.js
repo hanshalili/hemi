@@ -140,6 +140,17 @@ export class VoiceTracker {
     return new Map([...this.settle()].map(([label, { person }]) => [label, person]));
   }
 
+  // The voices nobody enrolled, as the last `settle` left them: its `voice` number to
+  // { vector, seconds }. This is what lets a person who was heard be remembered afterwards, if
+  // they agree. Not in the Python tracker, which has no such question yet.
+  heardVoices() {
+    const heard = new Map();
+    (this.last ?? []).forEach((voice, i) => {
+      if (!voice.expected && voice.windows) heard.set(i, { vector: unit(Float32Array.from(voice.total)), seconds: voice.windows * this.limits.hop });
+    });
+    return heard;
+  }
+
   // The settled answer for every turn, by label: { person, voice }. `voice` counts the voices
   // Hemi ended up with, so two turns with the same number are the same person, named or not.
   // It is null for a voice heard too little to be told apart.
@@ -164,6 +175,7 @@ export class VoiceTracker {
       paths = this.heard.map((heard) => this.path(heard.vectors, centres));
     }
 
+    this.last = voices;
     const names = voices.map((voice) => this.name(voice));
     const people = new Map();
     this.heard.forEach((heard, at) => {
