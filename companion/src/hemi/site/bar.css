@@ -62,6 +62,10 @@
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.14s; }
 ::view-transition-group(center-face) { animation-duration: 0.2s; }
 ::view-transition-old(center-face), ::view-transition-new(center-face) { animation-duration: 0.2s; }
+/* Inside the app the circle turns into the typing box and back: a little slower, and each
+   picture keeps its own shape while the frame changes size, so nothing looks squashed. */
+html.morphing::view-transition-group(center-face) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
+html.morphing::view-transition-old(center-face), html.morphing::view-transition-new(center-face) { animation-duration: 0.3s; height: 100%; object-fit: contain; }
 @keyframes face-lies-down { from { transform: rotate(0deg); } to { transform: rotate(450deg); } }
 @keyframes face-gets-up { from { transform: rotate(450deg); } to { transform: rotate(0deg); } }
 @keyframes eyes-stretch { from { transform: scale(1, 1); } to { transform: scale(0.6, 1.9); } }

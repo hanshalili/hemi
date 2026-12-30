@@ -65,6 +65,7 @@ def check_building(page: Page, address: str) -> None:
     page.goto(address + "app.html")
     expect(page.locator("#keep-row")).to_be_hidden()
     expect(page.locator("#voices")).to_be_hidden()
+    page.click("#chat-big")
     page.click("#example")
     page.click("#send")
     page.click("#agree-build >> text=They agreed")
@@ -146,8 +147,34 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     shot("1-hemi")
 
     # Chat brings out the typing box. Talking to Hemi is a layout: nothing is connected.
+    # Chat turns the circle into the typing box, which stands where the circle was, with
+    # Listen and Conversation beside Send. Escape on the empty box turns it back.
     page.click("#chat-big")
     expect(page.locator("#ask")).to_be_focused()
+    expect(page.locator("#orb")).to_be_hidden()
+    box = page.locator("#composer").bounding_box()
+    assert box and abs(box["y"] + box["height"] / 2 - (orb["y"] + orb["height"] / 2)) < 140, (
+        box,
+        orb,
+    )
+    assert (
+        page.evaluate("getComputedStyle(document.getElementById('composer')).viewTransitionName")
+        == "center-face"
+    )
+    expect(page.locator("#mic")).to_be_visible()
+    page.click("#talk")
+    expect(page.locator("#alert")).to_contain_text("none is connected yet")
+    shot("1b-chat")
+    page.press("#ask", "Escape")
+    expect(page.locator("#orb")).to_be_visible()
+    expect(page.locator("#composer")).to_be_hidden()
+    page.click("#chat-big")
+    expect(page.locator("#composer")).to_be_visible()
+    # While the shape is changing the page takes no presses.
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.mouse.click(700, 120)
+    expect(page.locator("#orb")).to_be_visible()
+    page.click("#chat-big")
     page.fill("#ask", "Build what we talked about")
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
