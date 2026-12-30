@@ -15,7 +15,7 @@ import sys
 import threading
 from pathlib import Path
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 
 SITE = Path(__file__).parents[2] / "src" / "hemi" / "site"
 
@@ -23,6 +23,9 @@ STAND_IN = """
 window.hemiDemo = {
   canBuild: false,
   canKeep: true,
+  canCloud: true,
+  cloud() { return window.cloudOn === true; },
+  setCloud(on) { window.cloudOn = on; },
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
   async start() { window.hemiSay({ type: "state", state: "listening" }); },
   async stop() { window.hemiSay({ type: "state", state: "idle" }); },
@@ -64,6 +67,7 @@ def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
     expect(page.locator("#keep-row")).to_be_hidden()
+    expect(page.locator("#cloud-row")).to_be_hidden()
     expect(page.locator("#voices")).to_be_hidden()
     page.click("#chat-big")
     page.click("#example")
@@ -387,6 +391,90 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hearing-stop")
     expect(page.locator("#status-text")).to_have_text("Not listening")
 
+    # Words from the cloud are a choice, off until it is made, and every line that says where
+    # sound goes follows it: the sidebar, the note under the box and the question to the group.
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
+    page.click("#cloud")
+    expect(page.locator("#confirm-text")).to_contain_text("sent to Cloudflare")
+    page.click("#confirm-no")
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
+    page.click("#cloud")
+    page.click("#confirm-yes")
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
+    expect(page.locator("#side-foot")).not_to_contain_text("stay on this device")
+    expect(page.locator("#dock-note")).to_contain_text("goes to Cloudflare")
+    page.click("#mic")
+    expect(page.locator("#agree-text")).to_contain_text("send the sound to Cloudflare")
+    page.click("#agree button[value=no]")
+    # With the cloud on, a model on Hemi's server reads the words for the ideas, and the page
+    # shows its answer in place of the rules. This stands in for the server.
+    asked: list[dict[str, object]] = []
+
+    def thinks(route: Route) -> None:
+        body = route.request.post_data_json
+        asked.append(body)
+        first = body["turns"][0]["id"]
+        if body["kind"] == "plan":
+            part = {"text": "Show whose turn it is to cook.", "turn": first, "by": "Someone"}
+            plan = {
+                "name": "Cooking turns",
+                "summary": "For a flat.",
+                "parts": [part],
+                "later": [],
+                "ask": ["Offline too?"],
+            }
+            return route.fulfill(json={"plan": plan})
+        idea = {
+            "turn": first,
+            "text": "A page showing whose turn it is to cook",
+            "by": "Someone",
+            "speaker": "",
+            "standing": "agreed",
+            "backedBy": "",
+        }
+        notes = {
+            "about": idea["text"],
+            "aboutTurn": first,
+            "ideas": [idea],
+            "questions": [],
+            "settled": False,
+        }
+        route.fulfill(json={"notes": notes})
+
+    page.route("**/api/think", thinks)
+    page.evaluate("hemiSay({ type: 'state', state: 'listening' })")
+    for number, line in enumerate(
+        ["nobody knows who cooks tonight", "a page with the turns on it", "mm", "fine by me"], 1
+    ):
+        page.evaluate(f"hear('t', {number}, '{line}')")
+    expect(page.locator("#work")).to_contain_text("AI model that Cloudflare runs")
+    expect(page.locator("#work")).to_contain_text("A page showing whose turn it is to cook")
+    assert [body["kind"] for body in asked] == ["live"] and len(asked[0]["turns"]) == 4, asked
+    # When listening stops the model writes the plan, and Hand off carries it.
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    expect(page.locator("#sketch")).to_contain_text("Show whose turn it is to cook.")
+    expect(page.locator("#sketch")).to_contain_text("Offline too?")
+    assert [body["kind"] for body in asked] == ["live", "plan"], asked
+    page.click("#hand-off")
+    assert "A small AI model made them" in page.input_value("#hand-text")
+    assert "Show whose turn it is to cook. (raised by Someone)" in page.input_value("#hand-text")
+    page.click("#hand >> text=Close")
+    # Once the free day is used up the page stops asking and the rules take over for new sessions.
+    page.unroute("**/api/think")
+    page.route("**/api/think", lambda route: route.fulfill(status=429, json={"error": "used-up"}))
+    page.evaluate("hemiSay({ type: 'state', state: 'listening' })")
+    for number in range(1, 5):
+        page.evaluate(f"hear('u', {number}, 'what if it also had a shopping list')")
+    expect(page.locator("#work")).to_contain_text("no AI model")
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    page.unroute("**/api/think")
+    # When the cloud stops answering, the page says again that everything stays here.
+    page.evaluate("window.cloudOn = false; dispatchEvent(new CustomEvent('hemi-cloud'))")
+    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
+
     # Keeping is a choice, and it covers only conversations that start afterwards.
     page.click("#keep")
     page.click("#confirm-yes")
@@ -463,6 +551,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
 
+    # Chrome writes a line of its own when the stand-in server says the day is used up.
+    problems = [problem for problem in problems if "status of 429" not in problem]
     assert not problems, problems
 
 

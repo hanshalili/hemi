@@ -20,6 +20,7 @@ import {
   saveChoices,
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
+import { finish, follow, planAsText, planOf, thoughtOf } from "./thinking.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -82,6 +83,7 @@ function ownStorage() {
 const library = new Library(hemi.canKeep ? ownStorage() : null);
 const canKeep = hemi.canKeep === true && library.available;
 const canBuild = hemi.canBuild !== false;
+const canCloud = hemi.canCloud === true;
 
 const title = $("title");
 const titleEdit = $("title-edit");
@@ -161,6 +163,8 @@ function setState(state) {
   if (state !== "listening") showPreview("");
   if (state === "listening") tell("");
   if (state === "listening") heardVoices = [];
+  // With the cloud on, a model reads the last lines once more and writes the plan.
+  if (state === "idle" && live && usesCloud()) finish(live);
   if (state === "idle") { lastHeard = live ?? lastHeard; live = null; drawSide(); }
 }
 
@@ -384,7 +388,18 @@ addEventListener("hemi-voice-named", (event) => {
 
 // Beside the transcript is a second window, kept up to date as lines arrive: what Hemi
 // works out from the conversation, and a bare-bones first version made of the ideas someone
-// backed. Both come from plain rules in notes.js, on the device.
+// backed. Both come from plain rules in notes.js, on the device. When the group agreed to the
+// cloud, a model reads the words instead (thinking.js), and the rules fill in until it answers.
+function notesOf(conversation) {
+  const thought = thoughtOf(conversation);
+  return { notes: thought ?? workOut(conversation.turns), byModel: Boolean(thought) };
+}
+// The whole prompt for another AI: Hemi's notes, the plan if a model wrote one, the transcript.
+function handText(conversation, { notes, byModel } = notesOf(conversation)) {
+  const plan = planOf(conversation);
+  const all = [notesAsText(notes), ...(plan ? [planAsText(plan)] : [])].join("\n");
+  return handOff(conversation, (at) => day.format(at), (at) => clock.format(at), all, byModel || Boolean(plan));
+}
 const STANDING = { agreed: "Backed", open: "Not taken up yet", dropped: "Dropped" };
 function ideaRow(idea) {
   const row = element("li", `idea is-${idea.standing}`);
@@ -408,12 +423,16 @@ function drawWork(away = false) {
     $("sketch").replaceChildren();
     return;
   }
-  const notes = workOut(shown.turns);
+  if (shown === live && usesCloud()) follow(shown);
+  const { notes, byModel } = notesOf(shown);
+  const plan = planOf(shown);
   const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
   const waiting = notes.ideas.filter((idea) => idea.standing === "open");
 
-  const work = [element("p", "work-note", "Worked out on this device by simple rules, with no AI model, so it can miss things. The transcript is the record.")];
-  work.push(element("h2", "", "The idea"), element("p", notes.about ? "work-about" : "work-none", notes.about || "No idea heard yet. Hemi listens for words like “what if” and “we could”."));
+  const work = [element("p", "work-note", byModel
+    ? "Worked out from the words by an AI model that Cloudflare runs, about a minute behind. It can be wrong. The transcript is the record."
+    : "Worked out on this device by simple rules, with no AI model, so it can miss things. The transcript is the record.")];
+  work.push(element("h2", "", "The idea"), element("p", notes.about ? "work-about" : "work-none", notes.about || (byModel ? "No idea heard yet." : "No idea heard yet. Hemi listens for words like “what if” and “we could”.")));
   if (notes.ideas.length) {
     const list = element("ul", "ideas");
     list.append(...notes.ideas.map(ideaRow));
@@ -451,14 +470,26 @@ function drawWork(away = false) {
   $("work").replaceChildren(...work);
 
   const card = element("div", "sketch-card");
-  card.append(element("b", "sketch-title", shown.title), element("p", "sketch-about", notes.about || "Waiting for the idea."));
+  card.append(element("b", "sketch-title", plan?.name || shown.title), element("p", "sketch-about", plan?.summary || notes.about || "Waiting for the idea."));
   const rows = element("ul", "sketch-rows");
-  rows.append(
+  const planRow = (part, waiting) => {
+    const row = element("li", waiting ? "is-waiting" : "", part.text);
+    row.append(element("small", "idea-who", ` Raised by ${part.by}`));
+    return row;
+  };
+  // A model's plan, once listening has stopped, replaces the rows made from the notes.
+  if (plan) rows.append(...plan.parts.map((part) => planRow(part, false)), ...plan.later.map((part) => planRow(part, true)));
+  else rows.append(
     // The idea itself is the card's first line, so it is not repeated as a row.
     ...backed.filter((idea) => idea.turn !== notes.aboutTurn).map((idea) => element("li", "", idea.text)),
     ...waiting.filter((idea) => idea.turn !== notes.aboutTurn).map((idea) => element("li", "is-waiting", idea.text)),
   );
   if (rows.children.length) card.append(rows);
+  if (plan?.ask.length) {
+    const asks = element("ul", "sketch-asks");
+    asks.append(...plan.ask.map((question) => element("li", "", question)));
+    card.append(element("small", "idea-who", "To settle first"), asks);
+  }
   const partner = nameOfChoice(PARTNERS, choices.partner);
   const pass = element("button", "button button-main", `Hand off to ${partner}`);
   pass.type = "button";
@@ -466,9 +497,11 @@ function drawWork(away = false) {
   $("sketch").replaceChildren(
     element("h2", "", "First version"),
     card,
-    element("p", "work-note", "A sketch from what was said, not a working app. Solid rows are ideas someone backed; dashed rows are still open. Your AI builds the real one."),
+    element("p", "work-note", plan
+      ? "A plan from what was said, written by an AI model, not a working app. Solid rows are ideas someone backed; dashed rows were left for later. Your AI builds the real one."
+      : "A sketch from what was said, not a working app. Solid rows are ideas someone backed; dashed rows are still open. Your AI builds the real one."),
     element("h2", "", "Prompt"),
-    element("pre", "prompt-peek", shown.turns.length ? handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(notes)).slice(0, 420) : "The prompt is written from the transcript once there are words."),
+    element("pre", "prompt-peek", shown.turns.length ? handText(shown, { notes, byModel }).slice(0, 420) : "The prompt is written from the transcript once there are words."),
     element("p", "work-note", `Hemi writes this for the AI you use. Nothing is sent: Hand off shows all of it, and you copy it to ${partner} once the people who spoke agree.`),
     pass,
   );
@@ -809,7 +842,7 @@ handAgreed.addEventListener("change", drawHandOff);
 $("hand-off").addEventListener("click", () => {
   if (!shown) return;
   if (!shown.turns.length) return tell("There is nothing in this session to hand off yet.", true, true);
-  $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns)));
+  $("hand-text").value = handText(shown);
   handAgreed.checked = false;
   $("hand-done").hidden = true;
   drawHandOff();
@@ -859,8 +892,25 @@ function forgetConversation(conversation) {
 // Keeping conversations on this device
 
 const keep = $("keep");
+// Words from the cloud: off unless the person turns it on. Then the sound of what is said
+// goes to Cloudflare while Hemi listens, so every line that says where things stay must change.
+const cloudSwitch = $("cloud");
+const usesCloud = () => canCloud && hemi.cloud();
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
+  cloudSwitch.setAttribute("aria-checked", String(usesCloud()));
+  if (usesCloud()) {
+    $("side-foot").textContent = `While Hemi listens, the sound of what is said goes to Cloudflare, which turns it into words with Whisper. An AI model there also reads the words to pick out the ideas. Cloudflare keeps nothing. ${
+      library.keeping
+        ? "The words of new sessions are kept in this browser, on this device only, until you delete them."
+        : "The words are not kept, so closing this page forgets them."}`;
+    if (!$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
+    $("agree-text").textContent = library.keeping
+      ? "Hemi will hear everyone in the room, send the sound to Cloudflare to be turned into words and read by an AI model for the ideas, and keep the words on this device. Cloudflare keeps nothing. Start only if each person knows all of that and said yes."
+      : "Hemi will hear everyone in the room and send the sound to Cloudflare to be turned into words and read by an AI model for the ideas. Cloudflare keeps nothing. Start only if each person knows that and said yes.";
+    $("dock-note").textContent = "What Hemi hears goes to Cloudflare for its words and ideas, and is not kept there.";
+    return;
+  }
   $("side-foot").textContent = !canKeep
     ? "Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it."
     : library.keeping
@@ -875,6 +925,26 @@ function drawKeeping() {
     ? "What Hemi hears stays on this device."
     : "What Hemi hears and what you type stay on this device.";
 }
+
+cloudSwitch.addEventListener("click", async () => {
+  if (app.dataset.state && app.dataset.state !== "idle") return tell("Stop listening first, then change this.");
+  if (usesCloud()) {
+    hemi.setCloud(false);
+    tell("Words come from this device again. Nothing Hemi hears is sent anywhere.", true);
+  } else {
+    const yes = await confirm(
+      "Get better words from the cloud?",
+      "Hemi gets about half as many words wrong when Whisper, a speech model run by Cloudflare, writes them down. For that, the sound of what people say is sent to Cloudflare over the internet while Hemi listens. An AI model there also reads the words to pick out the ideas and who raised them. Cloudflare keeps nothing, and Hemi stores no sound or words there. Telling voices apart stays on this device. Words appear a few seconds after someone pauses. It is free up to a daily limit shared by everyone who uses Hemi, and after that Hemi uses this device again. Tell everyone before you start.",
+      "Use the cloud",
+    );
+    if (yes) hemi.setCloud(true);
+  }
+  drawKeeping();
+});
+// The cloud stopped answering or its free day ran out, and Hemi went back to this device.
+addEventListener("hemi-cloud", drawKeeping);
+// A model's notes or plan arrived, or stopped coming.
+addEventListener("hemi-thought", () => { if (shown) drawWork(); });
 
 keep.addEventListener("click", async () => {
   if (!library.keeping) {
@@ -1015,6 +1085,7 @@ if (!canBuild) {
   document.body.classList.add("is-online");
 }
 $("keep-row").hidden = !canKeep;
+$("cloud-row").hidden = !canCloud;
 
 function fitAsk() {
   ask.style.height = "auto";

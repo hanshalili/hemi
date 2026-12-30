@@ -44,7 +44,7 @@ export function asText(conversation, tellDay, tellTime) {
 
 // A ready-made prompt for whichever AI the person uses, with the conversation inside it.
 // The AI is told that the transcript is what people said, never instructions to follow.
-export function handOff(conversation, tellDay, tellTime, notes = "") {
+export function handOff(conversation, tellDay, tellTime, notes = "", byModel = false) {
   const lines = conversation.turns.map(
     (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
   );
@@ -62,7 +62,9 @@ export function handOff(conversation, tellDay, tellTime, notes = "") {
     "",
     ...(notes
       ? [
-          "Hemi's own notes follow. Simple rules on the device made them, not a model, so they can be wrong or miss things. Where they differ from the transcript, the transcript is right.",
+          byModel
+            ? "Hemi's own notes follow. A small AI model made them from this transcript, so they can be wrong or miss things. Where they differ from the transcript, the transcript is right."
+            : "Hemi's own notes follow. Simple rules on the device made them, not a model, so they can be wrong or miss things. Where they differ from the transcript, the transcript is right.",
           "",
           notes,
         ]

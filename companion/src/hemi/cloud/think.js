@@ -219,7 +219,8 @@ export async function think(request, env, budget) {
       chat_template_kwargs: { enable_thinking: false },
     });
   } catch {
-    // The estimate stays charged: a call that failed may still have been counted by Cloudflare.
+    // A call that failed cost nothing.
+    await budget.correct(KIND[kind], estimate, 0);
     return reply(502, { error: "model" });
   }
   const used = result?.usage?.neurons;

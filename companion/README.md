@@ -12,7 +12,9 @@ New to the code? [The code map](docs/code-map.md) says what every file is for, [
 
 Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press **Listen** and allow the microphone. There is nothing to install.
 
-Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
+Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded unless you switch on "Better words from the cloud" in the app's sidebar. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
+
+With "Better words from the cloud" on, the sound of what is said goes to Cloudflare while Hemi listens, where the Whisper speech model writes it down and nothing is kept. Measured on recordings across a room, that halves the mistakes (see `docs/architecture.md`). It is off until you turn it on, Hemi asks the group first, and it is free up to a daily limit shared by everyone, after which Hemi goes back to the browser's own model.
 
 Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Turn on **Keep conversations on this device** to find them again after closing the page; they are saved in that browser only, and turning it off deletes them. Tell people before you start that Hemi keeps what is said.
 

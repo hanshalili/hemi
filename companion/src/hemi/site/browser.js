@@ -1,7 +1,8 @@
 // Lets the page hear through the browser, for the online version of Hemi.
 //
 // The microphone's sound goes to a worker in this same browser, which turns it into words.
-// Nothing is uploaded: there is no Hemi server to upload it to.
+// Nothing is uploaded unless the person turns on "Better words from the cloud" (`setCloud`).
+// Then the worker sends each stretch of speech to Hemi's server for its words, and nothing else.
 let receive = () => {};
 let worker = null;
 let microphone = null;
@@ -11,8 +12,13 @@ const asked = new Map();
 // What Hemi was doing, kept for this tab only. A phone that runs short of memory closes and
 // reloads the page without a word, and then this is still here: that is how Hemi notices.
 const STAGE = "hemi-stage";
-// How much this device can carry, kept in this browser: { light, small, voices }.
+// How much this device can carry, and whether words may come from the cloud, kept in this
+// browser: { light, small, voices, cloud }.
 const EARS = "hemi-ears";
+// The choice for the cloud, also held here in case the browser keeps nothing.
+let cloudChosen = null;
+// True once the cloud stopped answering, or its free day ran out, until the page is loaded again.
+let cloudStopped = false;
 const PHONE = /iPhone|iPad|iPod|Android/.test(navigator.userAgent)
   || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
@@ -20,7 +26,18 @@ function ears() {
   let kept = {};
   try { kept = JSON.parse(localStorage.getItem(EARS) ?? "{}"); } catch { /* start afresh */ }
   // A phone starts with the light copy of the speech model, which needs far less memory.
-  return { light: PHONE, small: false, voices: true, ...kept };
+  // Words come from this device unless the person chose the cloud.
+  return { light: PHONE, small: false, voices: true, ...kept, cloud: cloudChosen ?? kept.cloud === true };
+}
+
+// Whether sound is going to the cloud for its words when Hemi listens now. Other parts of the
+// page ask this, so that one question to the group covers everything that leaves the device.
+export const cloud = () => ears().cloud && !cloudStopped;
+
+// Turns words from the cloud on or off. The page asks the person first.
+export function setCloud(on) {
+  cloudChosen = Boolean(on);
+  try { localStorage.setItem(EARS, JSON.stringify({ ...ears(), cloud: cloudChosen })); } catch { /* private browsing */ }
 }
 
 const stage = (now) => (now ? sessionStorage.setItem(STAGE, now) : sessionStorage.removeItem(STAGE));
@@ -67,6 +84,12 @@ function hearing() {
     if (data.type === "ready") {
       stage("listening");
       if (wanted && microphone) receive({ type: "state", state: "listening" });
+      return;
+    }
+    if (data.type === "cloud") {
+      // The worker went back to the ears on this device. Its notice says why.
+      cloudStopped = !data.on;
+      dispatchEvent(new CustomEvent("hemi-cloud", { detail: { on: cloud() } }));
       return;
     }
     if (data.type === "voices-heard") {
@@ -129,6 +152,10 @@ export const transport = {
   canBuild: false,
   // Words can be kept in this browser, when the visitor chooses that.
   canKeep: true,
+  // Words can come from Whisper in the cloud, when the visitor chooses that.
+  canCloud: true,
+  cloud,
+  setCloud,
 
   connect(onMessage) {
     receive = onMessage;

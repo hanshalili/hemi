@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Hemi listens to a conversation and writes it down live, on your own device.">
+<meta name="description" content="Hemi listens to a conversation and writes it down live.">
 <meta name="hemi-key" content="{{key}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Hemi">
 <meta property="og:title" content="Hemi">
-<meta property="og:description" content="Hemi listens to a conversation and writes it down live, on your own device.">
+<meta property="og:description" content="Hemi listens to a conversation and writes it down live.">
 <meta property="og:url" content="https://hemi.computer/app">
 <meta property="og:image" content="https://hemi.computer/hemi-card.png">
 <meta property="og:image:width" content="1200">
@@ -66,6 +66,12 @@
       <button class="switch" id="keep" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
         <span>Keep sessions on this device</span>
+      </button>
+    </div>
+    <div class="keep" id="cloud-row" hidden>
+      <button class="switch" id="cloud" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Better words from the cloud</span>
       </button>
     </div>
     <p class="side-foot" id="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
