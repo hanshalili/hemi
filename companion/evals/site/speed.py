@@ -24,8 +24,13 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 SITE = Path(__file__).parents[2] / "src" / "hemi" / "site"
-TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript",
-         ".svg": "image/svg+xml", ".png": "image/png"}
+TYPES = {
+    ".html": "text/html",
+    ".css": "text/css",
+    ".js": "text/javascript",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+}
 CONNECTIONS = {"fast": 0.02, "slow phone": 0.3}
 
 # Runs on the page that was just opened: milliseconds from the tap to its first paint.
@@ -116,8 +121,10 @@ def main() -> None:
                     to_app.append(switch(page, "app", "**/app"))
                     to_home.append(switch(page, "./", address))
                 context.close()
-                print(f"{name}, {kind}: Home to App {statistics.median(to_app):.0f} ms, "
-                      f"App to Home {statistics.median(to_home):.0f} ms")
+                print(
+                    f"{name}, {kind}: Home to App {statistics.median(to_app):.0f} ms, "
+                    f"App to Home {statistics.median(to_home):.0f} ms"
+                )
         browser.close()
     server.shutdown()
 
