@@ -160,7 +160,8 @@ function setState(state) {
   mic.disabled = state === "starting";
   if (state !== "listening") showPreview("");
   if (state === "listening") tell("");
-  if (state === "idle") { live = null; drawSide(); }
+  if (state === "listening") heardVoices = [];
+  if (state === "idle") { lastHeard = live ?? lastHeard; live = null; drawSide(); }
 }
 
 let fading = 0;
@@ -363,6 +364,24 @@ function showRoom(to) {
   pinned = true;
 }
 
+// The voices of the session that just ended that Hemi can tell apart but has no name for,
+// as browser.js reports them, and the session they belong to.
+let heardVoices = [];
+let lastHeard = null;
+addEventListener("hemi-voices-heard", (event) => {
+  heardVoices = Array.isArray(event.detail) ? event.detail : [];
+  if (shown) drawWork();
+});
+// Once a person is remembered under a name, their lines in that session carry it.
+addEventListener("hemi-voice-named", (event) => {
+  const { speaker, name } = event.detail ?? {};
+  if (!lastHeard || !speaker || !name) return;
+  const theirs = lastHeard.turns.filter((turn) => turn.speaker === speaker && !turn.renamed);
+  for (const turn of theirs) turn.speaker = name;
+  redrawNames(lastHeard, theirs);
+  changed(lastHeard);
+});
+
 // Beside the transcript is a second window, kept up to date as lines arrive: what Hemi
 // works out from the conversation, and a bare-bones first version made of the ideas someone
 // backed. Both come from plain rules in notes.js, on the device.
@@ -410,6 +429,25 @@ function drawWork(away = false) {
     work.push(element("h2", "", "No answer yet"), list);
   }
   if (notes.ideas.length) work.push(element("p", "work-state", notes.settled ? "It sounds settled." : shown === live ? "Still being worked out." : ""));
+  // People Hemi told apart in the session that just ended and has no name for. Remembering
+  // one is that person's choice, asked in the Voices dialog; nothing is kept from here.
+  if (shown === lastHeard && shown !== live && heardVoices.length) {
+    const list = element("ul", "ideas");
+    list.append(...heardVoices.map((voice) => {
+      const row = element("li", "idea");
+      const go = element("button", "button button-small", `Remember ${voice.speaker}`);
+      go.type = "button";
+      go.addEventListener("click", () => openVoices(voice.speaker));
+      row.append(element("span", "idea-text", voice.speaker), element("small", "idea-who", `Spoke for about ${Math.round(voice.seconds)} seconds`), go);
+      return row;
+    }));
+    // First in the window: it is the one thing here that goes away, when listening starts again.
+    work.unshift(
+      element("h2", "", "People Hemi can remember"),
+      element("p", "work-note", "Only with that person's yes. Hemi then knows their voice in later sessions, on this device."),
+      list,
+    );
+  }
   $("work").replaceChildren(...work);
 
   const card = element("div", "sketch-card");
@@ -874,7 +912,7 @@ function receive(message) {
     case "preview": showPreview(message.text); break;
     case "heard": hear(message); break;
     case "named": settleName(message); break;
-    case "ended": live = null; liveKey = null; drawSide(); break;
+    case "ended": lastHeard = live ?? lastHeard; live = null; liveKey = null; drawSide(); break;
     case "notice": tell(message.text, true); break;
     case "build": setBuildState(message.state); break;
     case "offer": showOffer(message); break;
@@ -1399,16 +1437,17 @@ $("top").addEventListener("pointerdown", (event) => {
 // loaded when it is first pressed.
 const voices = $("voices");
 voices.hidden = !(online && !window.hemiDemo) && !window.hemiDemo?.voices;
-voices.addEventListener("click", async () => {
+async function openVoices(speaker) {
   tuck();
   try {
     const open = window.hemiDemo?.voices ?? (await import("./voices.js")).open;
-    await open();
+    await open(speaker);
   } catch (error) {
     console.error(error);
     tell("Hemi could not open Voices. Reload the page and try again.");
   }
-});
+}
+voices.addEventListener("click", () => openVoices());
 
 // The face in the top bar opens and closes the sidebar. On a wide screen the sidebar starts
 // open beside the chat. On a phone it starts closed and slides over the chat.
