@@ -493,8 +493,8 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         start=2,
     ):
         page.evaluate(
-            "([number, who, words]) => hemiSay({ type: 'heard', conversation: 'a', id: `a-${number}`,"
-            " speaker: who, at: new Date().toISOString(), text: words })",
+            "([number, who, words]) => hemiSay({ type: 'heard', conversation: 'a',"
+            " id: `a-${number}`, speaker: who, at: new Date().toISOString(), text: words })",
             [number, who, words],
         )
     expect(page.locator("#work-count")).to_have_text("2")
