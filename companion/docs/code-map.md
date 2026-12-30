@@ -87,7 +87,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `intro.css`, `intro.js` | **Home**, the front page that introduces Hemi. The accessory sections are paused; the last version with them is commit `7d057e3`. |
+| `index.html`, `intro.css`, `intro.js` | **Home**, the front page that introduces Hemi and the accessory. |
 | `app.html`, `hemi.css`, `hemi.js` | **App**, where Hemi listens and shows conversations. `hemi.js` draws the page and is the largest file here. |
 | `bar.css`, `bar.js` | The top bar both pages share, and the fast switch between them. |
 | `accessory.html` | A small page that sends old links on to Home. |
