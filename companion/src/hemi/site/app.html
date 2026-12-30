@@ -137,9 +137,11 @@
         <span class="dock-ai" id="dock-ai" hidden>Hemi is AI and can make mistakes.</span>
         <span class="dock-gap"></span>
         <button class="pick" id="model-button" type="button"><span id="model-name"></span> <small id="effort-name"></small></button>
+        <button class="pick" id="partner-button" type="button"><small>With</small> <span id="partner-name"></span></button>
         <button class="pick" id="mode-button" type="button"><span id="mode-name"></span></button>
         <div class="menu" id="project-menu" hidden></div>
         <div class="menu menu-right" id="model-menu" hidden></div>
+        <div class="menu menu-right" id="partner-menu" hidden></div>
         <div class="menu menu-right" id="mode-menu" hidden></div>
       </div>
       <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
@@ -183,17 +185,15 @@
 <dialog class="ask-everyone is-wide" id="hand" aria-labelledby="hand-title">
   <form method="dialog">
     <h2 id="hand-title">Hand off to your AI</h2>
-    <p>Hemi wrote this prompt from the conversation. Change anything, then paste it into the AI you use.</p>
+    <p>Hemi wrote this prompt from the conversation. Change anything, then paste it into the AI you use. You choose which one under the typing box.</p>
     <label class="visually-hidden" for="hand-text">The prompt</label>
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
     <p class="hand-note">Hemi sends nothing itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>
     <label class="check"><input type="checkbox" id="hand-agreed"> <span>The people in this conversation agreed to that</span></label>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Close</button>
-      <a class="button hand-go" href="https://gemini.google.com/app" target="_blank" rel="noopener">Copy and open Gemini</a>
-      <a class="button hand-go" href="https://chatgpt.com/" target="_blank" rel="noopener">Copy and open ChatGPT</a>
-      <a class="button hand-go" href="https://claude.ai/new" target="_blank" rel="noopener">Copy and open Claude</a>
-      <button class="button button-main hand-go" id="hand-copy" type="button">Copy</button>
+      <button class="button hand-go" id="hand-copy" type="button">Copy</button>
+      <a class="button button-main hand-go" id="hand-open" href="https://claude.ai/new" target="_blank" rel="noopener">Copy and open Claude</a>
     </div>
     <p class="hand-note" id="hand-done" role="status" hidden></p>
   </form>

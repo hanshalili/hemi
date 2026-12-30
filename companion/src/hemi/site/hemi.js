@@ -6,7 +6,19 @@
 
 import { KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
 import { chime, unlockChimes } from "./chime.js";
-import { EFFORTS, EFFORT_NOTE, MODELS, MODES, MODE_NOTE, NOT_CONNECTED_YET, nameOfChoice, readChoices, saveChoices } from "./choices.js";
+import {
+  EFFORTS,
+  EFFORT_NOTE,
+  MODELS,
+  MODES,
+  MODE_NOTE,
+  NOT_CONNECTED_YET,
+  PARTNERS,
+  PARTNER_NOTE,
+  nameOfChoice,
+  readChoices,
+  saveChoices,
+} from "./choices.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -1057,6 +1069,18 @@ function drawChoices() {
   $("model-name").textContent = nameOfChoice(MODELS, choices.model);
   $("effort-name").textContent = nameOfChoice(EFFORTS, choices.effort);
   $("mode-name").textContent = nameOfChoice(MODES, choices.mode);
+  // Hand off opens the AI chosen here.
+  const partner = PARTNERS.find((one) => one.id === choices.partner);
+  $("partner-name").textContent = partner.name;
+  $("hand-open").href = partner.href;
+  $("hand-open").textContent = `Copy and open ${partner.name}`;
+}
+function drawPartnerMenu() {
+  $("partner-menu").replaceChildren(
+    element("p", "menu-title", "Hemi works with"),
+    ...PARTNERS.map((one) => menuItem(one.name, one.about, one.id === choices.partner, () => choose("partner", one.id, drawPartnerMenu))),
+    element("p", "menu-note", PARTNER_NOTE),
+  );
 }
 
 let effortOpen = false;
@@ -1157,6 +1181,7 @@ function drawProjectMenu() {
 }
 makeMenu($("project-button"), $("project-menu"), drawProjectMenu);
 makeMenu($("model-button"), $("model-menu"), drawModelMenu);
+makeMenu($("partner-button"), $("partner-menu"), drawPartnerMenu);
 makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
 drawChoices();
 

@@ -207,6 +207,17 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#mode-menu >> text=Auto")
     page.mouse.click(700, 300)
     expect(page.locator("#mode-menu")).to_be_hidden()
+    # Which AI Hemi works with is a choice too, and Hand off opens that one.
+    page.click("#partner-button")
+    expect(page.locator("#partner-menu .menu-item b")).to_have_text(
+        ["Claude", "Claude Code", "ChatGPT", "Codex", "Gemini", "Grok"]
+    )
+    expect(page.locator("#partner-menu")).to_contain_text("No account is connected")
+    shot("1c-works-with")
+    page.click("#partner-menu >> text=Gemini")
+    expect(page.locator("#partner-button")).to_have_text("With Gemini")
+    assert page.get_attribute("#hand-open", "href") == "https://gemini.google.com/app"
+    page.keyboard.press("Escape")
     kept = page.evaluate("JSON.parse(localStorage.getItem('hemi.choices'))")
     assert (kept["model"], kept["effort"], kept["mode"]) == ("zeus", "high", "auto"), kept
     page.click("#clear")
@@ -428,6 +439,8 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     assert box and abs(box["x"] + box["width"] / 2 - 393 / 2) < 1 and box["width"] > 250, box
     expect(page.locator("#chat-big")).to_be_in_viewport()
     expect(page.locator("#model-button")).to_be_in_viewport()
+    expect(page.locator("#partner-button")).to_be_in_viewport()
+    expect(page.locator("#mode-button")).to_be_in_viewport()
     # Home and App are at the top right on a phone too, and the face is at the top left.
     page.evaluate("document.getElementById('site-links').hidden = false")
     expect(page.locator("#site-links a")).to_have_text(["Home", "App"])
