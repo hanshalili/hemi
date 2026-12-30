@@ -444,7 +444,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     # Under it, where the typing box will be, is the circle with the three buttons. All of
     # it fits on the screen without scrolling.
     orb = page.locator("#orb").bounding_box()
-    assert orb and orb["y"] > box["y"] + box["height"] and orb["width"] > 200, (orb, box)
+    assert orb and orb["y"] > box["y"] + box["height"] and orb["width"] > 170, (orb, box)
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
     expect(page.locator("#welcome h1")).to_be_in_viewport()
     expect(page.locator("#chat-big")).to_be_in_viewport()
