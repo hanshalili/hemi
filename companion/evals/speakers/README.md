@@ -44,7 +44,7 @@ About a fifth of the speech in these meetings is two people at once. It is left 
 
 ## What these results do not show
 
-- **No test on Hemi's own microphone yet.** Scores change with the microphone and the room. Measure again on the Mac, and again on the toy.
+- **No test on Hemi's own microphone yet.** Scores change with the microphone and the room. Measure again on the Mac, and again on the accessory.
 - **The sample groups are harder than a real table in some ways and easier in others.** Every voice was replayed through one loudspeaker and recorded across the room, so they all come from one spot. Each person says only about 15 seconds in a conversation of under two minutes, and Hemi learns each voice from one clip of about 15 seconds. But the speech is read from books and cut into turns, so it lacks laughter, mumbling and real interruptions.
 - **The real meetings have four people, all known to Hemi, and no strangers.** A real test with five to seven people is still missing.
 - **English only.**

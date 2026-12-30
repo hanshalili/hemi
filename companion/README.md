@@ -4,7 +4,9 @@
 
 A small companion that listens to your conversations, knows who is speaking, remembers what matters and helps. Its main use is a group brainstorm: it credits each person's ideas, then builds a bare-bones version of what they described.
 
-**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. Hemi can tell enrolled voices apart in tests on public recordings ([results](evals/speakers/README.md)), but that is not connected to listening yet, so the two are not joined. See [the architecture](docs/architecture.md).
+**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. Hemi can tell enrolled voices apart ([results](evals/speakers/README.md)). Online, the app names speakers as they talk, as an early version; on the Mac that is not connected to listening yet.
+
+New to the code? [The code map](docs/code-map.md) says what every file is for, [the architecture](docs/architecture.md) says why it is built this way, and [CONTRIBUTING.md](../CONTRIBUTING.md) says how to make a change.
 
 ## Hemi online
 
@@ -69,7 +71,9 @@ uv run hemi build --through api evals/builds/conversations/trip-planner.txt
 
 ```sh
 uv sync
-uv run pytest
+uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest
 ```
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) walks through making a change, and [the code map](docs/code-map.md) shows where things are.
 
 [CLAUDE.md](../CLAUDE.md) and `.claude/` at the top of the repository set up Claude Code for this project.
