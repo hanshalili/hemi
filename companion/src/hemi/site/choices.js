@@ -1,14 +1,14 @@
 // What the menus under the typing box offer: which model, how much effort, and how freely
 // Hemi may act. Nothing here is connected to a model yet. The names are kept in this one file
-// so they are easy to change; Hans picked Greek gods, one strongest and three more specialised.
+// so they are easy to change; Hans picked Greek gods: one most powerful and three with a job each.
 export const NOT_CONNECTED_YET =
   "No model is connected yet. Hemi remembers your choice on this device for when one is.";
 
 export const MODELS = [
-  { id: "zeus", name: "Zeus", about: "The strongest, for the hardest problems" },
-  { id: "ares", name: "Ares", about: "For big, complicated work" },
+  { id: "zeus", name: "Zeus", about: "The most powerful, for the hardest problems" },
+  { id: "athena", name: "Athena", about: "The thinker, for planning and running big work" },
   { id: "apollo", name: "Apollo", about: "For everyday tasks" },
-  { id: "hermes", name: "Hermes", about: "The fastest, for quick answers" },
+  { id: "hermes", name: "Hermes", about: "The fast one, for quick answers" },
 ];
 
 export const EFFORT_NOTE = "More effort means a more careful answer that takes longer.";

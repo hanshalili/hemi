@@ -139,7 +139,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#model-button")
     expect(page.locator("#model-menu")).to_contain_text("No model is connected yet")
     expect(page.locator("#model-menu .menu-item b")).to_contain_text(
-        ["Zeus", "Ares", "Apollo", "Hermes"]
+        ["Zeus", "Athena", "Apollo", "Hermes"]
     )
     page.click("#model-menu >> text=Zeus")
     page.click("#model-menu >> text=Effort")
