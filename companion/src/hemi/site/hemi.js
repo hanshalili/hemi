@@ -134,7 +134,8 @@ function setState(state) {
   mic.setAttribute("aria-pressed", String(listening));
   $("listen-big").setAttribute("aria-pressed", String(listening));
   $("listen-big").disabled = state === "starting";
-  $("listen-big-label").textContent = listening ? "Stop" : "Listen";
+  $("listen-big").setAttribute("aria-label", listening ? "Stop listening" : "Listen");
+  $("listen-big").title = listening ? "Stop listening" : "Listen";
   drawBusy();
   mic.disabled = state === "starting";
   if (state !== "listening") showPreview("");

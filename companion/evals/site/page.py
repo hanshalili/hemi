@@ -153,13 +153,13 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#ask")).to_be_focused()
     expect(page.locator("#orb")).to_be_hidden()
     box = page.locator("#composer").bounding_box()
-    assert box and abs(box["y"] + box["height"] / 2 - (orb["y"] + orb["height"] / 2)) < 140, (
+    assert box and abs(box["y"] + box["height"] / 2 - (orb["y"] + orb["height"] / 2)) < 220, (
         box,
         orb,
     )
     assert (
         page.evaluate("getComputedStyle(document.getElementById('composer')).viewTransitionName")
-        == "center-face"
+        == "chat-box"
     )
     expect(page.locator("#mic")).to_be_visible()
     page.click("#talk")
@@ -434,9 +434,16 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
-    # On a phone the circle with the three buttons is centred and large enough to press.
+    # On a phone the big face has the size and height of Home's: 46% of the width, 16% down.
     box = page.locator(".center-face").bounding_box()
-    assert box and abs(box["x"] + box["width"] / 2 - 393 / 2) < 1 and box["width"] > 250, box
+    assert box and abs(box["width"] - 0.46 * 393) < 1 and abs(box["y"] - 0.16 * 852) < 2, box
+    assert abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, box
+    # Under it, where the typing box will be, is the circle with the three buttons. All of
+    # it fits on the screen without scrolling.
+    orb = page.locator("#orb").bounding_box()
+    assert orb and orb["y"] > box["y"] + box["height"] and orb["width"] > 200, (orb, box)
+    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+    expect(page.locator("#welcome h1")).to_be_in_viewport()
     expect(page.locator("#chat-big")).to_be_in_viewport()
     expect(page.locator("#model-button")).to_be_in_viewport()
     expect(page.locator("#partner-button")).to_be_in_viewport()

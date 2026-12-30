@@ -184,15 +184,19 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .stream > * { width: 100%; max-width: var(--column); margin-inline: auto; }
 .welcome {
   flex: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.75rem;
+  /* The face sits at the height bar.css gives it, the same as on Home. The top bar and this
+     list's own padding are already above it. */
+  padding-top: calc(var(--face-top) - var(--topbar) - 0.5rem);
   text-align: center;
 }
+.welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
 .welcome h1 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
-/* The opening screen: one circle, drawn like Hemi's face, with three round buttons in it.
+/* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
    Listen and Conversation sit where the eyes are and Chat under them, an upside-down
    triangle. Sizes follow the circle, so it is the same picture on a phone and a wide screen. */
 .orb {
-  --orb: min(80vw, 21rem, 46svh);
+  --orb: min(62vw, 15rem, 32svh);
   position: relative; flex: none;
   width: var(--orb); height: var(--orb);
   background: var(--head);
@@ -211,7 +215,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .orb-button:hover { background: var(--hover); }
 .orb-button:active { scale: 0.96; }
 .orb-button:disabled { opacity: 0.5; cursor: progress; }
-.orb-button svg { width: calc(var(--orb) * 0.085); height: calc(var(--orb) * 0.085); }
+.orb-button svg { width: calc(var(--orb) * 0.12); height: calc(var(--orb) * 0.12); }
 .orb-listen { left: 29%; top: 37%; }
 .orb-talk { left: 71%; top: 37%; }
 .orb-chat { left: 50%; top: 71%; }
@@ -234,12 +238,9 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .is-home .dock-note { display: none; }
 /* Chat pressed, nothing said yet: the typing box stands in the middle, where the circle
    was, and takes the circle's view-transition name so one turns into the other. */
-.is-fresh .orb { display: none; }
-.is-fresh .main { justify-content: center; }
-.is-fresh .stream { flex: 0 0 auto; }
-.is-fresh .welcome { padding-bottom: 0.5rem; }
-.is-fresh .composer { view-transition-name: center-face; }
-.is-fresh .main { padding-bottom: 12svh; }
+.orb, .composer { view-transition-name: chat-box; }
+#app:not(.is-home) .orb { display: none; }
+.dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
 .turn { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.2rem 0.75rem; }
