@@ -251,6 +251,8 @@ function showRoom(to) {
   title.removeAttribute("title");
   $("title-tag").textContent = to.tag;
   $("title-tag").hidden = false;
+  // The chat with Hemi needs no title of its own: the name is in the top bar.
+  document.querySelector(".bar").hidden = to === chat;
   $("title-edit").hidden = true;
   $("bar-actions").hidden = true;
   showPreview("");
@@ -295,6 +297,7 @@ function show(conversation) {
   title.disabled = false;
   title.title = "Rename this conversation";
   title.hidden = false;
+  document.querySelector(".bar").hidden = false;
   $("title-tag").hidden = true;
   $("title-edit").hidden = true;
   $("bar-actions").hidden = false;
