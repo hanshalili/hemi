@@ -92,6 +92,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `bar.css`, `bar.js` | The top bar both pages share, and the fast switch between them. |
 | `accessory.html` | A small page that sends old links on to Home. |
 | `hemi.svg`, `hemi-icon.png`, `hemi-touch.png` | The logo, as a tab icon and a phone home-screen icon. |
+| `hemi-card.png` | The picture shown when a link to the site is shared in a chat. |
 | `_headers` | Tells Cloudflare how long a browser may reuse a file. |
 
 ### What the app is made of
@@ -99,6 +100,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | File | What it does |
 | --- | --- |
 | `library.js` | The conversations the page knows, the choice to keep them in this browser, and the Hand off prompt. |
+| `notes.js` | What Hemi works out while it listens: ideas, who raised them and open questions, found with plain rules. |
 | `projects.js` | The example projects in the sidebar, their icons and versions. |
 | `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
