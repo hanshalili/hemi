@@ -196,7 +196,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
    Listen and Conversation sit where the eyes are and Chat under them, an upside-down
    triangle. Sizes follow the circle, so it is the same picture on a phone and a wide screen. */
 .orb {
-  --orb: min(62vw, 15rem, 32svh);
+  --orb: min(50vw, 12rem, 26svh);
   position: relative; flex: none;
   width: var(--orb); height: var(--orb);
   background: var(--head);

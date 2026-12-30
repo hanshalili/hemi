@@ -802,7 +802,7 @@ function drawComposer() {
   ask.placeholder = {
     build: "Type a conversation to build, like  Ana: what if it split the bill?",
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: room === chat ? "Message Hemi. A preview: it is not connected yet." : "Ask for a change. A preview: it is not connected yet.",
+    preview: room === chat ? "Message Hemi" : "Ask for a change. A preview: it is not connected yet.",
   }[how];
   // Once there is something on screen to answer, the box is one slim line that says Reply,
   // with a small reminder under it in place of the project menu.
