@@ -2,13 +2,21 @@
    Home and the app both load this file and use the same markup, so the bar is the same
    pixels on both and stays put while the page under it changes. In the app the face lies
    on its side, where its two eyes read as the lines of a menu, and it opens the sidebar. */
-:root { --topbar: 3.25rem; }
+:root {
+  --topbar: 3.25rem;
+  /* One background for every page, so going between them changes no colour. */
+  --page: #212121;
+  /* The big face in the middle of Home and of the app: one size and one height from the top
+     of the screen on both, so it stays where it is when the page changes. */
+  --face-size: 6rem;
+  --face-top: max(24svh, 6rem);
+}
 .topbar {
   position: fixed; inset: 0 0 auto 0; z-index: 30;
   height: var(--topbar);
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 1rem;
-  background: #000000; color: #f0f0f0;
+  background: var(--page); color: #f0f0f0;
   font: 1rem/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   view-transition-name: site-bar;
 }
@@ -21,7 +29,7 @@
 }
 /* The name stands beside the face on every page and never moves; only the face turns. */
 .topbar-logo::after { content: "Hemi"; }
-.topbar-logo:hover { background: #262626; }
+.topbar-logo:hover { background: #303030; }
 .topbar-logo .face { display: block; width: 1.75rem; height: 1.75rem; }
 [data-page="app"] .topbar-logo .face { transform: rotate(90deg); }
 .topbar-links { display: flex; gap: 0.25rem; }
@@ -31,9 +39,15 @@
   color: #ababab; text-decoration: none;
   font-size: 0.9rem; font-weight: 600; letter-spacing: 0; text-transform: none;
 }
-.topbar-links a:hover { color: #f0f0f0; background: #262626; }
-.topbar-links a[aria-current] { color: #f0f0f0; background: #262626; }
+.topbar-links a:hover { color: #f0f0f0; background: #303030; }
+.topbar-links a[aria-current] { color: #f0f0f0; background: #303030; }
 @media (max-width: 760px) { .topbar { padding: 0 0.6rem; } }
+
+.center-face {
+  display: block; flex: none;
+  width: var(--face-size); height: var(--face-size);
+  view-transition-name: center-face;
+}
 
 /* In the app the eyes stretch into two thin lines of the same length, like a menu button. */
 [data-page="app"] .topbar-logo .face-eye { animation: none; transform: scale(0.6, 1.9); }
@@ -46,6 +60,8 @@
 ::view-transition-old(site-bar) { display: none; }
 ::view-transition-new(site-bar) { animation: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.14s; }
+::view-transition-group(center-face) { animation-duration: 0.2s; }
+::view-transition-old(center-face), ::view-transition-new(center-face) { animation-duration: 0.2s; }
 @keyframes face-lies-down { from { transform: rotate(0deg); } to { transform: rotate(450deg); } }
 @keyframes face-gets-up { from { transform: rotate(450deg); } to { transform: rotate(0deg); } }
 @keyframes eyes-stretch { from { transform: scale(1, 1); } to { transform: scale(0.6, 1.9); } }
