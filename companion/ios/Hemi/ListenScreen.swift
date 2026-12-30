@@ -94,7 +94,9 @@ struct ListenScreen: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 36)
             Spacer()
-            Text("The first time, Hemi downloads its two models: about \(smallModel ? "700 MB" : "1.3 GB"). Use Wi-Fi.")
+            Text(Ears.modelsInside && !smallModel
+                ? "The first time, Hemi takes a few minutes to set up its two models."
+                : "The first time, Hemi downloads its two models: about \(smallModel ? "700 MB" : "1.3 GB"). Use Wi-Fi.")
                 .font(.footnote)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
@@ -113,11 +115,21 @@ struct ListenScreen: View {
                 ProgressView(value: min(max(fraction, 0), 1))
                     .tint(.white)
                     .padding(.horizontal, 60)
-                Text("\(Int(min(max(fraction, 0), 1) * 100))%")
+                Text(String(format: "%.1f%%", min(max(fraction, 0), 1) * 100))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
             } else {
                 ProgressView().tint(.white)
+            }
+            if model.quietSeconds > 0 {
+                Text("Nothing has arrived for \(model.quietSeconds) seconds. Check that this iPhone is on Wi-Fi and can open websites. Hemi keeps trying.")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 36)
+                Button("Stop trying") { model.cancelPreparing() }
+                    .buttonStyle(.bordered)
+                    .tint(.white)
             }
             Text("Keep Hemi open until it starts listening.")
                 .font(.footnote)

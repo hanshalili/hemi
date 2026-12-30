@@ -17,6 +17,8 @@ struct Preparing: Sendable {
     let step: Step
     /// 0 to 1 while downloading, nil while the iPhone gets a model ready.
     let fraction: Double?
+    /// True until the list of files has come back from the model store.
+    var connecting = false
 }
 
 enum EarsError: LocalizedError {
@@ -60,25 +62,43 @@ actor Ears {
         voices = nil
         loadedSmall = nil
 
-        progress(Preparing(step: .words, fraction: 0))
-        let speech = StreamingUnifiedAsrManager(encoderPrecision: small ? .int8 : .fp16)
-        try await speech.loadModels(
-            progressHandler: { update in
-                progress(Preparing(step: .words, fraction: Self.fraction(of: update)))
-            })
+        // Models that came inside the app need no download. The half-size
+        // speech model is not packed in, so that choice still downloads.
+        let inside = Bundle.main.resourceURL?.appendingPathComponent("Models")
+        let wordsInside = inside?.appendingPathComponent("words")
+        let voicesInside = inside?.appendingPathComponent("voices")
 
-        progress(Preparing(step: .voices, fraction: 0))
+        let speech = StreamingUnifiedAsrManager(encoderPrecision: small ? .int8 : .fp16)
+        if !small, let wordsInside, Self.has(wordsInside.appendingPathComponent("vocab.json")) {
+            progress(Preparing(step: .words, fraction: nil))
+            try await speech.loadModels(from: wordsInside)
+        } else {
+            progress(Preparing(step: .words, fraction: 0, connecting: true))
+            try await speech.loadModels(
+                progressHandler: { update in
+                    progress(Self.preparing(.words, update))
+                })
+        }
+
         // The preset FluidAudio recommends for iPhones: about 95 MB, and it
         // runs fully on the Neural Engine, leaving the graphics chip alone.
         guard let preset = Nemotron3Config.preset(named: "fast32-split-w8a8") else {
             throw EarsError.notReady
         }
-        let models = try await Nemotron3Models.loadFromHuggingFace(
-            config: preset,
-            computeUnits: .cpuAndNeuralEngine,
-            progressHandler: { update in
-                progress(Preparing(step: .voices, fraction: Self.fraction(of: update)))
-            })
+        let models: Nemotron3Models
+        if let voicesInside, Self.has(voicesInside.appendingPathComponent(preset.modelFileName)) {
+            progress(Preparing(step: .voices, fraction: nil))
+            models = try await Nemotron3Models.load(
+                config: preset, directory: voicesInside, computeUnits: .cpuAndNeuralEngine)
+        } else {
+            progress(Preparing(step: .voices, fraction: 0, connecting: true))
+            models = try await Nemotron3Models.loadFromHuggingFace(
+                config: preset,
+                computeUnits: .cpuAndNeuralEngine,
+                progressHandler: { update in
+                    progress(Self.preparing(.voices, update))
+                })
+        }
 
         words = speech
         voices = Nemotron3Diarizer(config: preset, models: models)
@@ -131,8 +151,27 @@ actor Ears {
         HeardPiece(text: timing.token, start: timing.startTime, end: timing.endTime)
     }
 
-    private static func fraction(of update: DownloadProgress) -> Double? {
-        if case .compiling = update.phase { return nil }
-        return update.fractionCompleted
+    /// True when this copy of the app was built with the models packed in.
+    static var modelsInside: Bool {
+        guard let inside = Bundle.main.resourceURL?.appendingPathComponent("Models") else { return false }
+        return has(inside.appendingPathComponent("words/vocab.json"))
+    }
+
+    private static func has(_ file: URL) -> Bool {
+        FileManager.default.fileExists(atPath: file.path)
+    }
+
+    /// FluidAudio counts the download as the first half and getting the model
+    /// ready as the second half. The screen shows the download on its own, so
+    /// the bar fills all the way before "Setting up" appears.
+    private static func preparing(_ step: Preparing.Step, _ update: DownloadProgress) -> Preparing {
+        switch update.phase {
+        case .compiling:
+            return Preparing(step: step, fraction: nil)
+        case .listing:
+            return Preparing(step: step, fraction: 0, connecting: true)
+        case .downloading:
+            return Preparing(step: step, fraction: min(update.fractionCompleted * 2, 1))
+        }
     }
 }

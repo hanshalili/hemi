@@ -133,6 +133,7 @@ Swift. `Hemi/` is the app and `HemiCore/` is the part with the rules, kept apart
 | --- | --- |
 | `README.md` | How to put the app on an iPhone, and what it does and does not do yet. |
 | `Hemi.xcodeproj` | The Xcode project. It builds every file in `Hemi/` without listing them, so a new file needs no change here. |
+| `get-models.sh` | Downloads the two models to a `Models` folder on the Mac and packs them inside the app. Xcode runs it on every build. The folder is never committed. |
 | `Hemi/HemiApp.swift` | Where the app starts, and Hemi's face. |
 | `Hemi/ListenScreen.swift` | The one screen: the microphone button, the live transcript, the stop button. |
 | `Hemi/ListenModel.swift` | Runs one listening session and holds the transcript in memory. |

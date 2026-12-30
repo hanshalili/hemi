@@ -9,7 +9,7 @@ Everything runs on the iPhone. Sound is never saved and never sent anywhere. The
 - A Mac with Xcode 16 or newer. Xcode is Apple's free app for building apps.
 - An iPhone with iOS 18 or newer, and its cable.
 - Your normal Apple account. You do not need to pay for the Apple Developer Program to try the app on your own iPhone.
-- Wi-Fi on the iPhone the first time, because Hemi downloads its two models then: about 1.3 GB.
+- Wi-Fi on the Mac the first time you build. Xcode then runs `get-models.sh`, which downloads Hemi's two models (about 1.3 GB) into a `Models` folder and packs them inside the app, so the iPhone downloads nothing. The first build takes a few minutes longer because of it.
 
 With a free Apple account the app stops opening after 7 days. Run it from Xcode again to renew it.
 
@@ -29,7 +29,7 @@ With a free Apple account the app stops opening after 7 days. Run it from Xcode 
 ## Try it
 
 1. Tap the microphone. Hemi asks whether everyone present agreed. Only say yes if they did.
-2. The first time, wait for the download and for "Setting up". This can take several minutes. Keep the app open.
+2. The first time, wait for "Setting up". This can take several minutes. Keep the app open.
 3. Talk. Words show up about two seconds after they are said, first in gray, then under "Person 1", "Person 2" and so on once Hemi has worked out whose voice it was. "Someone" means Hemi could not tell.
 4. Tap a "Person" label to type a name. The name is only a label for this session.
 5. Tap the red square to stop. **Copy the transcript** puts it on the clipboard.

@@ -31,6 +31,9 @@ final class ListenModel: ObservableObject {
     @Published private(set) var heardSeconds = 0.0
     @Published private(set) var behindSeconds = 0.0
     @Published private(set) var memoryMB = 0
+    /// Seconds the first download has gone without anything arriving. 0 while
+    /// it is moving, and it only counts from 30 up.
+    @Published private(set) var quietSeconds = 0
     /// Names the owner typed for a voice. They last for this session only.
     @Published var names: [Int: String] = [:]
 
@@ -42,6 +45,9 @@ final class ListenModel: ObservableObject {
     private var loop: Task<Void, Never>?
     private var wantStop = false
     private var interruptions: NSObjectProtocol?
+    private var lastMark = -1.0
+    private var lastMoved = Date()
+    private var waitingOnNetwork = false
 
     var hasTranscript: Bool { !lines.isEmpty || !waitingText.isEmpty }
 
@@ -68,6 +74,13 @@ final class ListenModel: ObservableObject {
         stage = .finishing
     }
 
+    /// Gives up on a first download that is not arriving. What already came
+    /// stays on the iPhone, so the next try carries on from there.
+    func cancelPreparing() {
+        guard case .preparing = stage else { return }
+        loop?.cancel()
+    }
+
     func clear() {
         transcript = Transcript()
         assembler = WordAssembler()
@@ -86,6 +99,11 @@ final class ListenModel: ObservableObject {
 
             // The first download takes minutes. A locked screen would pause it.
             UIApplication.shared.isIdleTimerDisabled = true
+            let watch = watchTheDownload()
+            defer {
+                watch.cancel()
+                quietSeconds = 0
+            }
             try await ears.prepare(small: smallModel) { [weak self] update in
                 Task { @MainActor in self?.show(update) }
             }
@@ -95,7 +113,7 @@ final class ListenModel: ObservableObject {
         } catch {
             microphone.stop()
             UIApplication.shared.isIdleTimerDisabled = false
-            fail(error)
+            if Task.isCancelled { stage = .idle } else { fail(error) }
             return
         }
 
@@ -156,10 +174,36 @@ final class ListenModel: ObservableObject {
     private func show(_ update: Preparing) {
         guard case .preparing = stage else { return }
         let what = update.step == .words ? "the speech model" : "the voice model"
+        // Each model reports on its own, so compare within one model only.
+        let mark = (update.step == .words ? 0.0 : 2.0) + (update.fraction ?? 1.5)
+        if mark != lastMark {
+            lastMark = mark
+            lastMoved = Date()
+            quietSeconds = 0
+        }
         if let fraction = update.fraction, fraction < 1 {
-            stage = .preparing("Getting \(what)", fraction)
+            waitingOnNetwork = true
+            stage = .preparing(update.connecting ? "Reaching the model store" : "Getting \(what)", fraction)
         } else {
+            waitingOnNetwork = false
             stage = .preparing("Setting up \(what). The first time takes a few minutes.", nil)
+        }
+    }
+
+    /// Counts how long the download has brought nothing, so the screen can say
+    /// so instead of sitting on one number.
+    private func watchTheDownload() -> Task<Void, Never> {
+        lastMark = -1
+        lastMoved = Date()
+        quietSeconds = 0
+        waitingOnNetwork = true
+        return Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, case .preparing = self.stage else { continue }
+                let quiet = Int(Date().timeIntervalSince(self.lastMoved))
+                self.quietSeconds = self.waitingOnNetwork && quiet >= 30 ? quiet : 0
+            }
         }
     }
 
