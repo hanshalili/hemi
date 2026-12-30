@@ -16,7 +16,7 @@ microphone → transcription → speaker identity → consent → triage → mem
 | --- | --- | --- |
 | Capture and transcription | Audio to finished `Utterance` objects: `src/hemi/audio.py`, `local_speech.py`, `listening.py` | Built. Not yet tried on a real Mac microphone |
 | The site | Listen, read along and build from a typed conversation in a browser on the same Mac: `src/hemi/web.py`, `web_builds.py`, `src/hemi/site/` | Built. Not yet tried on a real Mac or with real Claude calls |
-| The iPhone app | Listen and show who said what, live, on an iPhone: `ios/` | Built. Its rules are tested. Not yet run on an iPhone or measured on a group |
+| The iPhone app | Listen and show who said what, live, on an iPhone: `ios/` | Built. Its rules are tested and it compiles in Xcode 27.3. Not yet run on an iPhone or measured on a group |
 | Speaker identity | Match a voice to an enrolled person, on the device: `src/hemi/identity/` | Built and measured on public recordings. Connected in the online app, where the browser keeps voiceprints. Not yet connected to `hemi listen` on the Mac, where voiceprints have nowhere to be kept |
 | Consent | Decide what may be stored: `src/hemi/consent.py` | Rules built and tested |
 | Triage | Classify and rank a conversation: `src/hemi/triage.py` | Ranking built and tested, classifier not built |
