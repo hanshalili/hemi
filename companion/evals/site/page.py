@@ -24,6 +24,9 @@ window.hemiDemo = {
   canBuild: false,
   canKeep: true,
   canCloud: true,
+  canBetterEars: !/iPhone/.test(navigator.userAgent),
+  betterEars() { return window.earsOn === true; },
+  setBetterEars(on) { window.earsOn = on; },
   cloud() { return window.cloudOn === true; },
   setCloud(on) { window.cloudOn = on; },
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
@@ -391,6 +394,18 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hearing-stop")
     expect(page.locator("#status-text")).to_have_text("Not listening")
 
+    # Better ears are a choice for computers, off until made, and say when they take effect.
+    if page.evaluate("hemiDemo.canBetterEars"):
+        expect(page.locator("#ears")).to_have_attribute("aria-checked", "false")
+        expect(page.locator("#ears-note")).to_contain_text("660 MB")
+        page.click("#ears")
+        expect(page.locator("#ears")).to_have_attribute("aria-checked", "true")
+        expect(page.locator("#alert")).to_contain_text("next time you open Hemi")
+        assert page.evaluate("window.earsOn === true")
+        page.click("#ears")
+        assert page.evaluate("window.earsOn === false")
+    else:
+        expect(page.locator("#ears-row")).to_be_hidden()
     # Words from the cloud are a choice, off until it is made, and every line that says where
     # sound goes follows it: the sidebar, the note under the box and the question to the group.
     expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")

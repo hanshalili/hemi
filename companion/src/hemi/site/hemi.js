@@ -1053,6 +1053,24 @@ if (!canBuild) {
 $("keep-row").hidden = !canKeep;
 $("cloud-row").hidden = !canCloud;
 
+// Better ears: a larger speech model for computers, off unless the person chooses it. The
+// setting lives in browser.js; the ears are fetched once per page, so a change waits for the
+// next time the page is opened, and the page says so.
+const earsChoice = window.hemiDemo ?? (online ? await import("./browser.js") : {});
+const earsSwitch = $("ears");
+$("ears-row").hidden = earsChoice.canBetterEars !== true;
+if (earsChoice.canBetterEars === true) {
+  earsSwitch.setAttribute("aria-checked", String(earsChoice.betterEars() === true));
+  earsSwitch.addEventListener("click", () => {
+    const on = earsSwitch.getAttribute("aria-checked") !== "true";
+    earsChoice.setBetterEars(on);
+    earsSwitch.setAttribute("aria-checked", String(on));
+    tell(on
+      ? "Better ears are on from the next time you open Hemi. The first time, they download 660 MB to this computer."
+      : "Hemi goes back to its usual ears the next time you open it.");
+  });
+}
+
 function fitAsk() {
   ask.style.height = "auto";
   ask.style.height = `${ask.scrollHeight}px`;
