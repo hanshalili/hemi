@@ -261,6 +261,13 @@ button.turn-name {
   font-weight: 600;
 }
 button.turn-name:hover { background: var(--hover); }
+/* A name Hemi is still working out: dimmer, with a small question mark, until it settles. */
+.turn-name.is-guess { color: var(--soft); }
+.turn-name.is-guess::after { content: " ?"; font-weight: 400; }
+@media (prefers-reduced-motion: no-preference) {
+  .turn-name.name-changed { animation: name-changed 0.9s ease-out; }
+}
+@keyframes name-changed { from { background: var(--hover); color: var(--ink); } }
 .turn-tools { display: flex; margin-left: auto; opacity: 0; }
 .turn:hover .turn-tools, .turn:focus-within .turn-tools { opacity: 1; }
 @media (hover: none) { .turn-tools { opacity: 1; } }

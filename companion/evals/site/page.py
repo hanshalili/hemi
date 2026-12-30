@@ -300,6 +300,22 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#status-text")).to_have_text("Listening")
     page.evaluate("hear('a', 1, 'we keep forgetting whose turn it is to bring snacks')")
     page.evaluate("hear('a', 2, 'so a snack wrote a app')")
+    # A live name is a guess: it is marked as one, can change, and settles at the end.
+    page.evaluate(
+        "hemiSay({ type: 'heard', conversation: 'a', id: 'g1', at: new Date().toISOString(),"
+        " speaker: 'Person 1', guess: true, known: false, text: 'whose voice is this' })"
+    )
+    guessed = page.locator(".turn-name.is-guess")
+    expect(guessed).to_have_text("Person 1")
+    page.evaluate("hemiSay({ type: 'named', id: 'g1', speaker: 'Person 2', guess: true })")
+    expect(guessed).to_have_text("Person 2")
+    expect(guessed).to_have_class(re.compile("name-changed"))
+    page.evaluate("hemiSay({ type: 'named', id: 'g1', speaker: 'Person 2', guess: false })")
+    expect(page.locator(".turn-name.is-guess")).to_have_count(0)
+    page.locator(".turn", has_text="whose voice is this").hover()
+    page.locator(".turn", has_text="whose voice is this").get_by_title("Delete this line").click()
+    page.click("#confirm-yes")
+    expect(page.locator(".turn")).to_have_count(2)
     expect(page.locator("#title")).to_have_text("we keep forgetting whose turn it is to bring…")
     expect(page.locator("#conversations button")).to_have_count(1)
 
