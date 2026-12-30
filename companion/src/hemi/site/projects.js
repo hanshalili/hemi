@@ -6,7 +6,7 @@
 // worked out from its words, and how versions are numbered: the first bare-bones build is
 // version 1 and each later patch is the next one, as `hemi build` does on the Mac.
 export const NOT_CONNECTED =
-  "I can't answer yet. Talking to me here is a preview of how Hemi will work, and nothing is connected yet. Listening works today: press the sound-wave symbol in the typing box.";
+  "I can't answer yet. Talking to me here is a preview of how Hemi will work, and nothing is connected yet. Listening works today: press Listen, or the sound-wave symbol in the typing box.";
 
 // One icon per kind of project, drawn as a single stroked path.
 export const KINDS = {
@@ -45,16 +45,6 @@ export function kindOf(words) {
 export function currentVersion(project) {
   return project.versions.length;
 }
-
-export const HEMI_EXAMPLE = [
-  { from: "you", text: "Build what we just talked about, and work out who came up with what." },
-  {
-    from: "hemi",
-    text: "The group settled on a snack rota app. I started it as a project, and you can open it on the left. The first version covers:",
-    list: ["Adding the team by name", "A weekly rota that goes round in order", "A tick when the snacks turned up"],
-  },
-  { from: "hemi", text: "Sana's idea of swapping weeks came later, so I added it as version 2." },
-];
 
 export const PROJECTS = [
   {

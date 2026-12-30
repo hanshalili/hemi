@@ -184,15 +184,54 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .stream > * { width: 100%; max-width: var(--column); margin-inline: auto; }
 .welcome {
   flex: 1;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.75rem;
-  /* The face sits at the height bar.css gives it, the same as on Home. The top bar and this
-     list's own padding are already above it. */
-  padding-top: calc(var(--face-top) - var(--topbar) - 0.5rem);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
   text-align: center;
 }
-.welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
-.welcome h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.02em; text-wrap: balance; }
-.welcome p { color: var(--soft); max-width: 26rem; }
+.welcome h1 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
+/* The opening screen: one circle, drawn like Hemi's face, with three round buttons in it.
+   Listen and Conversation sit where the eyes are and Chat under them, an upside-down
+   triangle. Sizes follow the circle, so it is the same picture on a phone and a wide screen. */
+.orb {
+  --orb: min(80vw, 21rem, 46svh);
+  position: relative; flex: none;
+  width: var(--orb); height: var(--orb);
+  background: var(--head);
+  border: 1px solid var(--eye); border-radius: 50%;
+}
+.orb-button {
+  position: absolute; translate: -50% -50%;
+  width: calc(var(--orb) * 0.3); height: calc(var(--orb) * 0.3);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
+  padding: 0;
+  background: var(--raised); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 50%;
+  font-size: clamp(0.6rem, calc(var(--orb) * 0.036), 0.78rem); font-weight: 600;
+  transition: background 0.15s ease, scale 0.15s ease;
+}
+.orb-button:hover { background: var(--hover); }
+.orb-button:active { scale: 0.96; }
+.orb-button:disabled { opacity: 0.5; cursor: progress; }
+.orb-button svg { width: calc(var(--orb) * 0.085); height: calc(var(--orb) * 0.085); }
+.orb-listen { left: 29%; top: 37%; }
+.orb-talk { left: 71%; top: 37%; }
+.orb-chat { left: 50%; top: 71%; }
+.orb-stop { display: none; }
+.orb-stop rect { fill: currentColor; }
+[data-state="listening"] .orb-listen { background: var(--live); color: var(--side); border-color: var(--live); outline: 2px solid var(--live); outline-offset: 3px; }
+[data-state="listening"] .orb-start { display: none; }
+[data-state="listening"] .orb-stop { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-state="listening"] .orb-listen { animation: mic-ring 1.6s ease-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .orb-button { transition: none; } }
+/* Until Chat is pressed there is no typing box: under the circle is the project, and lower
+   still the model and how Hemi acts. */
+.is-home .composer, .is-home .dock-ai, .is-home .dock-gap { display: none; }
+.is-home .dock-row { flex-wrap: wrap; justify-content: center; row-gap: 0.4rem; padding-bottom: 0.5rem; }
+.is-home #project-button { flex-basis: 100%; justify-content: center; }
+.is-home #project-button:hover, .is-home #project-button[aria-expanded="true"] { background: none; text-decoration: underline; }
+.is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
+.is-online .is-home .dock-note { display: none; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
 .turn { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.2rem 0.75rem; }
@@ -416,7 +455,6 @@ button.turn-name:hover { background: var(--hover); }
 .is-online .local-only { display: none; }
 
 /* Talking to Hemi, and its Hemlings: a layout with example content until models are connected */
-.welcome .coming { font-size: 0.9rem; }
 .example-note {
   padding: 0.6rem 0.9rem;
   border: 1px dashed var(--line); border-radius: 0.9rem;
@@ -445,7 +483,7 @@ a.button { color: inherit; text-decoration: none; }
 /* On a phone the page is laid out like a chat app: the face and one line in the middle, and
    the typing box with the microphone at the bottom. The top bar is in bar.css. */
 @media (max-width: 760px) {
-  .dock-note, .welcome-how, .coming-text, #effort-name { display: none; }
+  .dock-note, #effort-name { display: none; }
   .dock-ai { font-size: 0.75rem; }
   .bar { padding: 0.5rem 0.9rem; }
 }

@@ -8,7 +8,7 @@ A small companion that listens to your conversations, knows who is speaking, rem
 
 ## Hemi online
 
-Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press the sound-wave symbol in the typing box and allow the microphone. There is nothing to install.
+Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press **Listen** and allow the microphone. There is nothing to install.
 
 Online, the browser does the listening itself. The first start downloads a speech model (about 125 MB, kept by the browser afterwards) and then sound and words stay in that browser tab. Nothing is uploaded, and there is no Hemi server to upload to. It uses a smaller model than the Mac version, so it makes more mistakes, and it cannot build apps yet.
 
@@ -22,7 +22,7 @@ To start from an iPhone's Action button: in the Shortcuts app make a shortcut wi
 
 ## Open Hemi's site on your Mac
 
-You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press the sound-wave symbol in the typing box, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
+You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Listen**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
 
 The first start downloads the speech model (about 480 MB), and macOS asks to let Terminal use the microphone. A Terminal window stays open while Hemi runs. Close it to stop Hemi.
 
