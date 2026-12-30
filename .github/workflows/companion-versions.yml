@@ -1,7 +1,7 @@
 name: Tag the companion's versions
 
 # When the list of versions changes on main, make a tag and a release page for each version
-# that has none. It publishes nothing and does not touch the Bitcoin dashboard.
+# that has none. It publishes nothing else.
 
 on:
   push:

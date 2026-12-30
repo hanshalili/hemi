@@ -1,6 +1,6 @@
 # Hemi's versions
 
-Every version of Hemi the companion, newest first, and what changed in each. The Bitcoin dashboard that shares this repository is not part of these numbers.
+Every version of Hemi, newest first, and what changed in each.
 
 ## How to read a version number
 

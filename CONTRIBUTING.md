@@ -1,6 +1,6 @@
 # How to make a change
 
-This page is for anyone new to the project or to GitHub. It covers Hemi the companion, in `companion/`. The Bitcoin dashboard is live and separate, so leave its files alone unless that is the task.
+This page is for anyone new to the project or to GitHub. Hemi's code is in the `companion/` folder.
 
 ## The GitHub words, in plain terms
 
@@ -9,7 +9,7 @@ This page is for anyone new to the project or to GitHub. It covers Hemi the comp
 | **Repository** ("repo") | The project's folder, kept on GitHub with its whole history. |
 | **Commit** | One saved change, with a short note saying what it does. |
 | **Branch** | Your own copy of the project to work in. Nothing you do there touches the real one. |
-| **`main`** | The real one. The website and the dashboard are published from it. |
+| **`main`** | The real one. The website is published from it. |
 | **Pull request** ("PR") | A request to bring your branch's changes into `main`. Others can read it and comment first. |
 | **Merge** | Accepting a pull request, so its changes become part of `main`. |
 | **Tag** and **release** | A bookmark on one exact state of the code, with a version number such as `v1.4.0`, and its page on GitHub. |

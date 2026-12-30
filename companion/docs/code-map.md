@@ -28,7 +28,7 @@ microphone → words → who spoke → may we keep it? → how much does it matt
 | `src/hemi/site/` | The website. Every file in this folder is published as it is, so keep notes and drafts out of it. |
 | `tests/` | Quick checks that run on every change, on GitHub too. They use invented data and stand-ins for the models. |
 | `evals/` | Slower measurements with real models or a real browser: how accurate, how fast, how safe. Run by hand. |
-| `docs/` | This page and the architecture. |
+| `docs/` | This page, the architecture and the logo (`hemi.svg`). |
 | `data/` | Not in the repository. Real recordings and builds on the owner's machine. Never read or commit it. |
 
 ## The Python program, `src/hemi/`
