@@ -88,10 +88,22 @@
 
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
-        <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+        <div class="orb center-face" id="orb">
+          <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false">
+            <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
+            <svg class="orb-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+            <span id="listen-big-label">Listen</span>
+          </button>
+          <button class="orb-button orb-talk" id="talk-big" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10h-8l-4 3.5v-3.5H5z"/></svg>
+            <span>Conversation</span>
+          </button>
+          <button class="orb-button orb-chat" id="chat-big" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h8"/></svg>
+            <span>Chat</span>
+          </button>
+        </div>
         <h1>Ready when everyone is.</h1>
-        <p class="welcome-how">Press the sound-wave symbol in the box below and Hemi writes down what it hears, live. <span class="local-only">Or type a conversation below and Hemi builds the app it describes.</span></p>
-        <p class="coming"><span class="coming-text"><small class="tag">Preview</small> Soon you ask Hemi for work here, and what it builds shows up as a project on the left, with every version kept. </span><button class="link" id="example-chat" type="button">See an example</button></p>
       </div>
       <div class="turns-home" id="turns-home"></div>
       <p class="preview" id="preview" hidden></p>

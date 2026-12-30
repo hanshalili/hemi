@@ -4,7 +4,7 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
-import { HEMI_EXAMPLE, KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
+import { KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
 import { chime, unlockChimes } from "./chime.js";
 import { EFFORTS, EFFORT_NOTE, MODELS, MODES, MODE_NOTE, NOT_CONNECTED_YET, nameOfChoice, readChoices, saveChoices } from "./choices.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
@@ -120,6 +120,9 @@ function setState(state) {
   mic.setAttribute("aria-label", does);
   mic.title = does;
   mic.setAttribute("aria-pressed", String(listening));
+  $("listen-big").setAttribute("aria-pressed", String(listening));
+  $("listen-big").disabled = state === "starting";
+  $("listen-big-label").textContent = listening ? "Stop" : "Listen";
   drawBusy();
   mic.disabled = state === "starting";
   if (state !== "listening") showPreview("");
@@ -779,6 +782,9 @@ function sending() {
   return shown ? "note" : "preview";
 }
 
+// Whether the typing box is out on the opening screen. On the Mac typing a conversation is
+// the main thing to do, so it starts out there.
+let chatOpen = canBuild;
 function drawComposer() {
   const how = sending();
   ask.placeholder = {
@@ -788,7 +794,10 @@ function drawComposer() {
   }[how];
   // Once there is something on screen to answer, the box is one slim line that says Reply,
   // with a small reminder under it in place of the project menu.
-  const slim = how !== "build" && stream.classList.contains("has-turns");
+  const turns = stream.classList.contains("has-turns");
+  const slim = how !== "build" && turns;
+  // On the opening screen the typing box stays away until Chat is pressed.
+  app.classList.toggle("is-home", !turns && !chatOpen);
   $("composer").classList.toggle("is-slim", slim);
   $("project-button").hidden = slim;
   $("dock-ai").hidden = !slim;
@@ -974,6 +983,7 @@ agreeBuild.addEventListener("close", () => {
 });
 
 $("clear").addEventListener("click", () => {
+  chatOpen = canBuild;
   showRoom(chat);
   tell("");
   tuck();
@@ -1149,15 +1159,22 @@ makeMenu($("model-button"), $("model-menu"), drawModelMenu);
 makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
 drawChoices();
 
-let exampleShown = false;
-$("example-chat").addEventListener("click", () => {
-  if (!exampleShown) {
-    chat.list.append(element("li", "example-note",
-      "Example. Hemi is not connected yet, so this shows how asking it will look. The people and the app are made up."));
-    for (const turn of HEMI_EXAMPLE) sayInRoom(chat, turn);
-    exampleShown = true;
-  }
-  showRoom(chat);
+// The opening screen is one circle with three round buttons in it. Listen and Conversation
+// sit where the face's eyes are, as on the accessory, and Chat sits under them.
+$("listen-big").addEventListener("click", () => mic.click());
+$("talk-big").addEventListener("click", () => {
+  tell("Conversation mode needs a model to talk with, and none is connected yet. Listening works today.", true);
+});
+$("chat-big").addEventListener("click", () => {
+  chatOpen = true;
+  drawComposer();
+  ask.focus();
+});
+ask.addEventListener("keydown", (event) => {
+  // Escape puts an empty typing box away again.
+  if (event.key !== "Escape" || ask.value || canBuild) return;
+  chatOpen = false;
+  drawComposer();
 });
 
 // The voices Hemi knows, online only. Everything behind this entry is in voices.js, which is

@@ -103,7 +103,6 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # The chat has no title or label of its own: the name is beside the face in the top bar.
     expect(page.locator(".bar")).to_be_hidden()
     expect(page.locator("#keep")).to_have_attribute("aria-checked", "false")
-    shot("1-hemi")
 
     # Voices opens what the voices file provides.
     page.click("#voices")
@@ -119,7 +118,36 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#clear")
     expect(page.locator("#project-button")).to_be_visible()
 
-    # Talking to Hemi is a layout: they answer that nothing is connected.
+    # The opening screen is one circle with three round buttons in an upside-down triangle:
+    # Listen and Conversation on top, Chat under them. There is no typing box until Chat.
+    boxes = [page.locator(it).bounding_box() for it in ("#listen-big", "#talk-big", "#chat-big")]
+    orb = page.locator("#orb").bounding_box()
+    assert all(boxes) and orb
+    listen, talk, chat = boxes
+    assert abs(listen["y"] - talk["y"]) < 1 and listen["x"] < chat["x"] < talk["x"], boxes
+    assert chat["y"] > listen["y"] + listen["height"] * 0.8, boxes
+    for box in boxes:
+        middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        centre = (orb["x"] + orb["width"] / 2, orb["y"] + orb["height"] / 2)
+        away = ((middle[0] - centre[0]) ** 2 + (middle[1] - centre[1]) ** 2) ** 0.5
+        assert away + box["width"] / 2 < orb["width"] / 2, (box, orb)
+    expect(page.locator("#composer")).to_be_hidden()
+    expect(page.locator("#welcome >> text=See an example")).to_have_count(0)
+    # Under the circle is the project, and lower still the model and the mode.
+    project = page.locator("#project-button").bounding_box()
+    model = page.locator("#model-button").bounding_box()
+    assert project and model and orb["y"] + orb["height"] < project["y"] < model["y"], (
+        project,
+        model,
+    )
+    # Conversation is honest that nothing is connected.
+    page.click("#talk-big")
+    expect(page.locator("#alert")).to_contain_text("none is connected yet")
+    shot("1-hemi")
+
+    # Chat brings out the typing box. Talking to Hemi is a layout: nothing is connected.
+    page.click("#chat-big")
+    expect(page.locator("#ask")).to_be_focused()
     page.fill("#ask", "Build what we talked about")
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
@@ -368,10 +396,11 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
-    # On a phone the big face has the size and height of Home's: 46% of the width, 16% down.
+    # On a phone the circle with the three buttons is centred and large enough to press.
     box = page.locator(".center-face").bounding_box()
-    assert box and abs(box["width"] - 0.46 * 393) < 1 and abs(box["y"] - 0.16 * 852) < 2, box
-    assert abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, box
+    assert box and abs(box["x"] + box["width"] / 2 - 393 / 2) < 1 and box["width"] > 250, box
+    expect(page.locator("#chat-big")).to_be_in_viewport()
+    expect(page.locator("#model-button")).to_be_in_viewport()
     # Home and App are at the top right on a phone too, and the face is at the top left.
     page.evaluate("document.getElementById('site-links').hidden = false")
     expect(page.locator("#site-links a")).to_have_text(["Home", "App"])
@@ -381,7 +410,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#side")).not_to_be_in_viewport()
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
-    page.click("#mic")
+    page.click("#listen-big")
     page.click("#agree-yes")
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
