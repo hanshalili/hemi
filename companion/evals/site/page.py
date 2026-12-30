@@ -481,6 +481,47 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
     expect(page.locator("#download")).to_be_in_viewport()
+    # Beside the transcript, Hemi shows what it works out and a first version, live. Plain
+    # rules do it on the device: an idea, someone else backing it, and an open question.
+    for number, (who, words) in enumerate(
+        [
+            ("Ana", "what if it was an app that picks whose turn it is"),
+            ("Ben", "yeah love that"),
+            ("Ben", "we could send a reminder the night before"),
+            ("Ana", "who pays for the snacks?"),
+        ],
+        start=2,
+    ):
+        page.evaluate(
+            "([number, who, words]) => hemiSay({ type: 'heard', conversation: 'a',"
+            " id: `a-${number}`, speaker: who, at: new Date().toISOString(), text: words })",
+            [number, who, words],
+        )
+    expect(page.locator("#work-count")).to_have_text("2")
+    expect(page.locator("#sketch-count")).to_have_text("1")
+    page.click("#view-work")
+    expect(page.locator("#work .work-about")).to_contain_text("an app that picks whose turn")
+    expect(page.locator("#work .idea.is-agreed")).to_contain_text("Raised by Ana, backed by Ben")
+    expect(page.locator("#work .idea.is-open")).to_contain_text("send a reminder")
+    expect(page.locator("#work")).to_contain_text("who pays for the snacks?")
+    expect(page.locator("#work")).to_contain_text("no AI model")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if shots:
+        page.screenshot(path=str(shots / "1c-working-out.png"))
+    page.click("#view-sketch")
+    expect(page.locator(".sketch-about")).to_contain_text("picks whose turn")
+    expect(page.locator(".sketch-rows li")).to_have_count(1)
+    expect(page.locator(".sketch-rows li.is-waiting")).to_have_count(1)
+    expect(page.locator("#sketch .button")).to_have_text("Hand off to Claude")
+    if shots:
+        page.screenshot(path=str(shots / "1d-first-version.png"))
+    # An idea leads back to its line, and Hand off carries the notes.
+    page.click("#view-work")
+    page.click("#work .idea.is-agreed .idea-text")
+    expect(page.locator("#turns-home")).to_be_visible()
+    page.click("#hand-off")
+    assert "Ideas someone backed:" in page.input_value("#hand-text")
+    page.click("#hand >> text=Close")
     expect(page.locator("#mic")).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
     expect(page.locator("#site-links a >> nth=1")).to_be_in_viewport()
