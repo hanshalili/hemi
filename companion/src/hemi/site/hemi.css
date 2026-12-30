@@ -51,6 +51,8 @@ button { cursor: pointer; }
 
 /* Frame */
 .app { display: flex; height: 100%; }
+[data-page="app"] body { padding-top: var(--topbar); }
+.app[data-side="closed"] .side { display: none; }
 .side {
   width: 17rem; flex: none;
   display: flex; flex-direction: column; gap: 1.25rem;
@@ -75,7 +77,6 @@ button { cursor: pointer; }
 .icon-button:hover, .side-action:hover { background: var(--hover); }
 svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .icon-button svg, .side-action svg, .mic svg { width: 1.25rem; height: 1.25rem; }
-#close-side, #open-side { display: none; }
 
 .side-action {
   display: flex; align-items: center; gap: 0.6rem;
@@ -336,15 +337,15 @@ button.turn-name:hover { background: var(--hover); }
 
 /* Phones: the sidebar becomes a drawer */
 @media (max-width: 760px) {
-  #close-side, #open-side { display: grid; }
+  .app[data-side="closed"] .side { display: flex; }
   .side {
-    position: fixed; inset: 0 auto 0 0; z-index: 2;
+    position: fixed; inset: var(--topbar) auto 0 0; z-index: 2;
     width: min(18rem, 86vw);
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
-  .menu-open .side { transform: none; }
-  .menu-open .scrim { display: block; position: fixed; inset: 0; z-index: 1; background: rgb(0 0 0 / 0.45); }
+  .app[data-side="open"] .side { transform: none; }
+  .app[data-side="open"] .scrim { display: block; position: fixed; inset: var(--topbar) 0 0 0; z-index: 1; background: rgb(0 0 0 / 0.45); }
   .mic span { display: none; }
   .status { padding: 0.45rem; }
   .status #status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -383,30 +384,12 @@ a.button { color: inherit; text-decoration: none; }
 /* The entry to the voices Hemi knows. What it opens lives in voices.js. */
 .side-small { font-size: 0.88rem; padding: 0.45rem 0.6rem; }
 
-/* Home, App and Accessory: a strip across the top, online only, so the three pages are one
-   tap apart on any screen, with no menu to open first. */
-.site-links {
-  display: flex; justify-content: center; gap: 0.25rem;
-  padding: 0.4rem 1rem;
-  border-bottom: 1px solid var(--line);
-}
-.site-links a {
-  padding: 0.3rem 0.9rem; border-radius: 2rem;
-  color: var(--soft); text-decoration: none; font-size: 0.9rem; font-weight: 600;
-}
-.site-links a:hover { background: var(--hover); color: var(--ink); }
-.site-links a[aria-current] { background: var(--raised); color: var(--ink); }
-
-/* On a phone the page is laid out like a chat app: a round button in each top corner, the
-   face and one line in the middle, and the typing box with the microphone at the bottom.
-   Home is one round button at the top, where the strip of links has no room. */
-.home-button { display: none; color: inherit; }
+/* On a phone the page is laid out like a chat app: the face and one line in the middle, and
+   the typing box with the microphone at the bottom. The top bar is in bar.css. */
 @media (max-width: 760px) {
-  .site-links { display: none; }
-  .home-button { display: grid; }
   .dock-note, .welcome-how, .coming-text { display: none; }
-  .bar { padding: 0.75rem 0.9rem; }
-  #open-side, .status, .home-button {
+  .bar { padding: 0.5rem 0.9rem; }
+  .status {
     width: 2.75rem; height: 2.75rem; padding: 0; justify-content: center;
     background: var(--side); border: 1px solid var(--line); border-radius: 50%;
   }
@@ -423,6 +406,6 @@ a.button { color: inherit; text-decoration: none; }
 .versions span { flex: 1; }
 .versions .is-current b { color: var(--live); }
 .versions .link { flex: none; font-size: 0.85rem; color: var(--soft); }
-.brand.side-action { flex: 1; font-size: 1.2rem; }
+.brand.side-action { flex: 1; font-size: 1.2rem; padding-left: 0.6rem; }
 .brand.side-action[aria-current] { background: none; }
 .brand.side-action:hover { background: var(--hover); }

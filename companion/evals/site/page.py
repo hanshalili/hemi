@@ -103,8 +103,28 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
     # One chat: there is nothing to pick between, only the typing box and the microphone.
     expect(page.locator("#mode-code, #modes, #plus")).to_have_count(0)
-    # The logo is in the sidebar once, and its entry is called Hemi.
-    expect(page.locator("#side .face")).to_have_count(1)
+    # The logo is on the page once, in the top bar, lying on its side as the menu button.
+    # The sidebar's first entry is called Hemi.
+    expect(page.locator("#side .face")).to_have_count(0)
+    expect(page.locator(".topbar .face")).to_have_count(1)
+    turn = page.evaluate("getComputedStyle(document.querySelector('.topbar .face')).transform")
+    assert turn.startswith("matrix(0, 1, -1, 0") or "6.1" in turn, f"the face is not on its side: {turn}"
+    # Opened directly the face does not move. Coming from Home it turns onto its side.
+    assert page.evaluate("document.documentElement.dataset.from") is None
+    page.goto(address + "index.html")
+    page.evaluate("location.href = 'app.html'")
+    page.wait_for_url("**/app.html")
+    assert page.evaluate("document.documentElement.dataset.from") == "home"
+    moving = page.evaluate("getComputedStyle(document.querySelector('.topbar .face')).animationName")
+    assert moving == "face-lies-down", moving
+    page.click("#clear")
+    # On a wide screen it closes the sidebar and opens it again.
+    expect(page.locator("#side")).to_be_visible()
+    page.click("#open-side")
+    expect(page.locator("#side")).to_be_hidden()
+    expect(page.locator("#open-side")).to_have_attribute("aria-expanded", "false")
+    page.click("#open-side")
+    expect(page.locator("#side")).to_be_visible()
     expect(page.locator("#clear")).to_have_text("Hemi")
 
     page.click("#clear")
@@ -267,12 +287,13 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
-    # Home is one round button at the top, and the typing box and microphone are at the bottom.
-    page.evaluate("document.getElementById('home').hidden = false")
+    # Home and App are at the top right on a phone too, and the face is at the top left.
     page.evaluate("document.getElementById('site-links').hidden = false")
-    expect(page.locator("#site-links")).to_be_hidden()
-    expect(page.locator("#home")).to_be_in_viewport()
-    expect(page.locator("#home")).to_have_attribute("href", "./")
+    expect(page.locator("#site-links a")).to_have_text(["Home", "App"])
+    expect(page.locator("#site-links a >> nth=0")).to_be_in_viewport()
+    expect(page.locator("#site-links a >> nth=0")).to_have_attribute("href", "./")
+    expect(page.locator("#open-side")).to_be_in_viewport()
+    expect(page.locator("#side")).not_to_be_in_viewport()
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
     page.click("#mic")
@@ -282,7 +303,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#download")).to_be_in_viewport()
     expect(page.locator("#mic")).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
-    expect(page.locator("#home")).to_be_in_viewport()
+    expect(page.locator("#site-links a >> nth=1")).to_be_in_viewport()
     expect(page.locator("#mic")).to_be_in_viewport()
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"the page is {overflow}px wider than the phone"
