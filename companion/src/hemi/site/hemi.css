@@ -221,6 +221,8 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .orb-chat { left: 50%; top: 71%; }
 .orb-stop { display: none; }
 .orb-stop rect { fill: currentColor; }
+/* The microphone's body is solid, so the symbol reads at a glance at any size. */
+.mic-body { fill: currentColor; }
 [data-state="listening"] .orb-listen { background: var(--live); color: var(--side); border-color: var(--live); outline: 2px solid var(--live); outline-offset: 3px; }
 [data-state="listening"] .orb-start { display: none; }
 [data-state="listening"] .orb-stop { display: block; }
