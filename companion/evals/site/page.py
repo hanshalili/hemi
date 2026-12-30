@@ -127,6 +127,13 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert abs(face["x"] + face["width"] / 2 - 640) < 1, face
     assert abs(ring["x"] + ring["width"] / 2 - 640) < 1, ring
     assert face["y"] + face["height"] < ring["y"] - 60, (face, ring)
+    # The same holds in a smaller computer window.
+    page.set_viewport_size({"width": 1024, "height": 768})
+    face = page.locator("#welcome .center-face").bounding_box()
+    assert face and abs(face["x"] + face["width"] / 2 - 512) < 1, face
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    expect(page.locator("#mode-button")).to_be_in_viewport()
+    page.set_viewport_size({"width": 1280, "height": 800})
     # The opening screen is one circle with three round buttons in an upside-down triangle:
     # Listen and Conversation on top, Chat under them. There is no typing box until Chat.
     boxes = [page.locator(it).bounding_box() for it in ("#listen-big", "#talk-big", "#chat-big")]
