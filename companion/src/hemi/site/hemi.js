@@ -1189,8 +1189,20 @@ drawChoices();
 // The opening screen is one circle with three round buttons in it. Listen and Conversation
 // sit where the face's eyes are, as on the accessory, and Chat sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
+// Conversation mode is not connected. Hans asked for no message box, so the line under the
+// face says so for a moment and then goes back. With a conversation on screen that line is
+// hidden, and the typing box's own hint says it instead.
+const READY = $("welcome").querySelector("h1").textContent;
+let soonTimer;
 function notConnected() {
-  tell("Conversation mode needs a model to talk with, and none is connected yet. Listening works today.", true);
+  const line = $("welcome").querySelector("h1");
+  line.textContent = "Conversation is coming soon.";
+  ask.placeholder = "Conversation is coming soon.";
+  clearTimeout(soonTimer);
+  soonTimer = setTimeout(() => {
+    line.textContent = READY;
+    drawComposer();
+  }, 2400);
 }
 $("talk-big").addEventListener("click", notConnected);
 $("talk").addEventListener("click", notConnected);

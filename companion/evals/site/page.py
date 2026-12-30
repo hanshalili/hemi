@@ -141,9 +141,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         project,
         model,
     )
-    # Conversation is honest that nothing is connected.
+    # Conversation is honest that it is not here yet, without a message box.
     page.click("#talk-big")
-    expect(page.locator("#alert")).to_contain_text("none is connected yet")
+    expect(page.locator("#alert")).to_be_hidden()
+    expect(page.locator("#welcome h1")).to_have_text("Conversation is coming soon.")
+    expect(page.locator("#welcome h1")).to_have_text("Ready when everyone is.")
     shot("1-hemi")
 
     # Chat brings out the typing box. Talking to Hemi is a layout: nothing is connected.
@@ -163,7 +165,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     )
     expect(page.locator("#mic")).to_be_visible()
     page.click("#talk")
-    expect(page.locator("#alert")).to_contain_text("none is connected yet")
+    expect(page.locator("#alert")).to_be_hidden()
+    expect(page.locator("#ask")).to_have_attribute("placeholder", "Conversation is coming soon.")
     shot("1b-chat")
     page.press("#ask", "Escape")
     expect(page.locator("#orb")).to_be_visible()
