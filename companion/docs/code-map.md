@@ -6,10 +6,11 @@ When you add, rename or remove a file, update this page in the same change.
 
 ## The big picture
 
-Hemi has two halves that do the same job in two places.
+Hemi has two halves that do the same job in two places, and a third that is just starting.
 
 - **The Python program** (`src/hemi/*.py`) runs on a Mac. It listens through the Mac's microphone, follows a group's ideas and builds apps.
 - **The website** (`src/hemi/site/`) is what people see at [hemi.computer](https://hemi.computer). Online, the browser does the listening by itself and there is no server. On a Mac, the Python program serves the same page and does the listening for it.
+- **The iPhone app** (`ios/`) is a first, small app that only listens and shows who said what. It is written in Swift and shares no code with the other two yet.
 
 Sound moves through Hemi in this order. Each step is one or two files.
 
@@ -28,6 +29,7 @@ microphone → words → who spoke → may we keep it? → how much does it matt
 | `src/hemi/site/` | The website. Every file in this folder is published as it is, so keep notes and drafts out of it. |
 | `tests/` | Quick checks that run on every change, on GitHub too. They use invented data and stand-ins for the models. |
 | `evals/` | Slower measurements with real models or a real browser: how accurate, how fast, how safe. Run by hand. |
+| `ios/` | The iPhone app. Open `ios/Hemi.xcodeproj` in Xcode. Its own [README](../ios/README.md) has the steps. |
 | `docs/` | This page, the architecture and the logo (`hemi.svg`). |
 | `data/` | Not in the repository. Real recordings and builds on the owner's machine. Never read or commit it. |
 
@@ -122,6 +124,25 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `voice-ears.js` | Loads the voice model and describes a voice with it. |
 | `voice-model.js` | Prepares sound for the voice model, the same way the Python program does. |
 | `voice-tracker.js` | The JavaScript copy of `identity/tracker.py`. |
+
+## The iPhone app, `ios/`
+
+Swift. `Hemi/` is the app and `HemiCore/` is the part with the rules, kept apart so it can be tested without an iPhone: run `swift test` inside `ios/HemiCore`.
+
+| File | What it does |
+| --- | --- |
+| `README.md` | How to put the app on an iPhone, and what it does and does not do yet. |
+| `Hemi.xcodeproj` | The Xcode project. It builds every file in `Hemi/` without listing them, so a new file needs no change here. |
+| `Hemi/HemiApp.swift` | Where the app starts, and Hemi's face. |
+| `Hemi/ListenScreen.swift` | The one screen: the microphone button, the live transcript, the stop button. |
+| `Hemi/ListenModel.swift` | Runs one listening session and holds the transcript in memory. |
+| `Hemi/Microphone.swift` | Takes sound from the iPhone's microphone into memory. |
+| `Hemi/Ears.swift` | Runs the speech model and the voice model through FluidAudio. The only file that knows about that library. |
+| `Hemi/Assets.xcassets` | The app icon and its colours. |
+| `HemiCore/Sources/HemiCore/Words.swift` | Joins the pieces the speech model gives out into whole words. |
+| `HemiCore/Sources/HemiCore/SpeakerTimeline.swift` | Keeps what the voice model reports: which voice was talking at each moment. |
+| `HemiCore/Sources/HemiCore/Transcript.swift` | Matches each word to a voice and builds the lines of who said what. Its thresholds are in `TranscriptRules`. |
+| `HemiCore/Tests/` | Tests for the three files above, with invented words and voices. |
 
 ## Tests, `tests/`
 

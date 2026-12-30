@@ -19,6 +19,8 @@ Hemi is at **version 1.4.0**. [See every version and what changed](companion/CHA
 
 Still to come: building straight from what Hemi hears, accounts, memory, and a small accessory for the back of a phone.
 
+Being tried now: [an iPhone app](companion/ios/README.md) that listens with bigger models than a browser can hold. It builds, but has not been measured on a real group yet.
+
 ## Where to start reading
 
 New here? Read in this order.
