@@ -107,15 +107,16 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # The sidebar's first entry is called Hemi.
     expect(page.locator("#side .face")).to_have_count(0)
     expect(page.locator(".topbar .face")).to_have_count(1)
-    turn = page.evaluate("getComputedStyle(document.querySelector('.topbar .face')).transform")
-    assert turn.startswith("matrix(0, 1, -1, 0") or "6.1" in turn, f"the face is not on its side: {turn}"
+    face = "getComputedStyle(document.querySelector('.topbar .face'))"
+    turn = page.evaluate(face + ".transform")
+    assert turn.startswith("matrix(0, 1, -1, 0"), f"the face is not on its side: {turn}"
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
     page.evaluate("location.href = 'app.html'")
     page.wait_for_url("**/app.html")
     assert page.evaluate("document.documentElement.dataset.from") == "home"
-    moving = page.evaluate("getComputedStyle(document.querySelector('.topbar .face')).animationName")
+    moving = page.evaluate(face + ".animationName")
     assert moving == "face-lies-down", moving
     page.click("#clear")
     # On a wide screen it closes the sidebar and opens it again.
