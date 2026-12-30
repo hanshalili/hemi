@@ -191,6 +191,16 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   text-align: center;
 }
 .welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
+/* On a computer the face is larger, and everything in the main area lines up with the
+   middle of the window, not the middle of the space beside the sidebar: the same width as
+   the sidebar is left empty on the right. */
+@media (min-width: 761px) {
+  .welcome .center-face { width: min(11rem, 24svh); height: min(11rem, 24svh); }
+  .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
+}
+@media (min-width: 1200px) {
+  .app[data-side="open"] .main { padding-right: 17rem; }
+}
 .welcome h1 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
 /* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
    Listen and Conversation sit where the eyes are and Chat under them, an upside-down
