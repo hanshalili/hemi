@@ -5,7 +5,7 @@ This repository holds two separate products that share a name and a logo:
 - **The companion**, in `companion/`: a personal agent in a small phone accessory, a round puck that snaps onto the back of a phone. It listens to its owner's live conversations, knows who is speaking, remembers what was said, ranks what matters and helps. Its main use is a group of five or more people sharing ideas: Hemi credits each person's contributions, then builds a bare-bones version of what they described. This is the active work.
 - **The Bitcoin dashboard**, everywhere else: a live Node app. A push to `main` that touches its files publishes a new image. Leave it alone unless the task is about the dashboard.
 
-Hans owns both. The companion's vision is still moving, so prefer choices that are cheap to reverse. `companion/docs/architecture.md` has its pipeline, what is built, and the reason for each choice. Read it before changing how stages connect, and update it in the same change.
+Hans owns both. The companion's vision is still moving, so prefer choices that are cheap to reverse. `companion/docs/architecture.md` has its pipeline, what is built, and the reason for each choice. Read it before changing how stages connect, and update it in the same change. `companion/docs/code-map.md` says what every file is for; update it when you add, rename or remove a file. `README.md`, `CONTRIBUTING.md` and the code map are what a newcomer reads first, so keep them in plain words.
 
 ## Commands
 

@@ -9,7 +9,7 @@ The stage ends when it emits finished `Utterance` objects. Identity, storage and
 
 ## Shape
 
-1. Capture 16 kHz mono PCM. The toy will send Opus over Bluetooth, decoded to the same format, so everything after capture is shared.
+1. Capture 16 kHz mono PCM. The accessory will send Opus over Bluetooth, decoded to the same format, so everything after capture is shared.
 2. Skip silence on the device. It saves money and battery, and less audio leaves the room.
 3. Detect and transcribe speech behind the `SpeechDetector` and `Transcriber` protocols in `listening.py`. The current ones run on the device, in `local_speech.py`.
 4. Emit an utterance once its text is final. Interim text may drive the live view. It never reaches storage, triage or the agent.
