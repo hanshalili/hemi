@@ -5,9 +5,9 @@
 :root {
   --topbar: 3.25rem;
   /* One background for every page, so going between them changes no colour. */
-  --page: #212121;
-  /* The big face in the middle of Home and of the app: one size and one height from the top
-     of the screen on both, so it stays where it is when the page changes. */
+  --page: #000000;
+  /* The big face in the app. On a phone it takes the size and the height from the top of the
+     screen that Home's face has, so it stays where it is when the page changes. */
   --face-size: 6rem;
   --face-top: max(24svh, 6rem);
 }
@@ -43,11 +43,11 @@
 .topbar-links a[aria-current] { color: #f0f0f0; background: #303030; }
 @media (max-width: 760px) { .topbar { padding: 0 0.6rem; } }
 
-.center-face {
-  display: block; flex: none;
-  width: var(--face-size); height: var(--face-size);
-  view-transition-name: center-face;
+@media (max-width: 760px) {
+  :root { --face-size: 46vw; --face-top: 16vh; }
 }
+/* Each page's big face carries this name, so the browser moves one into the other. */
+.center-face { view-transition-name: center-face; }
 
 /* In the app the eyes stretch into two thin lines of the same length, like a menu button. */
 [data-page="app"] .topbar-logo .face-eye { animation: none; transform: scale(0.6, 1.9); }

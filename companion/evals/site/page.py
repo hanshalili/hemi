@@ -317,9 +317,9 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
-    # The big face is the size and height bar.css sets for every page: 6rem, 24% down.
+    # On a phone the big face has the size and height of Home's: 46% of the width, 16% down.
     box = page.locator(".center-face").bounding_box()
-    assert box and round(box["width"]) == 96 and abs(box["y"] - 0.24 * 852) < 2, box
+    assert box and abs(box["width"] - 0.46 * 393) < 1 and abs(box["y"] - 0.16 * 852) < 2, box
     assert abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, box
     # Home and App are at the top right on a phone too, and the face is at the top left.
     page.evaluate("document.getElementById('site-links').hidden = false")
