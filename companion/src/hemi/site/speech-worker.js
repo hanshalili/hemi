@@ -24,6 +24,8 @@ const tell = (message) => postMessage(message);
 
 // Telling voices apart is in its own file and is loaded only when Hemi knows somebody.
 const voices = () => import("./voice-ears.js");
+// While people talk, Hemi goes back over the whole conversation this often, in milliseconds.
+const LOOK_BACK_EVERY = 5000;
 const VOICES_BEHIND_PIECES = Math.round((3 * RATE) / PIECE);
 
 let ready = null;
@@ -87,31 +89,100 @@ let conversation = null;
 let lastSpeech = 0;
 let previewDue = 0;
 let count = 0;
-let tracker; // undefined until a conversation starts, null when Hemi knows nobody
-let turnsHeard = []; // { id, label, guess }
+let tracker; // undefined until a conversation starts, null when voices cannot be told apart
+let turnsHeard = []; // { id, label, voice, said }
+let numbers = new Map(); // a voice Hemi has no name for, to its "Person" number
+let highest = 0; // the highest "Person" number given in this conversation
+let lookBackDue = 0;
 
 async function startTracker() {
   try {
     return await (await voices()).trackerForConversation();
   } catch (error) {
     console.error(error);
-    tell({ type: "notice", text: "Hemi could not get ready to tell voices apart, so it will not name anyone this time." });
+    tell({ type: "notice", text: "Hemi could not get ready to tell voices apart, so it will not say who is talking this time." });
     return null;
   }
 }
 
-// Names given while people talk are early guesses. This sends the settled ones.
-function settleNames() {
-  if (tracker) {
-    const people = tracker.people();
-    for (const { id, label, guess } of turnsHeard) {
-      const speaker = people.get(label) ?? "";
-      if (speaker !== guess) tell({ type: "named", id, speaker });
+// What to call a voice Hemi has no name for: "Person 1", "Person 2" and so on, in the order they
+// were first heard.
+function numbered(voice) {
+  if (!numbers.has(voice)) numbers.set(voice, highest += 1);
+  return { speaker: `Person ${numbers.get(voice)}`, known: false };
+}
+
+// What to call the voice of a line just heard: its name when Hemi knows it, a number when it
+// can only tell the voice apart, and nothing when it cannot tell whose voice it is.
+function called(person, voice) {
+  if (person) return { speaker: person, known: true };
+  if (!tracker.toldApart(voice)) return { speaker: "", known: false };
+  return numbered(voice);
+}
+
+// Hemi goes back over everything said so far, as it will when the conversation ends, and
+// corrects the lines already shown. Hearing more of a voice is what lets it tell who spoke
+// earlier. With `final` the answers are settled, otherwise they are still guesses.
+function lookBack(final) {
+  const began = performance.now();
+  const settled = tracker.settle();
+  // The voices are counted anew each time. Keep the number most of a voice's lines already
+  // had, so that the page changes as little as possible.
+  const votes = new Map();
+  for (const turn of turnsHeard) {
+    const { person, voice } = settled.get(turn.label);
+    const number = Number(/^Person (\d+)$/.exec(turn.said)?.[1]);
+    if (person || voice === null || !number) continue;
+    const counts = votes.get(voice) ?? votes.set(voice, new Map()).get(voice);
+    counts.set(number, (counts.get(number) ?? 0) + 1);
+  }
+  const kept = new Map();
+  const pairs = [...votes].flatMap(([voice, counts]) => [...counts].map(([number, lines]) => ({ voice, number, lines })));
+  for (const { voice, number } of pairs.sort((a, b) => b.lines - a.lines)) {
+    if (!kept.has(voice) && ![...kept.values()].includes(number)) kept.set(voice, number);
+  }
+  const live = new Map(); // a voice as it was called while people talked, to what its lines are called now
+  for (const turn of turnsHeard) {
+    const { person, voice } = settled.get(turn.label);
+    let answer = { speaker: "", known: false };
+    if (person) answer = { speaker: person, known: true };
+    else if (voice !== null) {
+      if (!kept.has(voice)) kept.set(voice, highest += 1);
+      answer = { speaker: `Person ${kept.get(voice)}`, known: false };
+    }
+    if (turn.voice !== null && answer.speaker.startsWith("Person ")) {
+      const counts = live.get(turn.voice) ?? live.set(turn.voice, new Map()).get(turn.voice);
+      counts.set(kept.get(voice), (counts.get(kept.get(voice)) ?? 0) + 1);
+    }
+    if (!final && answer.speaker !== turn.said) tell({ type: "named", id: turn.id, ...answer, guess: true });
+    turn.said = answer.speaker;
+    turn.known = answer.known;
+  }
+  if (final) {
+    // Numbers given to voices that turned out to be nobody leave gaps. Count again from 1, in
+    // the order people first spoke.
+    const order = new Map();
+    for (const turn of turnsHeard) {
+      if (!turn.known && turn.said) turn.said = `Person ${order.get(turn.said) ?? order.set(turn.said, order.size + 1).get(turn.said)}`;
+      tell({ type: "named", id: turn.id, speaker: turn.said, known: turn.known, guess: false });
     }
   }
+  // Lines heard next are numbered the way this look back numbered that voice.
+  numbers = new Map([...live].map(([voice, counts]) => [voice, [...counts].sort((a, b) => b[1] - a[1])[0][0]]));
+  // Looking back takes longer as the conversation grows. Never let it take more than a
+  // twentieth of the time.
+  lookBackDue = performance.now() + Math.max(LOOK_BACK_EVERY, 20 * (performance.now() - began));
+}
+
+// Names given while people talk are guesses. This sends the settled ones.
+function settleNames() {
+  if (tracker && turnsHeard.length) lookBack(true);
   // The tracker holds descriptions of every voice it heard, known or not. Let them go.
   tracker = undefined;
   turnsHeard = [];
+  numbers = new Map();
+  highest = 0;
+  lookBackDue = 0;
 }
 
 async function finish(segment) {
@@ -125,20 +196,21 @@ async function finish(segment) {
   const behind = waiting.length > VOICES_BEHIND_PIECES;
   const turns = tracker && !behind
     ? await tracker.turns(samples)
-    : [{ start: 0, end: samples.length, label: null, person: null }];
+    : [{ start: 0, end: samples.length, label: null, person: null, voice: null }];
   for (const turn of turns) {
     if (turn.end - turn.start < MIN_TURN_SAMPLES) continue;
     const text = await transcribe(samples.subarray(turn.start, turn.end));
     if (!text) continue;
     count += 1;
     const id = `${conversation}-${count}`;
-    const guess = turn.person ?? "";
-    if (turn.label) turnsHeard.push({ id, label: turn.label, guess });
+    const { speaker, known } = called(turn.person, turn.voice);
+    if (turn.label) turnsHeard.push({ id, label: turn.label, voice: turn.voice, said: speaker });
     tell({
-      type: "heard", id, conversation, speaker: guess,
+      type: "heard", id, conversation, speaker, known, guess: Boolean(turn.label),
       at: new Date(segment.startedAt + (turn.start / RATE) * 1000).toISOString(), text,
     });
   }
+  if (tracker && !behind && turnsHeard.length && performance.now() >= lookBackDue) lookBack(false);
 }
 
 async function hear({ samples, at }) {
@@ -204,6 +276,9 @@ async function work() {
     open = null;
     tracker = undefined;
     turnsHeard = [];
+    numbers = new Map();
+    highest = 0;
+    lookBackDue = 0;
     tell({ type: "error", text: "Hemi's ears stopped working in this browser. Reload the page and try again." });
     tell({ type: "state", state: "idle" });
     console.error(error);
@@ -228,6 +303,8 @@ addEventListener("message", async ({ data }) => {
     try {
       await ready;
       tell({ type: "ready" });
+      // Fetch the voice model now, so that the first words do not wait for it.
+      voices().then((ears) => ears.voiceModel()).catch(() => null);
     } catch (error) {
       ready = null;
       console.error(error);

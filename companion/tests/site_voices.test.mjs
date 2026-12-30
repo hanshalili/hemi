@@ -58,6 +58,18 @@ test("nobody is named when nobody is enrolled", async () => {
   assert.deepEqual(settled(tracker, await tracker.turns(voice(MAYA, 6))), [null]);
 });
 
+test("an unknown voice is told apart once enough of it is heard, and never before", async () => {
+  const tracker = await hemi();
+  const [short] = await tracker.turns(voice(STRANGER, 2));
+  assert.equal(tracker.toldApart(short.voice), false);
+  const [long] = await tracker.turns(voice(STRANGER, 8));
+  assert.equal(tracker.toldApart(long.voice), true);
+  const settled = tracker.settle();
+  assert.equal(settled.get(long.label).person, null);
+  assert.notEqual(settled.get(long.label).voice, null);
+  assert.equal(settled.get(short.label).voice, settled.get(long.label).voice);
+});
+
 test("sound becomes one row of 80 numbers for each hundredth of a second", () => {
   const tone = Float32Array.from({ length: RATE }, (_, i) => 0.1 * Math.sin((2 * Math.PI * 440 * i) / RATE));
   const { table, frames } = features(tone);

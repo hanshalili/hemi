@@ -50,10 +50,9 @@ export function voiceModel() {
   return loading;
 }
 
-// A tracker for one conversation, or null when Hemi knows nobody, so nothing needs loading.
+// A tracker for one conversation. With nobody enrolled it still tells voices apart, without names.
 export async function trackerForConversation() {
-  const known = (await people()).filter((person) => person.model === MODEL);
-  if (!known.length) return null;
+  const known = (await people().catch(() => [])).filter((person) => person.model === MODEL);
   const voice = await voiceModel();
   return new VoiceTracker(voice, known.map((person) => ({ person: person.name, vector: person.vector })));
 }

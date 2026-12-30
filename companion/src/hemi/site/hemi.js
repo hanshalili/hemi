@@ -412,10 +412,23 @@ function drawSide() {
 }
 $("search").addEventListener("input", drawSide);
 
+// While a conversation is live a name is a guess, and Hemi may change its mind about an
+// earlier line. These are the lines whose name is not settled yet. They are marked on screen
+// and never stored that way: the mark belongs to this moment, not to the words.
+const unsure = new WeakSet();
+
 // When Hemi is not sure whose voice it is, it names nobody rather than guess.
 function nameTurn(item, turn) {
   const name = nameOf(turn);
-  item.querySelector(".turn-name").textContent = name;
+  const label = item.querySelector(".turn-name");
+  // A name that changes while people watch is shown changing, so the correction is seen.
+  if (label.textContent && label.textContent !== name) {
+    label.classList.remove("name-changed");
+    void label.offsetWidth;
+    label.classList.add("name-changed");
+  }
+  label.textContent = name;
+  label.classList.toggle("is-guess", unsure.has(turn) && !turn.renamed);
   item.querySelector(".turn-badge").textContent = turn.speaker ? turn.speaker.slice(0, 1).toUpperCase() : turn.note ? "✎" : "?";
 }
 
@@ -463,7 +476,11 @@ function hear(message) {
     live = startConversation(new Date(message.at));
     liveKey = message.conversation;
   }
-  addLine(live, { at: message.at, speaker: message.speaker, text: message.text, utterance: message.id });
+  const turn = addLine(live, { at: message.at, speaker: message.speaker, text: message.text, utterance: message.id });
+  if (message.guess) {
+    unsure.add(turn);
+    redrawNames(live, [turn]);
+  }
   showPreview("");
   changed(live);
 }
@@ -474,6 +491,9 @@ function settleName(message) {
     const turn = conversation.turns.find((other) => other.utterance === message.id);
     if (!turn || turn.renamed) continue;
     turn.speaker = message.speaker ?? "";
+    // The same message arrives during the conversation, still a guess, and once at its end.
+    if (message.guess) unsure.add(turn);
+    else unsure.delete(turn);
     redrawNames(conversation, [turn]);
     changed(conversation);
   }
