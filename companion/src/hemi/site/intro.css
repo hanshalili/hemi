@@ -8,6 +8,8 @@
   display: block; height: auto;
   background: var(--paper);
 }
+/* Home is black, so the shared bar is black here too. The value belongs to bar.css. */
+:root[data-page="home"] { --page: #000000; }
 html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: var(--topbar); }
 .intro main a, .intro .foot a { color: inherit; text-decoration: none; }
 
