@@ -131,10 +131,16 @@ def main() -> None:
     half = len(hers) // 2, len(theirs) // 2
     pause = quiet[: SAMPLE_RATE // 4]
     parts = [quiet, theirs[: half[1]], pause, hers[: half[0]], pause, theirs[half[1] :], pause]
-    talk = np.concatenate([*parts, hers[half[0] :], quiet, quiet])
+    # The guest goes on for a while: Hemi offers to remember a voice only after ten seconds of it.
+    more = [said(guest, 1, "rm1"), pause, said(guest, 1, "rm2"), pause]
+    talk = np.concatenate([*parts, hers[half[0] :], pause, *more, quiet, quiet])
+    later = np.concatenate(
+        [quiet, said(guest, 0, "rm4"), pause, said(maya, 0, "rm4"), quiet, quiet]
+    )
     if REAL:
         # The real models take a while to start, even once the browser has kept them.
         talk = np.concatenate([np.zeros(25 * SAMPLE_RATE, dtype=np.float32), talk])
+        later = np.concatenate([np.zeros(25 * SAMPLE_RATE, dtype=np.float32), later])
 
     handler = functools.partial(Quiet, directory=str(SITE))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -162,13 +168,13 @@ def main() -> None:
             # Fetch the real speech models now, so that the next page finds them kept.
             page.keyboard.press("Escape")
             began = time.monotonic()
-            page.locator("#listen-big:visible, #mic:visible").first.click()
+            page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
             page.click("#agree-yes")
             page.wait_for_function(
                 "document.querySelector('#app').dataset.state === 'listening'", timeout=600_000
             )
             print(f"The real models were ready after {time.monotonic() - began:.0f} seconds.")
-            page.locator("#listen-big:visible, #mic:visible").first.click()
+            page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
             page.wait_for_function("document.querySelector('#app').dataset.state === 'idle'")
         vector = page.evaluate(
             "import('./voiceprints.js').then(async (m) => Array.from((await m.people())[0].vector))"
@@ -195,7 +201,7 @@ def main() -> None:
         page = context.pages[0]
         page.on("console", lambda message: print("  page:", message.text))
         page.goto(address)
-        page.locator("#listen-big:visible, #mic:visible").first.click()
+        page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
         page.click("#agree-yes")
         most = 0.0
         until = time.monotonic() + len(talk) / SAMPLE_RATE + 6
@@ -203,7 +209,7 @@ def main() -> None:
             page.wait_for_timeout(2000)
             most = max(most, renderer_memory())
         print(f"Most memory used by Chrome's page processes while listening: {most:.0f} MB")
-        page.locator("#listen-big:visible, #mic:visible").first.click()
+        page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
         page.wait_for_function("document.querySelector('#app').dataset.state === 'idle'")
         page.wait_for_timeout(1500)
         lines = page.locator(".turn").evaluate_all(
@@ -218,8 +224,36 @@ def main() -> None:
         strangers = {who for who in names if who and who.startswith("Person ")}
         assert strangers, "the unknown guest was not told apart as a numbered person"
 
-        # Deleting Maya deletes her voiceprint.
+        # The guest says yes afterwards, so Hemi remembers the voice it just heard.
         page.click("#voices")
+        expect(page.locator("#voices-heard")).to_be_visible()
+        expect(page.locator("#voices-heard-keep")).to_be_disabled()
+        page.fill("#voices-heard-name", "Noor")
+        page.check("#voices-heard-agreed")
+        page.click("#voices-heard-keep")
+        expect(page.locator("#voices-note")).to_contain_text("know Noor's voice", timeout=30_000)
+        expect(page.locator("#voices-list li")).to_have_count(2)
+        expect(page.locator("#voices-heard")).to_be_hidden()
+        context.close()
+
+        # In a later session Noor is named, from other words in another room.
+        save(folder / "later.wav", later)
+        context = chrome(play, executable, folder / "profile", folder / "later.wav")
+        page = context.pages[0]
+        page.goto(address)
+        page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
+        page.click("#agree-yes")
+        page.wait_for_timeout(int(len(later) / SAMPLE_RATE * 1000) + 6000)
+        page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
+        page.wait_for_function("document.querySelector('#app').dataset.state === 'idle'")
+        page.wait_for_timeout(1500)
+        names = page.locator(".turn .turn-name").all_text_contents()
+        print(f"  later session: {names}")
+        assert "Noor" in names, "the remembered guest was not named in a later session"
+
+        # Deleting a person deletes their voiceprint.
+        page.click("#voices")
+        page.click("#voices-list button")
         page.click("#voices-list button")
         expect(page.locator("#voices-list li")).to_have_count(0)
         assert (

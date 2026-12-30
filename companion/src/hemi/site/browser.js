@@ -69,6 +69,11 @@ function hearing() {
       if (wanted && microphone) receive({ type: "state", state: "listening" });
       return;
     }
+    if (data.type === "voices-heard") {
+      heardVoices = data.voices;
+      dispatchEvent(new CustomEvent("hemi-voices-heard", { detail: heardVoices }));
+      return;
+    }
     if (data.type === "voiceprint") {
       asked.get(data.ask)?.(data);
       asked.delete(data.ask);
@@ -96,6 +101,27 @@ export function voiceprint(samples) {
     const ask = crypto.randomUUID();
     asked.set(ask, resolve);
     hearing().postMessage({ type: "voiceprint", ask, samples }, [samples.buffer]);
+  });
+}
+
+// The voices of the conversation that just ended that Hemi could tell apart and has no name
+// for: [{ speaker: "Person 2", seconds }]. Also sent as a "hemi-voices-heard" event on window.
+let heardVoices = [];
+export const heard = () => heardVoices;
+
+// Asks for the description of one of those voices, to keep once that person has said yes.
+// Answers { vector, model } or { problem }.
+export function remember(speaker) {
+  return new Promise((resolve) => {
+    const ask = crypto.randomUUID();
+    asked.set(ask, (answer) => {
+      if (answer.vector) {
+        heardVoices = heardVoices.filter((voice) => voice.speaker !== speaker);
+        dispatchEvent(new CustomEvent("hemi-voices-heard", { detail: heardVoices }));
+      }
+      resolve(answer);
+    });
+    hearing().postMessage({ type: "remember", ask, speaker });
   });
 }
 

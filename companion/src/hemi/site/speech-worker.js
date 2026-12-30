@@ -130,6 +130,20 @@ let turnsHeard = []; // { id, label, voice, said }
 let numbers = new Map(); // a voice Hemi has no name for, to its "Person" number
 let highest = 0; // the highest "Person" number given in this conversation
 let lookBackDue = 0;
+// Voices from the conversation that just ended which nobody enrolled: "Person 2" to
+// { vector, seconds }. They stay here, in memory only, so that the person can be asked whether
+// Hemi may remember them. They go when the next conversation starts, after a quarter of an
+// hour, or when the page closes.
+let justHeard = new Map();
+let forgetting = null;
+const REMEMBER_SECONDS = 10;
+const REMEMBER_FOR = 15 * 60 * 1000;
+
+function forgetHeard() {
+  clearTimeout(forgetting);
+  if (justHeard.size) tell({ type: "voices-heard", voices: [] });
+  justHeard = new Map();
+}
 
 async function startTracker() {
   if (!wanted.voices) return null;
@@ -197,6 +211,7 @@ function lookBack(final) {
     if (!final && answer.speaker !== turn.said) tell({ type: "named", id: turn.id, ...answer, guess: true });
     turn.said = answer.speaker;
     turn.known = answer.known;
+    turn.settled = person ? null : voice;
   }
   if (final) {
     // Numbers given to voices that turned out to be nobody leave gaps. Count again from 1, in
@@ -205,6 +220,15 @@ function lookBack(final) {
     for (const turn of turnsHeard) {
       if (!turn.known && turn.said) turn.said = `Person ${order.get(turn.said) ?? order.set(turn.said, order.size + 1).get(turn.said)}`;
       tell({ type: "named", id: turn.id, speaker: turn.said, known: turn.known, guess: false });
+    }
+    const voices = tracker.heardVoices();
+    for (const turn of turnsHeard) {
+      const voice = turn.known || !turn.said ? null : voices.get(turn.settled);
+      if (voice && voice.seconds >= REMEMBER_SECONDS) justHeard.set(turn.said, voice);
+    }
+    if (justHeard.size) {
+      tell({ type: "voices-heard", voices: [...justHeard].map(([speaker, { seconds }]) => ({ speaker, seconds: Math.round(seconds) })) });
+      forgetting = setTimeout(forgetHeard, REMEMBER_FOR);
     }
   }
   // Lines heard next are numbered the way this look back numbered that voice.
@@ -230,6 +254,7 @@ async function finish(segment) {
   const pieces = segment.pieces.slice(0, segment.pieces.length - Math.max(0, segment.quiet - 3));
   const samples = join(pieces);
   if (segment.speech * PIECE < MIN_TURN_SAMPLES) return;
+  if (!conversation) forgetHeard();
   conversation ??= crypto.randomUUID();
   if (tracker === undefined) tracker = await startTracker();
   // On a slow device, words come before names: skip the voices when sound is piling up.
@@ -332,6 +357,20 @@ addEventListener("message", async ({ data }) => {
     // A person's voice sample, from the Voices dialog. It needs no speech model.
     try {
       tell({ type: "voiceprint", ask: data.ask, ...(await (await voices()).voiceprint(data.samples)) });
+    } catch (error) {
+      console.error(error);
+      tell({ type: "voiceprint", ask: data.ask, problem: "failed" });
+    }
+    return;
+  }
+  if (data.type === "remember") {
+    // The page asks for a voice heard in the last conversation, after that person said yes.
+    const voice = justHeard.get(data.speaker);
+    if (!voice) return tell({ type: "voiceprint", ask: data.ask, problem: "gone" });
+    try {
+      const answer = await (await voices()).checked(voice.vector);
+      if (answer.vector) justHeard.delete(data.speaker);
+      tell({ type: "voiceprint", ask: data.ask, ...answer });
     } catch (error) {
       console.error(error);
       tell({ type: "voiceprint", ask: data.ask, problem: "failed" });

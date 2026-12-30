@@ -84,6 +84,11 @@ export async function voiceprint(samples) {
   if (spoken.length < MIN_SAMPLE_SECONDS * RATE) return { problem: "quiet" };
   const voice = await voiceModel();
   const vector = await voice(spoken);
+  return checked(vector);
+}
+
+// Answers { vector, model } for a voice Hemi may keep, or { problem } when it already knows it.
+export async function checked(vector) {
   for (const person of await people()) {
     if (person.model !== MODEL) continue;
     let alike = 0;
