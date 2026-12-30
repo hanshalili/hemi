@@ -1,9 +1,10 @@
 import { Library } from "./library.js";
 
 // "Your Hemi": numbers counted from conversations this visitor chose to keep in this browser.
-// Reading only. Nothing is written and no request is made.
+// Reading only. Nothing is written and no request is made. Counted again each time the page is
+// shown, because Home can come back from memory after a conversation was kept in the app.
 const glance = document.querySelector("#yours");
-if (glance) {
+function recount() {
   let storage = null;
   try { storage = window.localStorage; } catch { storage = null; }
   const library = new Library(storage);
@@ -28,11 +29,16 @@ if (glance) {
   tell("minutes", count(minutes));
   tell("words", count(words));
   tell("people", count(people.size));
-  if (!kept.length) {
-    tell("status", library.keeping
+  tell("status", kept.length
+    ? "These numbers come from conversations you chose to keep in this browser."
+    : library.keeping
       ? "Keeping is on, and no conversation has been kept in this browser yet."
       : "Nothing is kept in this browser yet. Turn on keeping in the app and your numbers appear here.");
-  }
+}
+if (glance) {
+  recount();
+  window.addEventListener("pageshow", recount);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) recount(); });
 }
 
 // Shows one accessory feature at a time while the visitor scrolls through the features section.
