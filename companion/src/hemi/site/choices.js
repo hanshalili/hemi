@@ -27,8 +27,22 @@ export const MODES = [
   { id: "auto", name: "Auto", about: "Hemi goes ahead on its own and stops to ask if something looks unsafe." },
 ];
 
+// The AI Hemi works with. Hemi is the one in the middle: it listens, gets the words right,
+// writes the prompt and hands it to an AI the person already uses. Nothing is signed in:
+// the choice only sets where Hand off opens, and the person pastes the prompt there.
+export const PARTNER_NOTE =
+  "Hemi listens and writes the prompt, then hands it to the AI you use. No account is connected: Hand off copies the prompt and opens the one you pick.";
+export const PARTNERS = [
+  { id: "claude", name: "Claude", about: "Anthropic", href: "https://claude.ai/new" },
+  { id: "claude-code", name: "Claude Code", about: "Anthropic, for building software", href: "https://claude.ai/code" },
+  { id: "chatgpt", name: "ChatGPT", about: "OpenAI", href: "https://chatgpt.com/" },
+  { id: "codex", name: "Codex", about: "OpenAI, for building software", href: "https://chatgpt.com/codex" },
+  { id: "gemini", name: "Gemini", about: "Google", href: "https://gemini.google.com/app" },
+  { id: "grok", name: "Grok", about: "xAI", href: "https://grok.com/" },
+];
+
 const KEY = "hemi.choices";
-const FIRST = { model: "apollo", effort: "medium", mode: "manual", pinned: [] };
+const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", pinned: [] };
 const known = (list, id, otherwise) => (list.some((one) => one.id === id) ? id : otherwise);
 
 // The choices are settings, never words anyone said, so they may stay on the device.
@@ -43,6 +57,7 @@ export function readChoices(storage) {
     model: known(MODELS, kept.model, FIRST.model),
     effort: known(EFFORTS, kept.effort, FIRST.effort),
     mode: known(MODES, kept.mode, FIRST.mode),
+    partner: known(PARTNERS, kept.partner, FIRST.partner),
     pinned: Array.isArray(kept.pinned) ? kept.pinned.filter((title) => typeof title === "string") : [],
   };
 }
