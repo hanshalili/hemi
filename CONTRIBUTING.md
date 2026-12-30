@@ -12,6 +12,7 @@ This page is for anyone new to the project or to GitHub. It covers Hemi the comp
 | **`main`** | The real one. The website and the dashboard are published from it. |
 | **Pull request** ("PR") | A request to bring your branch's changes into `main`. Others can read it and comment first. |
 | **Merge** | Accepting a pull request, so its changes become part of `main`. |
+| **Tag** and **release** | A bookmark on one exact state of the code, with a version number such as `v1.4.0`, and its page on GitHub. |
 | **Checks** ("CI") | Tests that GitHub runs by itself on every pull request. A green tick means they passed. |
 
 ## Set up
@@ -44,6 +45,8 @@ uv sync
 4. If you changed the website (`companion/src/hemi/site/`), open it and look. `uv run hemi web` serves the app on a Mac. `evals/site/page.py` clicks through it in Chrome at desktop and iPhone size.
 5. If you added, renamed or removed a file, update the code map. If you changed how the parts connect, update the architecture.
 6. Commit, push your branch and open a pull request. Say what changed and why, in plain words.
+
+Version numbers are explained in [companion/CHANGELOG.md](companion/CHANGELOG.md). Leave that page alone in ordinary pull requests; it is updated when a version is cut.
 
 Merging to `main` does not put the website online by itself. It is uploaded to Cloudflare as a separate step.
 

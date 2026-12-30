@@ -6,6 +6,8 @@ Hemi listens to a group conversation, works out who said what, and turns the tal
 
 **[Try it at hemi.computer](https://hemi.computer)**. There is nothing to install. Open **App**, press the microphone and allow it. Sound and words stay in your browser.
 
+Hemi is at **version 1.4.0**. [See every version and what changed](companion/CHANGELOG.md).
+
 ## What works today
 
 | | |
@@ -36,6 +38,7 @@ New here? Read in this order.
 2. **[companion/docs/code-map.md](companion/docs/code-map.md)**: one line on what every file is for.
 3. **[companion/docs/architecture.md](companion/docs/architecture.md)**: how the parts connect, and the reason behind each choice.
 4. **[CONTRIBUTING.md](CONTRIBUTING.md)**: how to make a change, with the GitHub words explained.
+5. **[companion/CHANGELOG.md](companion/CHANGELOG.md)**: every version of Hemi and what changed in it.
 
 ## The folders at the top
 
