@@ -35,6 +35,11 @@ window.hear = (conversation, number, text) => window.hemiSay({
 """
 
 
+# The only thing the page may keep without being asked is the menu choices, which are settings
+# and hold no words anyone said.
+NOTHING_HEARD_IS_KEPT = "Object.keys(localStorage).every((key) => key === 'hemi.choices')"
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path: str) -> str:
         # Cloudflare serves app.html at /app, and the pages link to it that way.
@@ -72,7 +77,7 @@ def check_building(page: Page, address: str) -> None:
     page.evaluate("hemiSay({ type: 'build', state: 'idle' })")
     page.click("text=Build it")
     page.wait_for_function("window.answered === true")
-    assert page.evaluate("localStorage.length") == 0
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
 
 
 def serve() -> http.server.ThreadingHTTPServer:
@@ -104,6 +109,16 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#voices")
     page.wait_for_function("window.voicesOpened === true")
 
+    # The menu under the box finds a project by name and opens it.
+    page.click("#project-button")
+    page.fill("#project-menu input", "quiz")
+    expect(page.locator("#project-menu .menu-line")).to_have_count(1)
+    page.click("#project-menu >> text=Quiz night")
+    expect(page.locator("#title")).to_have_text("Quiz night")
+    expect(page.locator("#project-menu")).to_be_hidden()
+    page.click("#clear")
+    expect(page.locator("#project-button")).to_be_visible()
+
     # Talking to Hemi is a layout: they answer that nothing is connected.
     page.fill("#ask", "Build what we talked about")
     page.press("#ask", "Enter")
@@ -113,10 +128,33 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # The listening button is a symbol with a name for screen readers, not a worded button.
     expect(page.locator("#mic")).to_have_attribute("aria-label", "Start listening")
     expect(page.locator("#mic-label")).to_be_hidden()
-    # The picker under the box opens a project and comes back to the chat.
-    page.select_option("#project-pick", label="Quiz night (example)")
-    expect(page.locator("#title")).to_have_text("Quiz night")
-    page.select_option("#project-pick", label="Project")
+    # With something on screen to answer, the box is one slim line that says Reply.
+    expect(page.locator("#ask")).to_have_attribute("placeholder", "Reply")
+    expect(page.locator("#dock-ai")).to_be_visible()
+    expect(page.locator("#project-button")).to_be_hidden()
+    assert page.locator("#composer").bounding_box()["height"] < 60
+    # The model and mode menus hold a choice, keep it on the device, and say nothing is
+    # connected. The names are Hans's: one strongest and three more specialised.
+    expect(page.locator("#model-name")).to_have_text("Apollo")
+    page.click("#model-button")
+    expect(page.locator("#model-menu")).to_contain_text("No model is connected yet")
+    expect(page.locator("#model-menu .menu-item b")).to_contain_text(
+        ["Zeus", "Ares", "Apollo", "Hermes"]
+    )
+    page.click("#model-menu >> text=Zeus")
+    page.click("#model-menu >> text=Effort")
+    page.click("#model-menu >> text=High")
+    page.keyboard.press("Escape")
+    expect(page.locator("#model-menu")).to_be_hidden()
+    expect(page.locator("#model-button")).to_have_text("Zeus High")
+    page.click("#mode-button")
+    expect(page.locator("#mode-menu")).to_contain_text("asks whether everyone agreed")
+    page.click("#mode-menu >> text=Auto")
+    page.mouse.click(700, 300)
+    expect(page.locator("#mode-menu")).to_be_hidden()
+    kept = page.evaluate("JSON.parse(localStorage.getItem('hemi.choices'))")
+    assert (kept["model"], kept["effort"], kept["mode"]) == ("zeus", "high", "auto"), kept
+    page.click("#clear")
     expect(page.locator(".bar")).to_be_hidden()
     # While Hemi gets ready, a playful word shows by the box, never "Thinking".
     page.evaluate("hemiSay({ type: 'state', state: 'starting' })")
@@ -221,7 +259,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert download.value.suggested_filename.endswith("-snack-rota.txt")
 
     # Nothing was kept, because nobody chose that.
-    assert page.evaluate("localStorage.length") == 0
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
     page.click("#mic")
     expect(page.locator("#status-text")).to_have_text("Not listening")
 
@@ -263,7 +301,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#confirm-text")).to_contain_text("deletes the one conversation")
     page.click("#confirm-yes")
     expect(page.locator("#conversations button")).to_have_count(0)
-    assert page.evaluate("localStorage.length") == 0
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
     # The chat has no title or label of its own: the name is beside the face in the top bar.
     expect(page.locator(".bar")).to_be_hidden()
 

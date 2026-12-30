@@ -268,15 +268,63 @@ button.turn-name:hover { background: var(--hover); }
 .send:disabled { display: none; }
 .send:disabled + .mic { margin-left: auto; }
 .send svg { width: 1.15rem; height: 1.15rem; }
-.dock-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 0.6rem; }
-.project-pick {
-  flex: none; width: auto; max-width: 14rem;
-  padding: 0.25rem 0.2rem;
-  background: none; border: 0; border-radius: 0.5rem;
-  font: inherit; font-size: 0.92rem; color: var(--ink);
+/* Once there is something to answer, the box is one slim line. */
+.composer.is-slim { flex-direction: row; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem; }
+.composer.is-slim .composer-row { display: contents; }
+.composer.is-slim #plus { order: 0; }
+.composer.is-slim textarea { order: 1; flex: 1; min-height: 0; padding: 0.45rem 0.2rem; }
+.composer.is-slim .busy { order: 2; }
+.composer.is-slim .send { order: 3; margin-left: 0; }
+.composer.is-slim .mic { order: 4; margin-left: 0; }
+
+/* Under the box: the project menu at the left, the model and the mode at the right. */
+.dock-row { position: relative; display: flex; align-items: center; gap: 0.25rem; padding: 0 0.35rem; min-height: 2rem; }
+.dock-gap { flex: 1; }
+.dock-ai { padding: 0 0.35rem; font-size: 0.82rem; color: var(--soft); min-width: 0; }
+.pick {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.3rem 0.55rem;
+  background: none; border: 0; border-radius: 0.6rem;
+  font-size: 0.92rem; color: var(--ink);
 }
-.project-pick:hover { background: var(--hover); }
-.project-pick option { background: var(--raised); color: var(--ink); }
+.pick[hidden] { display: none; }
+.pick:hover, .pick[aria-expanded="true"] { background: var(--hover); }
+.pick small { font-size: inherit; color: var(--soft); }
+.pick svg { width: 1rem; height: 1rem; color: var(--soft); }
+.menu {
+  position: absolute; left: 0; bottom: calc(100% + 0.4rem); z-index: 5;
+  width: min(22rem, calc(100vw - 2rem)); max-height: min(75vh, 36rem); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0.15rem;
+  padding: 0.5rem;
+  background: var(--raised);
+  border: 1px solid var(--line); border-radius: 1rem;
+  box-shadow: 0 10px 32px rgb(0 0 0 / 0.5);
+}
+.menu[hidden], .menu-levels[hidden] { display: none; }
+.menu-right { left: auto; right: 0; }
+.menu hr { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid var(--line); }
+.menu-title, .menu-note { padding: 0.3rem 0.6rem; font-size: 0.85rem; color: var(--soft); }
+.menu-rows, .menu-levels { display: flex; flex-direction: column; gap: 0.15rem; }
+.menu-line { display: flex; align-items: center; gap: 0.15rem; }
+.menu-line .menu-item { flex: 1; min-width: 0; }
+.menu-item {
+  display: flex; align-items: center; gap: 0.6rem;
+  width: 100%; padding: 0.45rem 0.6rem;
+  background: none; border: 0; border-radius: 0.6rem;
+  text-align: left; color: var(--ink);
+}
+.menu-item:hover { background: var(--hover); }
+.menu-item b { font-weight: 500; }
+.menu-item svg { flex: none; width: 1.15rem; height: 1.15rem; color: var(--soft); }
+.menu-item[aria-current] > svg:last-child { color: var(--ink); }
+.menu-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+.menu-words b { flex: none; }
+.menu-words small:not(.tag) { flex-basis: 100%; font-size: 0.85rem; color: var(--soft); }
+.menu-more b { flex: 1; }
+.menu-more small { color: var(--soft); }
+.menu .search { margin: 0 0 0.3rem; }
+.menu .icon-button[aria-pressed="true"] svg { color: var(--ink); }
 .link { padding: 0; background: none; border: 0; color: var(--ink); text-decoration: underline; font-size: inherit; }
 
 /* What Hemi says back */
@@ -314,7 +362,7 @@ button.turn-name:hover { background: var(--hover); }
 [data-state="listening"] .mic:hover { opacity: 0.86; }
 [data-state="listening"] .mic-start { display: none; }
 [data-state="listening"] .mic-stop, [data-state="listening"] .mic span { display: block; }
-.dock-note { text-align: right; font-size: 0.78rem; color: var(--soft); }
+.dock-note { text-align: center; font-size: 0.78rem; color: var(--soft); }
 .alert {
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--live); border-radius: 0.9rem;
@@ -398,7 +446,8 @@ a.button { color: inherit; text-decoration: none; }
 /* On a phone the page is laid out like a chat app: the face and one line in the middle, and
    the typing box with the microphone at the bottom. The top bar is in bar.css. */
 @media (max-width: 760px) {
-  .dock-note, .welcome-how, .coming-text { display: none; }
+  .dock-note, .welcome-how, .coming-text, #effort-name { display: none; }
+  .dock-ai { font-size: 0.75rem; }
   .bar { padding: 0.5rem 0.9rem; }
 }
 

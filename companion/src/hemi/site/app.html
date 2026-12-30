@@ -117,11 +117,17 @@
           </button>
         </div>
       </form>
-      <div class="dock-row">
-        <label class="visually-hidden" for="project-pick">Project</label>
-        <select class="project-pick" id="project-pick"></select>
-        <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
+      <div class="dock-row" id="dock-row">
+        <button class="pick" id="project-button" type="button"><span id="project-name">Project</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+        <span class="dock-ai" id="dock-ai" hidden>Hemi is AI and can make mistakes.</span>
+        <span class="dock-gap"></span>
+        <button class="pick" id="model-button" type="button"><span id="model-name"></span> <small id="effort-name"></small></button>
+        <button class="pick" id="mode-button" type="button"><span id="mode-name"></span></button>
+        <div class="menu" id="project-menu" hidden></div>
+        <div class="menu menu-right" id="model-menu" hidden></div>
+        <div class="menu menu-right" id="mode-menu" hidden></div>
       </div>
+      <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
 </div>
