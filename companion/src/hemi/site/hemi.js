@@ -782,9 +782,8 @@ function sending() {
   return shown ? "note" : "preview";
 }
 
-// Whether the typing box is out on the opening screen. On the Mac typing a conversation is
-// the main thing to do, so it starts out there.
-let chatOpen = canBuild;
+// Whether Chat was pressed on the opening screen, which turns the circle into the typing box.
+let chatOpen = false;
 function drawComposer() {
   const how = sending();
   ask.placeholder = {
@@ -798,6 +797,8 @@ function drawComposer() {
   const slim = how !== "build" && turns;
   // On the opening screen the typing box stays away until Chat is pressed.
   app.classList.toggle("is-home", !turns && !chatOpen);
+  // Chat was pressed and nothing has been said yet: the box stands where the circle was.
+  app.classList.toggle("is-fresh", !turns && chatOpen);
   $("composer").classList.toggle("is-slim", slim);
   $("project-button").hidden = slim;
   $("dock-ai").hidden = !slim;
@@ -983,7 +984,7 @@ agreeBuild.addEventListener("close", () => {
 });
 
 $("clear").addEventListener("click", () => {
-  chatOpen = canBuild;
+  chatOpen = false;
   showRoom(chat);
   tell("");
   tuck();
@@ -1162,19 +1163,38 @@ drawChoices();
 // The opening screen is one circle with three round buttons in it. Listen and Conversation
 // sit where the face's eyes are, as on the accessory, and Chat sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
-$("talk-big").addEventListener("click", () => {
+function notConnected() {
   tell("Conversation mode needs a model to talk with, and none is connected yet. Listening works today.", true);
-});
-$("chat-big").addEventListener("click", () => {
-  chatOpen = true;
-  drawComposer();
-  ask.focus();
-});
+}
+$("talk-big").addEventListener("click", notConnected);
+$("talk").addEventListener("click", notConnected);
+
+// Chat turns the circle into the typing box, and putting the empty box away turns it back.
+// Both carry the same view-transition name, so the browser draws one shape changing into
+// the other. Without that feature, or with reduced motion, the change is immediate.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+function openChat(open) {
+  if (chatOpen === open) return;
+  const change = () => {
+    chatOpen = open;
+    drawComposer();
+    if (open) ask.focus();
+  };
+  if (!document.startViewTransition || still.matches) return change();
+  const root = document.documentElement;
+  root.classList.add("morphing");
+  document.startViewTransition(change).finished.finally(() => root.classList.remove("morphing"));
+}
+$("chat-big").addEventListener("click", () => openChat(true));
+function putAway() {
+  if (app.classList.contains("is-fresh") && !ask.value) openChat(false);
+}
 ask.addEventListener("keydown", (event) => {
-  // Escape puts an empty typing box away again.
-  if (event.key !== "Escape" || ask.value || canBuild) return;
-  chatOpen = false;
-  drawComposer();
+  if (event.key === "Escape") putAway();
+});
+// A press on the empty space around the box does the same, for phones.
+$("top").addEventListener("pointerdown", (event) => {
+  if (!event.target.closest(".dock")) putAway();
 });
 
 // The voices Hemi knows, online only. Everything behind this entry is in voices.js, which is

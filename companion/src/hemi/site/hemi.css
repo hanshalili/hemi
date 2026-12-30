@@ -231,7 +231,15 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .is-home #project-button { flex-basis: 100%; justify-content: center; }
 .is-home #project-button:hover, .is-home #project-button[aria-expanded="true"] { background: none; text-decoration: underline; }
 .is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
-.is-online .is-home .dock-note { display: none; }
+.is-home .dock-note { display: none; }
+/* Chat pressed, nothing said yet: the typing box stands in the middle, where the circle
+   was, and takes the circle's view-transition name so one turns into the other. */
+.is-fresh .orb { display: none; }
+.is-fresh .main { justify-content: center; }
+.is-fresh .stream { flex: 0 0 auto; }
+.is-fresh .welcome { padding-bottom: 0.5rem; }
+.is-fresh .composer { view-transition-name: center-face; }
+.is-fresh .main { padding-bottom: 12svh; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
 .turn { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.2rem 0.75rem; }
@@ -314,6 +322,7 @@ button.turn-name:hover { background: var(--hover); }
 .composer.is-slim .busy { order: 2; }
 .composer.is-slim .send { order: 3; margin-left: 0; }
 .composer.is-slim .mic { order: 4; margin-left: 0; }
+.composer.is-slim .talk { order: 5; }
 
 /* Under the box: the project menu at the left, the model and the mode at the right. */
 .dock-row { position: relative; display: flex; align-items: center; gap: 0.25rem; padding: 0 0.35rem; min-height: 2rem; }
