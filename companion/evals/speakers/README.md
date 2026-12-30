@@ -42,6 +42,20 @@ Two meetings of four people from the AMI corpus, 21 and 17 minutes long. Nothing
 
 About a fifth of the speech in these meetings is two people at once. It is left out of the table. On the table microphone Hemi put it down to one of the people talking 59% to 68% of the time and to someone else 1% of the time or less.
 
+### Voice samples that grow, as Siri's do
+
+Apple keeps several voice samples per person and adds to them from speech it is sure about. Tried on 2026-12-30 on fifteen real meetings of four groups (AMI, one table microphone, a copy on Hugging Face at `diarizers-community/ami`): everyone enrolled from 30 seconds of one meeting, the sample grew from a second meeting, using only voices heard for 30 seconds or more that matched their sample at 0.6 or better and beat the next person by 0.25, and the remaining meetings were the test.
+
+| Heard | One sample | Grown, averaged into the sample | Grown, kept as a second sample |
+|---|---|---|---|
+| First 2 minutes | 76.0% named, 1.5% wrong | 76.9%, 1.5% | 75.6%, 1.4% |
+| First 5 minutes | 76.8%, 1.0% | 80.2%, 1.1% | 78.4%, 1.3% |
+| Whole meeting | 70.2%, 4.2% | 70.1%, 4.2% | 66.3%, 4.2% |
+
+So a grown sample helps a little early on and not at all over a whole meeting, where Hemi already learns each voice as it listens. It is not built: the gain is small, a stored voiceprint that changes needs the person's agreement to that, and one wrong addition spoils it. These meetings were used to decide, so they are not an unseen test of it.
+
+The larger effect is in the first column. Enrolled through the same microphone that later listens, Hemi named 76% of speech in the first two minutes. Enrolled from headsets, as in the table above, it named 64% to 66% after two minutes and little after one. A sample recorded on the phone that will listen is worth more than a growing one.
+
 ## What these results do not show
 
 - **No test on Hemi's own microphone yet.** Scores change with the microphone and the room. Measure again on the Mac, and again on the accessory.

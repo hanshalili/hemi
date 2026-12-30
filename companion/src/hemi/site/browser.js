@@ -8,7 +8,39 @@ let microphone = null;
 let audio = null;
 let wanted = false;
 const asked = new Map();
-const GETTING_READY = "hemi-getting-ready";
+// What Hemi was doing, kept for this tab only. A phone that runs short of memory closes and
+// reloads the page without a word, and then this is still here: that is how Hemi notices.
+const STAGE = "hemi-stage";
+// How much this device can carry, kept in this browser: { light, small, voices }.
+const EARS = "hemi-ears";
+const PHONE = /iPhone|iPad|iPod|Android/.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+function ears() {
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(EARS) ?? "{}"); } catch { /* start afresh */ }
+  // A phone starts with the light copy of the speech model, which needs far less memory.
+  return { light: PHONE, small: false, voices: true, ...kept };
+}
+
+const stage = (now) => (now ? sessionStorage.setItem(STAGE, now) : sessionStorage.removeItem(STAGE));
+// Leaving the page in the ordinary way is not a restart.
+addEventListener("pagehide", () => stage(null));
+
+// Called when the page comes back after a restart. Steps down to something lighter, and says so.
+function afterRestart(was) {
+  const now = ears();
+  let next = "Close other tabs and apps, then try again.";
+  if (was.includes("voices") && now.voices) {
+    now.voices = false;
+    next = "Hemi will now write down the words without telling voices apart on this device, which needs less memory. Press Listen to try again.";
+  } else if (!now.small) {
+    now.small = true;
+    next = "Hemi will now use its smallest ears on this device. They make more mistakes and need much less memory. Press Listen to try again.";
+  }
+  try { localStorage.setItem(EARS, JSON.stringify(now)); } catch { /* private browsing */ }
+  return `This page restarted while Hemi was ${was.startsWith("listening") ? "listening" : "getting its ears ready"}, most likely because the device ran short of memory. ${next} To report this, send: "restarted at ${was}".`;
+}
 
 function stopMicrophone() {
   microphone?.getTracks().forEach((track) => track.stop());
@@ -24,12 +56,16 @@ function fail(text) {
   receive({ type: "state", state: "idle" });
 }
 
-function ears() {
+function hearing() {
   if (worker) return worker;
   worker = new Worker(new URL("speech-worker.js", import.meta.url), { type: "module" });
   worker.addEventListener("message", ({ data }) => {
+    if (data.type === "stage") {
+      if (sessionStorage.getItem(STAGE)) stage(data.stage === "voices" ? "loading voices" : "listening with voices");
+      return;
+    }
     if (data.type === "ready") {
-      sessionStorage.removeItem(GETTING_READY);
+      stage("listening");
       if (wanted && microphone) receive({ type: "state", state: "listening" });
       return;
     }
@@ -38,12 +74,12 @@ function ears() {
       asked.delete(data.ask);
       return;
     }
-    if (data.type === "error") { wanted = false; stopMicrophone(); sessionStorage.removeItem(GETTING_READY); }
+    if (data.type === "error") { wanted = false; stopMicrophone(); stage(null); }
     receive(data);
   });
   worker.addEventListener("error", () => {
     worker = null;
-    sessionStorage.removeItem(GETTING_READY);
+    stage(null);
     for (const answer of asked.values()) answer({ problem: "failed" });
     asked.clear();
     fail("Hemi's ears could not start in this browser. A recent Chrome, Edge or Safari should work.");
@@ -59,7 +95,7 @@ export function voiceprint(samples) {
   return new Promise((resolve) => {
     const ask = crypto.randomUUID();
     asked.set(ask, resolve);
-    ears().postMessage({ type: "voiceprint", ask, samples }, [samples.buffer]);
+    hearing().postMessage({ type: "voiceprint", ask, samples }, [samples.buffer]);
   });
 }
 
@@ -73,9 +109,10 @@ export const transport = {
     receive({ type: "state", state: "idle" });
     // A phone closes and reloads a page that uses too much memory, without a word. If the page
     // was getting its ears ready when that happened, say so.
-    if (sessionStorage.getItem(GETTING_READY)) {
-      sessionStorage.removeItem(GETTING_READY);
-      receive({ type: "error", text: "This page restarted while Hemi was getting its ears ready, most likely because the phone ran short of memory. Close other tabs and apps, then try again. To report this, send: \"page restarted while getting ready\"." });
+    const was = sessionStorage.getItem(STAGE);
+    if (was) {
+      stage(null);
+      receive({ type: "error", text: afterRestart(was) });
     }
   },
 
@@ -95,9 +132,9 @@ export const transport = {
       audio = new AudioContext({ sampleRate: 16000 });
       await audio.audioWorklet.addModule(new URL("capture.js", import.meta.url));
       const capture = new AudioWorkletNode(audio, "hemi-capture");
-      const hearing = ears();
+      const listener = hearing();
       capture.port.onmessage = ({ data }) => {
-        if (wanted) hearing.postMessage({ type: "audio", samples: data, at: Date.now() }, [data.buffer]);
+        if (wanted) listener.postMessage({ type: "audio", samples: data, at: Date.now() }, [data.buffer]);
       };
       audio.createMediaStreamSource(microphone).connect(capture);
       // Safari only runs sound through parts that lead to the speakers, so lead there in silence.
@@ -106,8 +143,8 @@ export const transport = {
       capture.connect(silence).connect(audio.destination);
       // A phone may hold new sound back until it is told to go.
       if (audio.state !== "running") await audio.resume();
-      sessionStorage.setItem(GETTING_READY, "1");
-      hearing.postMessage({ type: "load" });
+      stage("loading speech");
+      listener.postMessage({ type: "load", ears: ears() });
     } catch (error) {
       console.error(error);
       fail(`This browser could not set up listening. A recent Chrome, Edge or Safari should work. To report this, send: "setup: ${String(error?.message ?? error).slice(0, 140)}".`);
@@ -118,7 +155,7 @@ export const transport = {
     if (!wanted) return;
     wanted = false;
     stopMicrophone();
-    sessionStorage.removeItem(GETTING_READY);
+    stage(null);
     // The worker finishes the sentence in progress, then says it is idle.
     worker?.postMessage({ type: "flush" });
   },
