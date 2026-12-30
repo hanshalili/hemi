@@ -306,7 +306,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     projects.nth(2).click()
     expect(page.locator("#title")).to_have_text("Quiz night")
     expect(page.locator("#title-tag")).to_have_text("Version 4")
-    expect(page.locator("#turns-home")).to_contain_text("Example.")
+    expect(page.locator("#turns-home")).to_contain_text("Example session.")
     expect(page.locator(".versions li")).to_have_count(4)
     expect(page.locator(".versions li >> nth=0")).to_contain_text("v4")
     page.click(".versions button >> nth=0")
@@ -422,7 +422,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator(".turn")).to_have_count(1)
     assert "names first" not in page.evaluate("localStorage.getItem('hemi.conversations')")
     page.click("#keep")
-    expect(page.locator("#confirm-text")).to_contain_text("deletes the one conversation")
+    expect(page.locator("#confirm-text")).to_contain_text("deletes the one session")
     page.click("#confirm-yes")
     expect(page.locator("#conversations button")).to_have_count(0)
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
@@ -507,9 +507,13 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     # The circle turns into the recording indicator, which is also how to stop. Hemi's face
     # turns into the line between two windows: the transcript above, and what Hemi works out
     # below. Until the first line is finished the transcript window says what is going on.
-    expect(page.locator("#hearing")).to_contain_text("Listening")
+    expect(page.locator("#hearing-state")).to_have_text("Listening")
     expect(page.locator("#orb")).to_be_hidden()
     expect(page.locator("#welcome")).to_be_hidden()
+    # The control is one large record button: a ring round a red square, pressed to stop.
+    button = page.locator("#hearing-stop").bounding_box()
+    assert button and button["width"] >= 70 and abs(button["width"] - button["height"]) < 1, button
+    assert abs(button["x"] + button["width"] / 2 - 393 / 2) < 1, button
     expect(page.locator("#hearing-stop")).to_be_in_viewport()
     names = page.evaluate(
         "['hearing', 'divide'].map((id) =>"
@@ -569,6 +573,11 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator(".sketch-about")).to_contain_text("picks whose turn")
     expect(page.locator(".sketch-rows li")).to_have_count(1)
     expect(page.locator(".sketch-rows li.is-waiting")).to_have_count(1)
+    # The session also shows the start of its prompt, and says nothing is sent.
+    expect(page.locator(".prompt-peek")).to_contain_text("You are helping a group")
+    expect(page.locator("#sketch")).to_contain_text("Nothing is sent")
+    # The sidebar calls it a session and says plainly that it is not kept.
+    expect(page.locator("#not-kept")).to_contain_text("closing this page forgets them")
     expect(page.locator("#sketch .button")).to_have_text("Hand off to Claude")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")

@@ -42,21 +42,19 @@
       </button>
     </div>
 
-    <nav class="side-group" aria-label="Projects">
-      <h2>Projects <small class="tag">Examples</small></h2>
-      <ol class="conversations projects" id="projects"></ol>
-    </nav>
-
-    <nav class="side-group side-grow" aria-label="Conversations">
-      <h2><span id="conversations-title">Heard this session</span>
-        <button class="icon-button mini" id="new" type="button" aria-label="New conversation" title="New conversation">
+    <nav class="side-group side-grow" aria-label="Sessions">
+      <h2><span id="conversations-title">Sessions</span>
+        <button class="icon-button mini" id="new" type="button" aria-label="New session" title="New session">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </h2>
-      <label class="visually-hidden" for="search">Search conversations</label>
+      <label class="visually-hidden" for="search">Search sessions</label>
       <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
       <ol class="conversations" id="conversations"></ol>
-      <p class="side-empty" id="no-conversations">Conversations appear here as Hemi hears them. Two minutes of quiet starts a new one.</p>
+      <p class="side-empty" id="no-conversations">Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.</p>
+      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. The switch below keeps new ones on this device.</p>
+      <h2 class="side-sub">Example sessions</h2>
+      <ol class="conversations projects" id="projects"></ol>
     </nav>
 
     <button class="side-action side-small" id="voices" type="button" hidden>
@@ -67,7 +65,7 @@
     <div class="keep" id="keep-row" hidden>
       <button class="switch" id="keep" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Keep conversations on this device</span>
+        <span>Keep sessions on this device</span>
       </button>
     </div>
     <p class="side-foot" id="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
@@ -128,10 +126,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-4l-3.5 3v-3H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM9 9.3h6M9 12h3.5"/></svg>
         </button>
       </div>
-      <div class="hearing" id="hearing" role="status" hidden>
-        <i class="hearing-dot"></i>
-        <span id="hearing-state"></span>
-        <button class="hearing-stop" id="hearing-stop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg> Stop</button>
+      <div class="hearing" id="hearing" hidden>
+        <button class="record" id="hearing-stop" type="button" aria-label="Stop listening" title="Stop listening"><i></i></button>
+        <p class="hearing-state" id="hearing-state" role="status"></p>
       </div>
       <form class="composer" id="composer">
         <label class="visually-hidden" for="ask">A conversation to build from</label>
@@ -155,7 +152,7 @@
         </div>
       </form>
       <div class="dock-row" id="dock-row">
-        <button class="pick" id="project-button" type="button"><span id="project-name">Project</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+        <button class="pick" id="project-button" type="button"><span id="project-name">Session</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
         <span class="dock-ai" id="dock-ai" hidden>Hemi is AI and can make mistakes.</span>
         <span class="dock-gap"></span>
         <button class="pick" id="model-button" type="button"><span id="model-name"></span> <small id="effort-name"></small></button>

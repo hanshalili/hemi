@@ -144,6 +144,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 @media (prefers-reduced-motion: reduce) { .switch-track i { transition: none; } }
 .conversations span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversations small { color: var(--soft); flex: none; font-variant-numeric: tabular-nums; }
+.side-sub { margin-top: 1rem; }
 .side-empty, .side-foot { padding: 0 0.6rem; font-size: 0.82rem; color: var(--soft); }
 .scrim { display: none; }
 
@@ -254,28 +255,23 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
    was, and takes the circle's view-transition name so one turns into the other. */
 .orb, .composer, .hearing { view-transition-name: chat-box; }
 #app:not(.is-home) .orb, .is-hearing .orb { display: none; }
-/* The recording indicator the circle turns into while Hemi listens. It is also how to stop. */
-.hearing {
-  display: flex; align-items: center; gap: 0.6rem;
-  min-height: 3.25rem; padding: 0.45rem 0.5rem 0.45rem 1.1rem;
-  background: var(--raised); border: 1px solid var(--line); border-radius: 999px;
+/* The record button the circle turns into while Hemi listens: a white ring round a red
+   rounded square, pressed to stop. What Hemi is doing is written under it. */
+.hearing { display: grid; justify-items: center; gap: 0.45rem; padding-bottom: 0.3rem; }
+.hearing[hidden] { display: none; }
+.record {
+  width: 4.75rem; height: 4.75rem; padding: 0;
+  display: grid; place-items: center;
+  background: none; border: 0.22rem solid var(--eye); border-radius: 50%;
+  transition: scale 0.15s ease;
 }
-.dock > .hearing { width: auto; min-width: min(100%, 17rem); max-width: 100%; align-self: center; }
-.hearing[hidden], .hearing-stop[hidden] { display: none; }
-.hearing-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--soft); }
-[data-state="listening"] .hearing-dot { background: var(--live); }
-@media (prefers-reduced-motion: no-preference) {
-  [data-state="listening"] .hearing-dot { animation: hearing-dot 1.6s ease-in-out infinite; }
-}
-@keyframes hearing-dot { 50% { opacity: 0.35; } }
-#hearing-state { flex: 1; font-weight: 600; }
-.hearing-stop {
-  display: flex; align-items: center; gap: 0.3rem;
-  padding: 0.45rem 0.95rem 0.45rem 0.7rem;
-  background: var(--live); color: var(--side); border: 0; border-radius: 999px; font-weight: 700;
-}
-.hearing-stop svg { width: 1.1rem; height: 1.1rem; }
-.hearing-stop rect { fill: currentColor; stroke: none; }
+.record i { width: 44%; height: 44%; border-radius: 26%; background: #eb5545; transition: border-radius 0.25s ease, scale 0.25s ease; }
+.record:hover i { scale: 1.06; }
+.record:active { scale: 0.95; }
+.record:disabled { border-color: var(--soft); cursor: progress; }
+.record:disabled i { background: var(--soft); border-radius: 50%; scale: 0.7; }
+.hearing-state { font-size: 0.9rem; font-weight: 600; color: var(--soft); min-height: 1.3em; }
+@media (prefers-reduced-motion: reduce) { .record, .record i { transition: none; } }
 .is-hearing .composer, .is-hearing .dock-row, .is-hearing .dock-note, .is-hearing .orb { display: none; }
 .dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .has-turns .welcome { display: none; }
@@ -595,3 +591,9 @@ button.idea-text:hover { text-decoration: underline; }
 .sketch-rows li.is-waiting { border-style: dashed; background: none; color: var(--soft); }
 #sketch .button { align-self: flex-start; }
 .turn.is-found { background: var(--hover); border-radius: 0.6rem; }
+.prompt-peek {
+  max-height: 9.5rem; overflow: hidden; padding: 0.8rem 0.9rem;
+  background: var(--side); border: 1px solid var(--line); border-radius: 0.9rem;
+  font: inherit; font-size: 0.85rem; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere;
+  mask-image: linear-gradient(#000 60%, transparent);
+}
