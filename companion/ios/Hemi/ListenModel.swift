@@ -84,6 +84,8 @@ final class ListenModel: ObservableObject {
         do {
             guard await Microphone.askPermission() else { throw MicrophoneError.notAllowed }
 
+            // The first download takes minutes. A locked screen would pause it.
+            UIApplication.shared.isIdleTimerDisabled = true
             try await ears.prepare(small: smallModel) { [weak self] update in
                 Task { @MainActor in self?.show(update) }
             }
@@ -92,11 +94,11 @@ final class ListenModel: ObservableObject {
             try microphone.start()
         } catch {
             microphone.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
             fail(error)
             return
         }
 
-        UIApplication.shared.isIdleTimerDisabled = true
         watchForInterruptions()
         stage = .listening
         let started = Date()
