@@ -6,6 +6,8 @@
 const LIBRARY = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0";
 const DETECTOR = "onnx-community/silero-vad";
 const TRANSCRIBER = "onnx-community/moonshine-base-ONNX";
+// A quarter of the size, for a device where the usual model made the page restart.
+const SMALL_TRANSCRIBER = "onnx-community/moonshine-tiny-ONNX";
 
 const RATE = 16000;
 const PIECE = 512;
@@ -34,10 +36,13 @@ const APPLE_BROWSER = /iPhone|iPad|iPod/.test(navigator.userAgent)
 let step = "starting";
 let mode = "not chosen";
 let ready = null;
+let wanted = { light: false, small: false, voices: true };
 let detect = null;
 let transcribe = null;
 
-async function load() {
+// `ears` is what the page asked for: { light, small, voices }. "light" uses a smaller copy of
+// the usual speech model, "small" a smaller model, and without "voices" nobody is told apart.
+async function load(ears) {
   const { AutoModel, Tensor, pipeline } = await import(LIBRARY);
   const sizes = new Map();
   let lastShown = -1;
@@ -53,18 +58,22 @@ async function load() {
     tell({ type: "notice", text: `Getting Hemi's ears ready, once. ${percent}% of about ${Math.round(total / 1e6)} MB.` });
   };
 
+  const light = ears.light || ears.small;
   // The graphics chip is faster, but in Safari and on every iPhone and iPad browser it has run
   // out of memory and taken the page down with it. There Hemi uses the slower, steady way.
-  const fast = !APPLE_BROWSER && Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
-  mode = fast ? "graphics chip" : "processor";
+  const fast = !APPLE_BROWSER && !light && Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
+  mode = `${fast ? "graphics chip" : "processor"}, ${ears.small ? "small" : light ? "light" : "full"} ears, voices ${ears.voices ? "on" : "off"}`;
   step = "loading the speech detector";
   const detector = await AutoModel.from_pretrained(DETECTOR, {
     config: { model_type: "custom" }, dtype: "fp32", progress_callback: progress,
   });
   step = "loading the speech model";
-  const wordsFrom = (device) => pipeline("automatic-speech-recognition", TRANSCRIBER, {
+  // Measured on recordings across a room (evals/listening/browser_words.mjs): the light copy
+  // gets 29% of words wrong where the full one gets 27%, for half the download and far less
+  // memory. The small model gets 37% wrong.
+  const wordsFrom = (device) => pipeline("automatic-speech-recognition", ears.small ? SMALL_TRANSCRIBER : TRANSCRIBER, {
     device,
-    dtype: { encoder_model: "fp32", decoder_model_merged: device === "webgpu" ? "q4" : "q8" },
+    dtype: { encoder_model: light ? "q8" : "fp32", decoder_model_merged: device === "webgpu" ? "q4" : "q8" },
     progress_callback: progress,
   });
   let transcriber;
@@ -73,7 +82,7 @@ async function load() {
   } catch (error) {
     if (!fast) throw error;
     console.error(error);
-    mode = "processor, after the graphics chip failed";
+    mode = `${mode}, after the graphics chip failed`;
     transcriber = await wordsFrom("wasm");
   }
   step = "warming up";
@@ -123,8 +132,12 @@ let highest = 0; // the highest "Person" number given in this conversation
 let lookBackDue = 0;
 
 async function startTracker() {
+  if (!wanted.voices) return null;
   try {
-    return await (await voices()).trackerForConversation();
+    tell({ type: "stage", stage: "voices" });
+    const following = await (await voices()).trackerForConversation();
+    tell({ type: "stage", stage: "voices-ready" });
+    return following;
   } catch (error) {
     console.error(error);
     tell({ type: "notice", text: `Hemi could not get ready to tell voices apart, so it will not say who is talking this time.${report(error)}` });
@@ -326,7 +339,8 @@ addEventListener("message", async ({ data }) => {
     return;
   }
   if (data.type === "load") {
-    ready ??= load();
+    wanted = data.ears ?? wanted;
+    ready ??= load(wanted);
     // A slow connection looks the same as a stuck page. Say what Hemi is doing while it waits.
     const waited = setInterval(() => {
       tell({ type: "notice", text: `Still getting Hemi's ears ready (${step}). The first time can take a few minutes on a phone.` });
@@ -336,7 +350,10 @@ addEventListener("message", async ({ data }) => {
       await ready;
       tell({ type: "ready" });
       // Fetch the voice model now, so that the first words do not wait for it.
-      voices().then((ears) => ears.voiceModel()).catch(() => null);
+      if (wanted.voices) {
+        tell({ type: "stage", stage: "voices" });
+        voices().then((ears) => ears.voiceModel()).then(() => tell({ type: "stage", stage: "voices-ready" })).catch(() => null);
+      }
     } catch (error) {
       ready = null;
       console.error(error);

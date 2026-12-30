@@ -1,7 +1,8 @@
 """Tries voice samples and speaker names in a real Chrome, with a recording as the microphone.
 
     cd evals/speakers && npm install
-    uv run --with playwright python evals/site/voices.py VOICES_FOLDER [path/to/chrome] [--real]
+    uv run --with playwright python evals/site/voices.py VOICES_FOLDER [path/to/chrome]
+        [--real] [--phone]
 
 Chrome plays a WAV file into the page as if it were the microphone, so the real capture code,
 the real voice model and the real storage all run. Two things are stand-ins, because the test
@@ -34,6 +35,12 @@ from hemi.local_speech import MODELS, VOICE_MODEL
 HERE = Path(__file__).parent
 # With --real nothing is a stand-in: Chrome downloads the real library and models.
 REAL = "--real" in sys.argv
+# With --phone the page believes it is on an iPhone, so it takes the lighter speech model.
+PHONE = "--phone" in sys.argv
+PHONE_BROWSER = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+)
 SITE = HERE.parents[1] / "src" / "hemi" / "site"
 RUNTIME = HERE.parent / "speakers" / "node_modules" / "onnxruntime-web" / "dist"
 
@@ -79,6 +86,7 @@ def chrome(play: Playwright, executable: str, profile: Path, microphone: Path) -
         executable_path=executable,
         proxy={"server": proxy, "bypass": "127.0.0.1"} if proxy else None,
         ignore_https_errors=bool(proxy),
+        user_agent=PHONE_BROWSER if PHONE else None,
         args=[
             "--use-fake-ui-for-media-stream",
             "--use-fake-device-for-media-stream",
@@ -86,6 +94,8 @@ def chrome(play: Playwright, executable: str, profile: Path, microphone: Path) -
         ],
     )
 
+    if os.environ.get("HEMI_EARS"):
+        context.add_init_script(f"localStorage.setItem('hemi-ears', '{os.environ['HEMI_EARS']}')")
     if REAL:
         return context
 
