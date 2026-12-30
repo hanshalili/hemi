@@ -110,17 +110,29 @@ export class VoiceTracker {
       const label = `turn ${this.turnCount}`;
       heard.turns.push({ first: run.start, last: run.end, label });
       const person = run.state === OTHER ? null : this.name(this.voices[run.state]);
-      turns.push({ start: edges[i], end: edges[i + 1], label, person });
+      // `voice` is the voice's place among those met so far, which stays the same while people talk.
+      turns.push({ start: edges[i], end: edges[i + 1], label, person, voice: run.state === OTHER ? null : run.state });
     });
     if (!turns.length) {
       this.turnCount += 1;
-      turns.push({ start: 0, end: samples.length, label: `turn ${this.turnCount}`, person: null });
+      turns.push({ start: 0, end: samples.length, label: `turn ${this.turnCount}`, person: null, voice: null });
     }
     return turns;
   }
 
+  // The name Hemi would give a voice right now, from `voice` on a turn. It can change as it hears more.
+  nameNow(voice) {
+    return voice === null ? null : this.name(this.voices[voice]);
+  }
+
   // The settled name for every turn, by label. Call it when the conversation ends.
   people() {
+    return new Map([...this.settle()].map(([label, { person }]) => [label, person]));
+  }
+
+  // The settled answer for every turn, by label: { person, voice }. `voice` counts the voices
+  // Hemi ended up with, so two turns with the same number are the same person, named or not.
+  settle() {
     const { limits } = this;
     let voices = this.voices.map((voice) => this.voice(Float32Array.from(voice.total), voice.windows, voice.expected));
     let centres = voices.map((voice) => this.centre(voice));
@@ -146,12 +158,12 @@ export class VoiceTracker {
     this.heard.forEach((heard, at) => {
       for (const { first, last, label } of heard.turns) {
         const states = paths[at].slice(first, last).filter((_, i) => heard.vectors[first + i]);
-        people.set(label, null);
+        people.set(label, { person: null, voice: null });
         if (!states.length) continue;
         const counts = new Map();
         for (const state of states) counts.set(state, (counts.get(state) ?? 0) + 1);
         const [top, count] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
-        if (top !== OTHER && count >= limits.agree * states.length) people.set(label, names[top]);
+        if (top !== OTHER && count >= limits.agree * states.length) people.set(label, { person: names[top], voice: top });
       }
     });
     return people;

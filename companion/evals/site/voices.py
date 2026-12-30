@@ -151,10 +151,10 @@ def main() -> None:
         page = context.pages[0]
         page.on("console", lambda message: print("  page:", message.text))
         page.goto(address)
-        page.click("#mic")
+        page.locator("#listen-big:visible, #mic:visible").first.click()
         page.click("#agree-yes")
         page.wait_for_timeout(len(talk) / SAMPLE_RATE * 1000 + 6000)
-        page.click("#mic")
+        page.locator("#listen-big:visible, #mic:visible").first.click()
         page.wait_for_function("document.querySelector('#app').dataset.state === 'idle'")
         page.wait_for_timeout(1500)
         lines = page.locator(".turn").evaluate_all(
@@ -166,6 +166,8 @@ def main() -> None:
         names = [who for who, _ in lines]
         assert "Maya" in names, "Maya was never named"
         assert any(who != "Maya" for who in names), "the unknown guest was named Maya"
+        strangers = {who for who in names if who and who.startswith("Person ")}
+        assert strangers, "the unknown guest was not told apart as a numbered person"
 
         # Deleting Maya deletes her voiceprint.
         page.click("#voices")

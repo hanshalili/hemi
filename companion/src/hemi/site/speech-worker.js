@@ -87,31 +87,67 @@ let conversation = null;
 let lastSpeech = 0;
 let previewDue = 0;
 let count = 0;
-let tracker; // undefined until a conversation starts, null when Hemi knows nobody
-let turnsHeard = []; // { id, label, guess }
+let tracker; // undefined until a conversation starts, null when voices cannot be told apart
+let turnsHeard = []; // { id, label, voice, said }
+let numbers = new Map(); // a voice Hemi has no name for, to its "Person" number
 
 async function startTracker() {
   try {
     return await (await voices()).trackerForConversation();
   } catch (error) {
     console.error(error);
-    tell({ type: "notice", text: "Hemi could not get ready to tell voices apart, so it will not name anyone this time." });
+    tell({ type: "notice", text: "Hemi could not get ready to tell voices apart, so it will not say who is talking this time." });
     return null;
   }
 }
 
-// Names given while people talk are early guesses. This sends the settled ones.
+// What to call a voice: its name when Hemi knows it, else "Person 1", "Person 2" and so on in
+// the order they were first heard, and nothing when Hemi cannot tell whose voice it is.
+function called(person, voice) {
+  if (person) return { speaker: person, known: true };
+  if (voice === null) return { speaker: "", known: false };
+  if (!numbers.has(voice)) numbers.set(voice, Math.max(0, ...numbers.values()) + 1);
+  return { speaker: `Person ${numbers.get(voice)}`, known: false };
+}
+
+// Hemi changes its mind as it hears more. This corrects the lines already shown.
+function correctGuesses() {
+  for (const turn of turnsHeard) {
+    const { speaker, known } = called(tracker.nameNow(turn.voice), turn.voice);
+    if (speaker === turn.said) continue;
+    turn.said = speaker;
+    tell({ type: "named", id: turn.id, speaker, known, guess: true });
+  }
+}
+
+// Names given while people talk are guesses. This sends the settled ones.
 function settleNames() {
   if (tracker) {
-    const people = tracker.people();
-    for (const { id, label, guess } of turnsHeard) {
-      const speaker = people.get(label) ?? "";
-      if (speaker !== guess) tell({ type: "named", id, speaker });
+    const settled = tracker.settle();
+    // Hemi goes over the whole conversation again, so its voices are counted anew. Keep the
+    // "Person" number most of a voice's lines already had, so that the page changes little.
+    const votes = new Map();
+    for (const turn of turnsHeard) {
+      const { person, voice } = settled.get(turn.label);
+      const number = /^Person (\d+)$/.exec(turn.said)?.[1];
+      if (person || voice === null || !number) continue;
+      const counts = votes.get(voice) ?? votes.set(voice, new Map()).get(voice);
+      counts.set(Number(number), (counts.get(Number(number)) ?? 0) + 1);
+    }
+    numbers = new Map();
+    const pairs = [...votes].flatMap(([voice, counts]) => [...counts].map(([number, lines]) => ({ voice, number, lines })));
+    for (const { voice, number } of pairs.sort((a, b) => b.lines - a.lines)) {
+      if (!numbers.has(voice) && ![...numbers.values()].includes(number)) numbers.set(voice, number);
+    }
+    for (const turn of turnsHeard) {
+      const { person, voice } = settled.get(turn.label);
+      tell({ type: "named", id: turn.id, ...called(person, voice), guess: false });
     }
   }
   // The tracker holds descriptions of every voice it heard, known or not. Let them go.
   tracker = undefined;
   turnsHeard = [];
+  numbers = new Map();
 }
 
 async function finish(segment) {
@@ -125,17 +161,18 @@ async function finish(segment) {
   const behind = waiting.length > VOICES_BEHIND_PIECES;
   const turns = tracker && !behind
     ? await tracker.turns(samples)
-    : [{ start: 0, end: samples.length, label: null, person: null }];
+    : [{ start: 0, end: samples.length, label: null, person: null, voice: null }];
+  if (tracker && !behind) correctGuesses();
   for (const turn of turns) {
     if (turn.end - turn.start < MIN_TURN_SAMPLES) continue;
     const text = await transcribe(samples.subarray(turn.start, turn.end));
     if (!text) continue;
     count += 1;
     const id = `${conversation}-${count}`;
-    const guess = turn.person ?? "";
-    if (turn.label) turnsHeard.push({ id, label: turn.label, guess });
+    const { speaker, known } = called(turn.person, turn.voice);
+    if (turn.label) turnsHeard.push({ id, label: turn.label, voice: turn.voice, said: speaker });
     tell({
-      type: "heard", id, conversation, speaker: guess,
+      type: "heard", id, conversation, speaker, known, guess: Boolean(turn.label),
       at: new Date(segment.startedAt + (turn.start / RATE) * 1000).toISOString(), text,
     });
   }
@@ -204,6 +241,7 @@ async function work() {
     open = null;
     tracker = undefined;
     turnsHeard = [];
+    numbers = new Map();
     tell({ type: "error", text: "Hemi's ears stopped working in this browser. Reload the page and try again." });
     tell({ type: "state", state: "idle" });
     console.error(error);
@@ -228,6 +266,8 @@ addEventListener("message", async ({ data }) => {
     try {
       await ready;
       tell({ type: "ready" });
+      // Fetch the voice model now, so that the first words do not wait for it.
+      voices().then((ears) => ears.voiceModel()).catch(() => null);
     } catch (error) {
       ready = null;
       console.error(error);
