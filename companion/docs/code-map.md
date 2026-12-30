@@ -125,12 +125,13 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 ## Tests, `tests/`
 
-Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are different:
+Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Four are different:
 
 | File | What it checks |
 | --- | --- |
 | `test_identity.py` | The Python voice tracker, with a pretend voice model. |
 | `site_voices.test.mjs`, `test_site_voices.py` | The browser's copy of the voice tracker. The Python file runs the JavaScript one. |
+| `test_compare.py` | The scorer in `evals/compare/` that compares Hemi with another tool. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |
 
 ## Measurements, `evals/`
@@ -138,6 +139,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | Folder | What it measures |
 | --- | --- |
 | `evals/listening/` | How fast words appear (`latency.py`) and whether quiet voices survive (`quiet_speech.py`). |
+| `evals/compare/` | Scores Hemi and another tool on the same recording against a short answer key, words and names apart (`score.py`). |
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
 | `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`). |
