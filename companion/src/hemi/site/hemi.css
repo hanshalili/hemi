@@ -267,6 +267,10 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 }
 .record i { width: 44%; height: 44%; border-radius: 26%; background: #eb5545; transition: border-radius 0.25s ease, scale 0.25s ease; }
 .record:hover i { scale: 1.06; }
+/* A soft glow for as long as Hemi listens. */
+.record:not(:disabled) { animation: glow 2.4s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(235 85 69 / 0); } 50% { box-shadow: 0 0 1.6rem 0.2rem rgb(235 85 69 / 0.45); } }
+@media (prefers-reduced-motion: reduce) { .record:not(:disabled) { animation: none; box-shadow: 0 0 1.2rem 0.1rem rgb(235 85 69 / 0.4); } }
 .record:active { scale: 0.95; }
 .record:disabled { border-color: var(--soft); cursor: progress; }
 .record:disabled i { background: var(--soft); border-radius: 50%; scale: 0.7; }
