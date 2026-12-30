@@ -219,8 +219,15 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     shot("2-project")
 
     # Listening: lines land in a conversation of their own, which can be fixed and named.
+    # A soft chime plays when listening starts: two notes, each a tone and a quiet overtone.
+    page.evaluate(
+        "window.tones = 0; const start = OscillatorNode.prototype.start;"
+        " OscillatorNode.prototype.start = function (...when) {"
+        " window.tones += 1; return start.apply(this, when); }; 0"
+    )
     page.click("#mic")
     page.click("#agree-yes")
+    page.wait_for_function("window.tones === 4")
     expect(page.locator("#status-text")).to_have_text("Listening")
     page.evaluate("hear('a', 1, 'we keep forgetting whose turn it is to bring snacks')")
     page.evaluate("hear('a', 2, 'so a snack wrote a app')")

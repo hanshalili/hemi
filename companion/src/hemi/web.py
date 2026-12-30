@@ -50,6 +50,7 @@ FILES = {
     "/library.js": ("library.js", "text/javascript; charset=utf-8"),
     "/projects.js": ("projects.js", "text/javascript; charset=utf-8"),
     "/choices.js": ("choices.js", "text/javascript; charset=utf-8"),
+    "/chime.js": ("chime.js", "text/javascript; charset=utf-8"),
     "/bar.js": ("bar.js", "text/javascript; charset=utf-8"),
     "/bar.css": ("bar.css", "text/css; charset=utf-8"),
     "/hemi.svg": ("hemi.svg", "image/svg+xml"),

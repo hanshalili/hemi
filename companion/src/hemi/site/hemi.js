@@ -5,6 +5,7 @@
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
 import { HEMI_EXAMPLE, KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
+import { chime, unlockChimes } from "./chime.js";
 import { EFFORTS, EFFORT_NOTE, MODELS, MODES, MODE_NOTE, NOT_CONNECTED_YET, nameOfChoice, readChoices, saveChoices } from "./choices.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
@@ -107,6 +108,10 @@ function drawBusy() {
 }
 
 function setState(state) {
+  // A soft chime says that listening has started, and a quieter one that it has stopped.
+  const was = app.dataset.state;
+  if (state === "listening" && was !== "listening") chime("listen");
+  if (state === "idle" && was === "listening") chime("off");
   app.dataset.state = state;
   const listening = state === "listening";
   $("status-text").textContent =
@@ -734,6 +739,7 @@ agree.addEventListener("close", () => {
   if (agree.returnValue !== "yes") return;
   agree.returnValue = "";
   setState("starting");
+  unlockChimes();
   hemi.start().catch(() => {
     setState("idle");
     tell(noAnswer);
