@@ -125,6 +125,16 @@ export class VoiceTracker {
     return voice === null ? null : this.name(this.voices[voice]);
   }
 
+  // Whether Hemi has heard enough of a voice to tell it apart from the others. Smaller groups
+  // of sound are often two people at once, or a stranger further away.
+  toldApart(voice) {
+    return voice !== null && this.enough(this.voices[voice]);
+  }
+
+  enough(voice) {
+    return voice.windows * this.limits.hop >= this.limits.minToName;
+  }
+
   // The settled name for every turn, by label. Call it when the conversation ends.
   people() {
     return new Map([...this.settle()].map(([label, { person }]) => [label, person]));
@@ -132,6 +142,7 @@ export class VoiceTracker {
 
   // The settled answer for every turn, by label: { person, voice }. `voice` counts the voices
   // Hemi ended up with, so two turns with the same number are the same person, named or not.
+  // It is null for a voice heard too little to be told apart.
   settle() {
     const { limits } = this;
     let voices = this.voices.map((voice) => this.voice(Float32Array.from(voice.total), voice.windows, voice.expected));
@@ -163,7 +174,7 @@ export class VoiceTracker {
         const counts = new Map();
         for (const state of states) counts.set(state, (counts.get(state) ?? 0) + 1);
         const [top, count] = [...counts].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
-        if (top !== OTHER && count >= limits.agree * states.length) people.set(label, { person: names[top], voice: top });
+        if (top !== OTHER && count >= limits.agree * states.length) people.set(label, { person: names[top], voice: this.enough(voices[top]) ? top : null });
       }
     });
     return people;

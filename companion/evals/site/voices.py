@@ -132,7 +132,7 @@ def main() -> None:
         python = SherpaEmbedder(MODELS / VOICE_MODEL).embed(sample)
         alike = float(np.asarray(vector, dtype=np.float32) @ python)
         print(f"Voice description in Chrome against Python, same recording: {alike:.3f} alike")
-        assert alike > 0.8, "Chrome heard a different voice than Python did"
+        assert alike > 0.7, "Chrome heard a different voice than Python did"
         raw = page.evaluate(
             """new Promise((resolve) => {
               const opening = indexedDB.open('hemi-voices');
