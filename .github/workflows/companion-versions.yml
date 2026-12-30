@@ -1,0 +1,32 @@
+name: Tag the companion's versions
+
+# When the list of versions changes on main, make a tag and a release page for each version
+# that has none. It publishes nothing and does not touch the Bitcoin dashboard.
+
+on:
+  push:
+    branches: [main]
+    paths: [companion/versions.tsv]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: companion-versions
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: .github/scripts/release-versions.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

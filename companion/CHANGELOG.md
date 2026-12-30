@@ -109,5 +109,6 @@ The foundation.
 ## How versions are made
 
 - A new version is cut when a piece of work that people would notice is finished, not for every small change.
-- Whoever cuts it adds a section at the top of this page from the pull requests merged since the last one, sets `version` in `pyproject.toml`, runs `uv lock`, and after the merge adds the tag `v<number>` and a release on GitHub.
+- Whoever cuts it adds a section at the top of this page from the pull requests merged since the last one, sets `version` in `pyproject.toml`, runs `uv lock`, and adds a line to `versions.tsv`: the number, a tab, and the word `main`.
+- Once that is merged, GitHub makes the tag `v<number>` and its release page by itself (`.github/workflows/companion-versions.yml`). It only adds: a version that already has a tag is never changed.
 - Do not edit this page in ordinary pull requests. Several people work at once, and they would all be changing the same lines.

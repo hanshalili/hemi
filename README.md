@@ -46,7 +46,7 @@ New here? Read in this order.
 | --- | --- |
 | `companion/` | All of Hemi the companion: its Python program, its website, its tests and its measurements. |
 | `.claude/`, `CLAUDE.md` | Instructions for Claude Code, the AI tool used to build this. Worth a read: `CLAUDE.md` lists the rules the code must keep. |
-| `.github/workflows/` | Automatic checks that run on GitHub. One tests the companion, the other tests and publishes the dashboard. |
+| `.github/` | Automatic jobs that run on GitHub. One tests the companion, one tags its versions, and one tests and publishes the dashboard. |
 | `docs/` | The dashboard's guide and picture. |
 | `server.mjs`, `lib/`, `public/`, `test/` | The dashboard's server, logic, page and tests. |
 | `research/`, `training/`, `scripts/` | The dashboard's model training and helper scripts. |

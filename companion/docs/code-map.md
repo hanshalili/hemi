@@ -148,6 +148,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | File | What it is |
 | --- | --- |
 | `CHANGELOG.md` | Every version of Hemi and what changed in it, with how version numbers work. |
+| `versions.tsv` | Each version and the exact state of the code it bookmarks. GitHub reads it to make the tags and release pages. |
 | `pyproject.toml`, `uv.lock` | The Python program's settings and the exact versions of what it depends on. |
 | `wrangler.jsonc` | Tells Cloudflare which folder is the website. |
 | `Hemi.command` | Double-click on a Mac to start Hemi's site there. |
