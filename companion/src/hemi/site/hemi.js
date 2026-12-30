@@ -120,13 +120,32 @@ function drawBusy() {
   }, 2200);
 }
 
+// One shape changing into another: the circle, the typing box and the transcript box share
+// a view-transition name, so the browser draws the change. Without that feature, with
+// reduced motion, or when nothing changes shape, the change is immediate.
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+function morph(change, moving = true) {
+  const root = document.documentElement;
+  // A change that arrives while another is still being drawn just happens.
+  if (!moving || !document.startViewTransition || still.matches || root.classList.contains("morphing")) return change();
+  root.classList.add("morphing");
+  const drawn = document.startViewTransition(change);
+  drawn.ready.catch(() => {});
+  drawn.finished.finally(() => root.classList.remove("morphing"));
+}
+
 function setState(state) {
   // A soft chime says that listening has started, and a quieter one that it has stopped.
   const was = app.dataset.state;
   if (state === "listening" && was !== "listening") chime("listen");
   if (state === "idle" && was === "listening") chime("off");
-  app.dataset.state = state;
   const listening = state === "listening";
+  // On the opening screen the circle turns into the transcript box as soon as Hemi starts
+  // getting ready, and back if listening stops before anything was heard.
+  // The state itself changes at once; only the drawing waits for the change of shape, and
+  // it reads the state as it is by then, so two quick changes cannot land out of order.
+  app.dataset.state = state;
+  morph(drawHearing, hearingWanted(state) !== !$("hearing").hidden);
   $("status-text").textContent =
     { idle: "Not listening", starting: "Waking up", listening: "Listening" }[state];
   const does = listening ? "Stop listening" : state === "starting" ? "Hemi is getting ready" : "Start listening";
@@ -153,8 +172,30 @@ function tell(text, notice = false, brief = false) {
   if (text && brief) fading = setTimeout(() => tell(""), 2500);
 }
 
+// The transcript box on the opening screen: what Hemi is doing, and the words it is in the
+// middle of hearing. The first finished line opens the conversation itself.
+const HEARING = {
+  starting: "Getting ready. The first time, Hemi downloads its speech model, which can take a minute.",
+  listening: "Listening. Start talking and the words appear here.",
+};
+const hearingWanted = (state) => state !== "idle" && !stream.classList.contains("has-turns");
+function drawHearing() {
+  const state = app.dataset.state;
+  const on = hearingWanted(state);
+  $("hearing").hidden = !on;
+  app.classList.toggle("is-hearing", on);
+  $("hearing-state").textContent = HEARING[state] ?? "";
+  $("hearing-stop").hidden = state !== "listening";
+  if (!on) $("hearing-words").textContent = "";
+}
+$("hearing-stop").addEventListener("click", () => mic.click());
+
 function showPreview(text) {
-  const here = text && shown === live;
+  if (!$("hearing").hidden) {
+    $("hearing-words").textContent = text ? `${text} …` : "";
+    if (text) $("hearing-state").textContent = "Hearing speech.";
+  }
+  const here = text && shown && shown === live;
   preview.textContent = here ? `${text} …` : "";
   preview.hidden = !here;
   if (here) stayAtBottom(true);
@@ -916,6 +957,7 @@ function drawComposer() {
   const slim = how !== "build" && turns;
   // On the opening screen the typing box stays away until Chat is pressed.
   app.classList.toggle("is-home", !turns && !chatOpen);
+  drawHearing();
   // Chat was pressed and nothing has been said yet: the box stands where the circle was.
   app.classList.toggle("is-fresh", !turns && chatOpen);
   $("composer").classList.toggle("is-slim", slim);
@@ -1316,18 +1358,13 @@ $("talk").addEventListener("click", notConnected);
 // Chat turns the circle into the typing box, and putting the empty box away turns it back.
 // Both carry the same view-transition name, so the browser draws one shape changing into
 // the other. Without that feature, or with reduced motion, the change is immediate.
-const still = matchMedia("(prefers-reduced-motion: reduce)");
 function openChat(open) {
   if (chatOpen === open) return;
-  const change = () => {
+  morph(() => {
     chatOpen = open;
     drawComposer();
     if (open) ask.focus();
-  };
-  if (!document.startViewTransition || still.matches) return change();
-  const root = document.documentElement;
-  root.classList.add("morphing");
-  document.startViewTransition(change).finished.finally(() => root.classList.remove("morphing"));
+  });
 }
 $("chat-big").addEventListener("click", () => openChat(true));
 function putAway() {
