@@ -2,11 +2,11 @@
    The colours and type are the Hemi dashboard's: one dark theme, greys and the system font.
    Red is used only to say "listening". */
 :root {
-  --paper: #212121;
-  --side: #171717;
-  --raised: #262626;
-  --hover: #303030;
-  --line: #383838;
+  --paper: #000000;
+  --side: #0c0c0c;
+  --raised: #171717;
+  --hover: #262626;
+  --line: #2e2e2e;
   --ink: #f0f0f0;
   --soft: #ababab;
   --head: #000000;
@@ -191,6 +191,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   padding-top: calc(var(--face-top) - var(--topbar) - 0.5rem);
   text-align: center;
 }
+.welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
 .welcome h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.02em; text-wrap: balance; }
 .welcome p { color: var(--soft); max-width: 26rem; }
 .has-turns .welcome { display: none; }
