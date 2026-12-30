@@ -66,6 +66,13 @@ window.hemiDemo = {
 """
 
 
+def start(page: Page, press: str = "#mic") -> None:
+    """Presses a listen button. Only the very first time is there a reminder to answer."""
+    page.click(press)
+    if page.locator("#first-listen").is_visible():
+        page.click("#first-yes")
+
+
 def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
@@ -239,7 +246,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#model-menu")).to_be_hidden()
     expect(page.locator("#model-button")).to_have_text("Zeus High")
     page.click("#mode-button")
-    expect(page.locator("#mode-menu")).to_contain_text("asks whether everyone agreed")
+    expect(page.locator("#mode-menu")).to_contain_text("says out loud when it starts listening")
     page.click("#mode-menu >> text=Auto")
     page.mouse.click(700, 300)
     expect(page.locator("#mode-menu")).to_be_hidden()
@@ -327,9 +334,18 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         " OscillatorNode.prototype.start = function (...when) {"
         " window.tones += 1; return start.apply(this, when); }; 0"
     )
+    # The first press reminds the owner once to tell people. After that one press starts it,
+    # with no question: Hemi's sound and its spoken line are how everyone nearby knows.
+    page.evaluate("window.spoken = []; speechSynthesis.speak = (line) => spoken.push(line.text); 0")
     page.click("#mic")
-    page.click("#agree-yes")
+    expect(page.locator("#first-listen")).to_contain_text("says out loud that it is listening")
+    page.click("#first-yes")
+    page.wait_for_function("JSON.parse(localStorage.getItem('hemi.choices') ?? '{}').told")
+    expect(page.locator("#hearing-state")).to_contain_text("Hemi's listening. Say stop")
     page.wait_for_function("window.tones === 4")
+    # Hemi's own voice is kept out of the transcript.
+    page.evaluate("hear('a', 0, 'Hey Hemi is listening say stop if you would rather not')")
+    expect(page.locator("#conversations button")).to_have_count(0)
     expect(page.locator("#status-text")).to_have_text("Listening")
     page.evaluate("hear('a', 1, 'we keep forgetting whose turn it is to bring snacks')")
     page.evaluate("hear('a', 2, 'so a snack wrote a app')")
@@ -470,12 +486,21 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # The chat has no title or label of its own: the name is beside the face in the top bar.
     expect(page.locator(".bar")).to_be_hidden()
 
-    # A link for a shortcut opens ready to listen, and still asks first.
+    # A link for a shortcut opens ready to listen, and asks for the one press a browser needs.
     page.goto(address + "app.html?listen")
-    expect(page.locator("#agree")).to_be_visible()
+    expect(page.locator("#first-listen")).to_be_visible()
     expect(page.locator("#status-text")).to_have_text("Not listening")
     shot("4-listen-link")
-    page.click("#agree-yes")
+    page.click("#first-yes")
+    expect(page.locator("#status-text")).to_have_text("Listening")
+    # Anyone nearby can stop it by saying so, and the next start is one press with no question.
+    page.evaluate("hear('s', 1, 'Hemi, stop listening.')")
+    expect(page.locator("#status-text")).to_have_text("Not listening")
+    expect(page.locator("#alert")).to_contain_text("Someone said stop")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#mic")
+    expect(page.locator("#first-listen")).to_be_hidden()
+    expect(page.locator("#agree")).to_be_hidden()
     expect(page.locator("#status-text")).to_have_text("Listening")
 
     # After a session, Hemi offers to remember a person it told apart, and only offers: the
@@ -569,12 +594,11 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#side")).not_to_be_in_viewport()
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
-    page.click("#listen-big")
-    page.click("#agree-yes")
+    start(page, "#listen-big")
     # The circle turns into the recording indicator, which is also how to stop. Hemi's face
     # turns into the line between two windows: the transcript above, and what Hemi works out
     # below. Until the first line is finished the transcript window says what is going on.
-    expect(page.locator("#hearing-state")).to_have_text("Listening")
+    expect(page.locator("#hearing-state")).to_have_text(re.compile("listening", re.I))
     expect(page.locator("#orb")).to_be_hidden()
     expect(page.locator("#welcome")).to_be_hidden()
     # The control is one large record button: a ring round a red square, pressed to stop.
@@ -608,8 +632,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#hearing")).to_be_hidden()
     expect(page.locator("#divide")).to_be_hidden()
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    page.click("#listen-big")
-    page.click("#agree-yes")
+    start(page, "#listen-big")
     expect(page.locator("#hearing")).to_be_visible()
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")

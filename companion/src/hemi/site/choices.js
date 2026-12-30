@@ -20,8 +20,8 @@ export const EFFORTS = [
   { id: "max", name: "Max" },
 ];
 
-// Neither mode changes the question Hemi asks before it listens: whether everyone agreed.
-export const MODE_NOTE = "Either way, Hemi asks whether everyone agreed before it listens.";
+// Neither mode changes how listening starts: with a sound and a line said out loud.
+export const MODE_NOTE = "Either way, Hemi says out loud when it starts listening.";
 export const MODES = [
   { id: "manual", name: "Manual", about: "Hemi asks before it does something new." },
   { id: "auto", name: "Auto", about: "Hemi goes ahead on its own and stops to ask if something looks unsafe." },
@@ -42,7 +42,7 @@ export const PARTNERS = [
 ];
 
 const KEY = "hemi.choices";
-const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", pinned: [] };
+const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", pinned: [], told: false };
 const known = (list, id, otherwise) => (list.some((one) => one.id === id) ? id : otherwise);
 
 // The choices are settings, never words anyone said, so they may stay on the device.
@@ -59,6 +59,8 @@ export function readChoices(storage) {
     mode: known(MODES, kept.mode, FIRST.mode),
     partner: known(PARTNERS, kept.partner, FIRST.partner),
     pinned: Array.isArray(kept.pinned) ? kept.pinned.filter((title) => typeof title === "string") : [],
+    // Whether the first-time reminder to tell the people nearby has been shown.
+    told: kept.told === true,
   };
 }
 

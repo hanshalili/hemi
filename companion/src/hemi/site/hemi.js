@@ -182,12 +182,15 @@ const HEARING_HINT = {
   listening: "Start talking and the words appear here.",
 };
 const hearingWanted = (state) => state !== "idle";
+const SPOKEN = "Hey, Hemi's listening. Say stop if you'd rather not.";
+let spokeAt = 0;
+let saying = false;
 function drawHearing() {
   const state = app.dataset.state;
   const on = hearingWanted(state);
   $("hearing").hidden = !on;
   app.classList.toggle("is-hearing", on);
-  $("hearing-state").textContent = HEARING[state] ?? "";
+  $("hearing-state").textContent = saying && state !== "idle" ? SPOKEN : (HEARING[state] ?? "");
   $("hearing-stop").disabled = state !== "listening";
   // Until the first line is finished, the transcript window says what is going on.
   const empty = on && !stream.classList.contains("has-turns");
@@ -632,6 +635,13 @@ function addLine(conversation, line) {
 }
 
 function hear(message) {
+  // Stop is looked for first: it must work even in the seconds after Hemi spoke.
+  if (SAID_STOP.test(message.text.trim()) && app.dataset.state === "listening") {
+    hemi.stop().catch(() => tell(noAnswer));
+    tell("Someone said stop, so Hemi stopped listening.", true);
+  } else if (ownVoice(message.text)) {
+    return;
+  }
   if (!live || message.conversation !== liveKey) {
     live = startConversation(new Date(message.at));
     liveKey = message.conversation;
@@ -962,20 +972,76 @@ mic.addEventListener("click", () => {
   if (app.dataset.state === "listening") {
     hemi.stop().catch(() => tell(noAnswer));
   } else {
-    agree.showModal();
+    begin();
   }
 });
 
-agree.addEventListener("close", () => {
-  if (agree.returnValue !== "yes") return;
-  agree.returnValue = "";
+// Listening starts on one press. Hemi does not put a question on the screen each time: it
+// makes its sound and says out loud that it is listening, so everyone nearby hears it and can
+// say no. Two things still ask first, because more than hearing happens: sound going to the
+// cloud, and words being kept. The very first time, the owner is reminded once to tell people.
+const firstListen = $("first-listen");
+function begin(pressed = true) {
+  if (usesCloud() || library.keeping) return agree.showModal();
+  // Without a press the browser will not open the microphone or speak, so a link asks for one.
+  if (!choices.told || !pressed) return firstListen.showModal();
+  startNow();
+}
+function startNow() {
   setState("starting");
   unlockChimes();
+  announce();
   hemi.start().catch(() => {
     setState("idle");
     tell(noAnswer);
   });
+}
+agree.addEventListener("close", () => {
+  if (agree.returnValue !== "yes") return;
+  agree.returnValue = "";
+  startNow();
 });
+firstListen.addEventListener("close", () => {
+  if (firstListen.returnValue !== "yes") return;
+  firstListen.returnValue = "";
+  choices.told = true;
+  saveChoices(localStorage, choices);
+  startNow();
+});
+
+// The line Hemi says when it starts. Only a voice that lives on this device says it, so the
+// words go nowhere; without one the line is shown instead. It is said at the press, which
+// phones require, and Hemi's own voice is kept out of the transcript.
+const wordsOf = (text) => text.toLowerCase().replace(/[^a-z' ]/g, "").split(/\s+/).filter(Boolean);
+function announce() {
+  spokeAt = Date.now();
+  // The same words are written under the record button while they are said.
+  saying = true;
+  setTimeout(() => { saying = false; drawHearing(); }, 6000);
+  try {
+    const voice = speechSynthesis.getVoices().find((one) => one.localService && one.lang.startsWith("en"));
+    if (!voice) return;
+    const line = new SpeechSynthesisUtterance(SPOKEN);
+    line.voice = voice;
+    line.lang = voice.lang;
+    line.volume = 0.9;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(line);
+  } catch {
+    // No speech on this device: the line stays on the screen.
+  }
+}
+// A heard line that is Hemi's own voice: soon after it spoke, and mostly its own words.
+function ownVoice(text) {
+  if (Date.now() - spokeAt > 12000) return false;
+  const said = wordsOf(text);
+  // The ears may write the short forms out in full.
+  const own = new Set([...wordsOf(SPOKEN), "hemi", "is", "you", "would"]);
+  return said.length > 0 && said.filter((word) => own.has(word)).length >= said.length * 0.7;
+}
+// Anyone nearby can end the listening by saying so. This is the one thing overheard speech
+// may do, because it only ever makes Hemi hear less.
+const SAID_STOP = /^(hey |ok |okay )?(hemi[,.]? )?(please )?stop( listening| recording| it)?( please)?( hemi)?[.!]*$/i;
 
 // Typing: a note or pasted conversation to add, and on the Mac a conversation to build from
 
@@ -1434,7 +1500,7 @@ function drawProjectMenu() {
   fresh.addEventListener("click", () => {
     closeMenus();
     showRoom(chat);
-    tell("A session starts when Hemi listens. Press the microphone when everyone has agreed.", true);
+    tell("A session starts when Hemi listens. Press the microphone, and Hemi says out loud that it has started.", true);
   });
   panel.replaceChildren(search, rows, element("hr"), fresh);
 }
@@ -1519,8 +1585,8 @@ drawKeeping();
 show(null);
 
 // A link that ends in ?listen opens ready to listen, so a shortcut can lead straight here,
-// such as one on an iPhone's Action button. It still asks whether everyone agreed, and the
-// tap on that answer is also what lets the browser open the microphone.
+// such as one on an iPhone's Action button. It asks for one press first, which is also what
+// lets the browser open the microphone and speak.
 // The front page can also link straight to the voices Hemi knows, with app#voices.
 if (location.hash === "#voices" && !voices.hidden) {
   history.replaceState(null, "", location.pathname);
@@ -1528,7 +1594,7 @@ if (location.hash === "#voices" && !voices.hidden) {
 }
 if (new URLSearchParams(location.search).has("listen")) {
   history.replaceState(null, "", location.pathname);
-  agree.showModal();
+  begin(false);
 }
 
 hemi.connect(receive, () => {
