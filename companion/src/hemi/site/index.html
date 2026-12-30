@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#212121">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="Meet Hemi, the one that listens to the whole group. It writes down what everyone says and turns the ideas into something you can build.">
 <title>Hemi</title>
 <link rel="icon" href="hemi-icon.png" type="image/png" sizes="64x64">
@@ -25,8 +25,11 @@
 </header>
 
 <main>
-  <section class="screen screen-hello" id="hello">
-    <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+  <section class="screen" id="hello">
+    <div class="scene scene-face" data-state="listening" aria-hidden="true">
+      <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+      <svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+    </div>
     <div class="say">
       <h1>The one that listens to the whole group</h1>
       <p>Meet Hemi. It sits with your group, writes down what everyone says, and turns the ideas into something you can build.</p>
