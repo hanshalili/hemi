@@ -88,21 +88,7 @@
 
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
-        <div class="orb center-face" id="orb">
-          <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false">
-            <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
-            <svg class="orb-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
-            <span id="listen-big-label">Listen</span>
-          </button>
-          <button class="orb-button orb-talk" id="talk-big" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10h-8l-4 3.5v-3.5H5z"/></svg>
-            <span>Conversation</span>
-          </button>
-          <button class="orb-button orb-chat" id="chat-big" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h14M5 12h14M5 16.5h8"/></svg>
-            <span>Chat</span>
-          </button>
-        </div>
+        <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
         <h1>Ready when everyone is.</h1>
       </div>
       <div class="turns-home" id="turns-home"></div>
@@ -111,6 +97,18 @@
 
     <footer class="dock">
       <p class="alert" id="alert" role="alert" hidden></p>
+      <div class="orb" id="orb">
+        <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false" aria-label="Listen" title="Listen">
+          <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+          <svg class="orb-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+        </button>
+        <button class="orb-button orb-talk" id="talk-big" type="button" aria-label="Conversation" title="Conversation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
+        </button>
+        <button class="orb-button orb-chat" id="chat-big" type="button" aria-label="Chat" title="Chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10h-8l-4 3.5v-3.5H5zM8.5 9h7M8.5 12h4"/></svg>
+        </button>
+      </div>
       <form class="composer" id="composer">
         <label class="visually-hidden" for="ask">A conversation to build from</label>
         <textarea id="ask" rows="2" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
@@ -123,12 +121,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
           </button>
           <button class="mic" id="mic" type="button" aria-pressed="false" aria-label="Start listening" title="Start listening">
-            <svg class="mic-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
+            <svg class="mic-start" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
             <svg class="mic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
             <span id="mic-label">Stop</span>
           </button>
           <button class="icon-button talk" id="talk" type="button" aria-label="Conversation mode" title="Conversation mode">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10h-8l-4 3.5v-3.5H5z"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
           </button>
         </div>
       </form>
