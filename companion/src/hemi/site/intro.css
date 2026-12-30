@@ -232,6 +232,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .facts li + li { border-top: 1px solid var(--line); margin-top: 1rem; }
   .scrolly-pin { grid-template-columns: 1fr; gap: 1rem; padding: 4.5rem var(--gutter) 1.5rem; align-content: center; }
   .scrolly .model { --mm: calc(min(38vh, 20rem) / 190); }
+  .is-live .step-tabs { align-self: center; justify-content: center; }
   .step-tabs button { padding: 0.5rem 0.7rem; font-size: 0.72rem; }
   .parts { grid-template-columns: 1fr; }
   .parts-view { max-width: 18rem; justify-self: center; }
