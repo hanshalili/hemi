@@ -4,7 +4,7 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
-import { HEMI_EXAMPLE, KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf } from "./projects.js";
+import { HEMI_EXAMPLE, KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
 import { EFFORTS, EFFORT_NOTE, MODELS, MODES, MODE_NOTE, NOT_CONNECTED_YET, nameOfChoice, readChoices, saveChoices } from "./choices.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
@@ -369,11 +369,9 @@ function drawSide() {
     const button = element("button");
     button.type = "button";
     button.title = `${KINDS[project.kind].name}, ${project.status.toLowerCase()}`;
-    button.append(
-      icon(KINDS[project.kind].icon),
-      element("span", "", project.title),
-      element("small", project.status === "Needs you" ? "needs-you" : "", project.status === "Needs you" ? "Needs you" : project.tag.replace("Version ", "v")),
-    );
+    const sign = icon(KINDS[project.kind].icon);
+    sign.style.color = tintOf(project.title);
+    button.append(sign, element("span", "", project.title));
     if (project === room) button.setAttribute("aria-current", "true");
     button.addEventListener("click", () => {
       showRoom(project);
@@ -1093,7 +1091,9 @@ function drawProjectMenu() {
       const line = element("div", "menu-line");
       const open = element("button", "menu-item");
       open.type = "button";
-      open.append(icon(KINDS[project.kind].icon), element("b", "", project.title), element("small", "tag", "Example"));
+      const sign = icon(KINDS[project.kind].icon);
+      sign.style.color = tintOf(project.title);
+      open.append(sign, element("b", "", project.title), element("small", "tag", "Example"));
       if (project === room) open.setAttribute("aria-current", "true");
       open.addEventListener("click", () => {
         closeMenus();

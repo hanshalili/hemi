@@ -202,6 +202,12 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         "[...document.querySelectorAll('#projects path')].map((path) => path.getAttribute('d'))"
     )
     assert len(set(icons)) == 3, icons
+    # A row is only the icon and the name, and each icon has its own quiet tint.
+    expect(page.locator("#projects small")).to_have_count(0)
+    tints = page.evaluate(
+        "[...document.querySelectorAll('#projects svg')].map((it) => it.style.color)"
+    )
+    assert len(set(tints)) == 3 and all(tints), tints
     projects.nth(2).click()
     expect(page.locator("#title")).to_have_text("Quiz night")
     expect(page.locator("#title-tag")).to_have_text("Version 4")
