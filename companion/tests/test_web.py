@@ -230,6 +230,7 @@ def test_the_page_carries_its_key_and_loads_nothing_from_elsewhere(served: Site)
         "/library.js",
         "/projects.js",
         "/choices.js",
+        "/chime.js",
     )
     files = (*files, "/hemi.svg", "/hemi-icon.png")
     for path in (*files, "/hemi-touch.png"):
