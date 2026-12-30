@@ -64,7 +64,7 @@
 				4845000D0000000000000000 /* Sources */,
 				484500080000000000000000 /* Frameworks */,
 				4845000E0000000000000000 /* Resources */,
-				4845000F0000000000000000 /* Put the models inside the app */,
+				484500200000000000000000 /* Put the models inside the app */,
 			);
 			buildRules = (
 			);
@@ -131,7 +131,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		4845000F0000000000000000 /* Put the models inside the app */ = {
+		484500200000000000000000 /* Put the models inside the app */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
