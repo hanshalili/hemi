@@ -8,24 +8,13 @@
   display: block; height: auto;
   background: var(--paper);
 }
-html:has(.intro) { height: auto; scroll-behavior: smooth; }
-.intro a { color: inherit; text-decoration: none; }
+html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: var(--topbar); }
+.intro main a, .intro .foot a { color: inherit; text-decoration: none; }
 
-/* The bar on top */
-.top {
-  position: fixed; inset: 0 0 auto 0; z-index: 2;
-  display: flex; align-items: center; gap: 2.5rem;
-  padding: 1rem var(--gutter);
-  background: linear-gradient(#000c, #0000);
-}
-.top-links { display: flex; gap: 1.75rem; }
-.top-links a, .foot, .tag, .cta {
+/* The bar on top is shared with the app and lives in bar.css. */
+.foot, .tag, .cta {
   font-size: 0.78rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
 }
-.top-links a { padding: 0.35rem 0; border-bottom: 1px solid transparent; }
-.top-links a:hover, .top-links a[aria-current="page"] { border-color: var(--ink); }
-.top-links a[aria-current="page"] { color: var(--ink); }
-.top .cta { margin-left: auto; }
 
 /* One screen, one message */
 .screen {
@@ -53,7 +42,6 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; }
   transition: background 0.25s, color 0.25s;
 }
 .cta:hover, .cta:focus-visible { background: var(--ink); color: var(--paper); }
-.cta-small { margin-top: 0; padding: 0.55rem 1.1rem; border-width: 1px; }
 
 /* The pictures behind the words */
 .scene { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
@@ -227,9 +215,6 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; }
 .glance-foot a { color: var(--ink); text-underline-offset: 0.2em; }
 
 @media (max-width: 760px) {
-  .top-links { gap: 0.9rem; margin-left: auto; }
-  .top-links a { font-size: 0.66rem; letter-spacing: 0.1em; }
-  .top .cta-small { display: none; }
   .glance { grid-template-columns: 1fr; }
   .glance-battery, .glance-stats div { padding: 1.5rem 1.25rem; }
   .screen { padding-top: 5rem; }
