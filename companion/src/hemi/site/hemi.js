@@ -5,6 +5,7 @@
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
 import { HEMI_EXAMPLE, KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf } from "./projects.js";
+import { EFFORTS, EFFORT_NOTE, MODELS, MODES, MODE_NOTE, NOT_CONNECTED_YET, nameOfChoice, readChoices, saveChoices } from "./choices.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -363,7 +364,7 @@ function drawSide() {
     return item;
   }));
   $("clear").toggleAttribute("aria-current", room === chat);
-  $("project-pick").value = projects.includes(room) ? String(projects.indexOf(room)) : "";
+  $("project-name").textContent = projects.includes(room) ? room.title : "Project";
   $("projects").replaceChildren(...projects.map((project) => {
     const button = element("button");
     button.type = "button";
@@ -781,6 +782,14 @@ function drawComposer() {
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
     preview: room === chat ? "Message Hemi. A preview: it is not connected yet." : "Ask for a change. A preview: it is not connected yet.",
   }[how];
+  // Once there is something on screen to answer, the box is one slim line that says Reply,
+  // with a small reminder under it in place of the project menu.
+  const slim = how !== "build" && stream.classList.contains("has-turns");
+  $("composer").classList.toggle("is-slim", slim);
+  $("project-button").hidden = slim;
+  $("dock-ai").hidden = !slim;
+  ask.rows = slim ? 1 : 2;
+  if (slim) ask.placeholder = "Reply";
   const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
   ask.labels[0].textContent = label;
   send.setAttribute("aria-label", label);
@@ -938,6 +947,7 @@ $("composer").addEventListener("submit", (event) => {
     sayInRoom(room, { from: "hemi", text: NOT_CONNECTED });
     stream.classList.add("has-turns");
     stream.scrollTop = stream.scrollHeight;
+    drawComposer();
   }
   ask.value = "";
   fitAsk();
@@ -975,10 +985,163 @@ function newConversation() {
 $("new").addEventListener("click", newConversation);
 $("plus").addEventListener("click", newConversation);
 
-// The small picker under the typing box: the chat with Hemi, or one of the projects.
-const pick = $("project-pick");
-pick.append(new Option("Project", ""), ...projects.map((project, at) => new Option(`${project.title} (example)`, String(at))));
-pick.addEventListener("change", () => showRoom(pick.value === "" ? chat : projects[Number(pick.value)]));
+// The menus under the typing box: the project, the model with its effort, and how freely
+// Hemi may act. They are a layout for now: nothing is connected, and each menu says so.
+const choices = readChoices(localStorage);
+const closers = [];
+function closeMenus() {
+  for (const close of closers) close();
+}
+function makeMenu(button, panel, draw) {
+  button.setAttribute("aria-haspopup", "true");
+  button.setAttribute("aria-expanded", "false");
+  closers.push(() => {
+    panel.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+  });
+  button.addEventListener("click", () => {
+    const opening = panel.hidden;
+    closeMenus();
+    if (!opening) return;
+    draw();
+    panel.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    panel.querySelector("input, button")?.focus();
+  });
+}
+document.addEventListener("click", (event) => {
+  // A menu redraws itself when something in it is picked, so ask where the click went, not
+  // where the pressed button is now.
+  if (!event.composedPath().includes($("dock-row"))) closeMenus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeMenus();
+});
+const TICK = "M5 12.5l4.5 4.5L19 7.5";
+function menuItem(name, about, chosen, act) {
+  const button = element("button", "menu-item");
+  button.type = "button";
+  const words = element("span", "menu-words");
+  words.append(element("b", "", name));
+  if (about) words.append(element("small", "", about));
+  button.append(words);
+  if (chosen) {
+    button.append(icon(TICK));
+    button.setAttribute("aria-current", "true");
+  }
+  button.addEventListener("click", act);
+  return button;
+}
+function choose(what, id, redraw) {
+  choices[what] = id;
+  saveChoices(localStorage, choices);
+  drawChoices();
+  redraw();
+}
+function drawChoices() {
+  $("model-name").textContent = nameOfChoice(MODELS, choices.model);
+  $("effort-name").textContent = nameOfChoice(EFFORTS, choices.effort);
+  $("mode-name").textContent = nameOfChoice(MODES, choices.mode);
+}
+
+let effortOpen = false;
+function drawModelMenu() {
+  const panel = $("model-menu");
+  const effort = element("button", "menu-item menu-more");
+  effort.type = "button";
+  effort.setAttribute("aria-expanded", String(effortOpen));
+  effort.append(element("b", "", "Effort"), element("small", "", nameOfChoice(EFFORTS, choices.effort)), icon(effortOpen ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5"));
+  effort.addEventListener("click", () => {
+    effortOpen = !effortOpen;
+    drawModelMenu();
+  });
+  const levels = element("div", "menu-levels");
+  levels.hidden = !effortOpen;
+  levels.append(element("p", "menu-note", EFFORT_NOTE), ...EFFORTS.map((level) => {
+    const item = menuItem(level.name, "", level.id === choices.effort, () => choose("effort", level.id, drawModelMenu));
+    if (level.tag) item.querySelector(".menu-words").append(element("small", "tag", level.tag));
+    return item;
+  }));
+  panel.replaceChildren(
+    element("p", "menu-note", NOT_CONNECTED_YET),
+    ...MODELS.map((model) => menuItem(model.name, model.about, model.id === choices.model, () => choose("model", model.id, drawModelMenu))),
+    element("hr"), effort, levels,
+  );
+}
+function drawModeMenu() {
+  $("mode-menu").replaceChildren(
+    element("p", "menu-title", "How Hemi acts"),
+    ...MODES.map((mode) => menuItem(mode.name, mode.about, mode.id === choices.mode, () => choose("mode", mode.id, drawModeMenu))),
+    element("p", "menu-note", `${MODE_NOTE} ${NOT_CONNECTED_YET}`),
+  );
+}
+
+// Projects: a search box, the pinned ones, the rest, and a way to start one. The projects
+// are examples until building is connected, and the menu says so on each.
+let projectSearch = "";
+function drawProjectMenu() {
+  const panel = $("project-menu");
+  const search = element("input", "field search");
+  search.type = "search";
+  search.placeholder = "Search projects";
+  search.setAttribute("aria-label", "Search projects");
+  search.value = projectSearch;
+  const rows = element("div", "menu-rows");
+  const fill = () => {
+    const found = projects.filter((project) => project.title.toLowerCase().includes(projectSearch.trim().toLowerCase()));
+    const row = (project) => {
+      const line = element("div", "menu-line");
+      const open = element("button", "menu-item");
+      open.type = "button";
+      open.append(icon(KINDS[project.kind].icon), element("b", "", project.title), element("small", "tag", "Example"));
+      if (project === room) open.setAttribute("aria-current", "true");
+      open.addEventListener("click", () => {
+        closeMenus();
+        showRoom(project);
+      });
+      const pinned = choices.pinned.includes(project.title);
+      const pin = element("button", "icon-button mini");
+      pin.type = "button";
+      pin.setAttribute("aria-label", pinned ? `Unpin ${project.title}` : `Pin ${project.title}`);
+      pin.setAttribute("aria-pressed", String(pinned));
+      pin.title = pinned ? "Unpin" : "Pin";
+      pin.append(icon("M9 4h6l-1 6 3 3H7l3-3zM12 13v7"));
+      pin.addEventListener("click", () => {
+        choices.pinned = pinned ? choices.pinned.filter((title) => title !== project.title) : [...choices.pinned, project.title];
+        saveChoices(localStorage, choices);
+        fill();
+      });
+      line.append(open, pin);
+      return line;
+    };
+    const pinned = found.filter((project) => choices.pinned.includes(project.title));
+    const rest = found.filter((project) => !choices.pinned.includes(project.title));
+    rows.replaceChildren();
+    if (pinned.length) rows.append(element("p", "menu-title", "Pinned"), ...pinned.map(row));
+    if (pinned.length && rest.length) rows.append(element("hr"));
+    rows.append(...rest.map(row));
+    if (!found.length) rows.append(element("p", "menu-note", "No project has that name."));
+  };
+  search.addEventListener("input", () => {
+    projectSearch = search.value;
+    fill();
+  });
+  fill();
+  const fresh = element("button", "menu-item");
+  fresh.type = "button";
+  fresh.append(icon("M12 5v14M5 12h14"), element("b", "", "New project"));
+  fresh.addEventListener("click", () => {
+    closeMenus();
+    showRoom(chat);
+    tell("A project starts from what Hemi hears or what you ask it. Building is not connected yet.", true);
+    ask.focus();
+  });
+  panel.replaceChildren(search, rows, element("hr"), fresh);
+}
+makeMenu($("project-button"), $("project-menu"), drawProjectMenu);
+makeMenu($("model-button"), $("model-menu"), drawModelMenu);
+makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
+drawChoices();
 
 let exampleShown = false;
 $("example-chat").addEventListener("click", () => {
