@@ -1,0 +1,6 @@
+# Xcode and Swift leftovers that belong to one machine
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.swiftpm/
