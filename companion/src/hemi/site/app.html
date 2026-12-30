@@ -96,22 +96,23 @@
       </div>
       <span class="visually-hidden" id="status" role="status"><span id="status-text">Not listening</span></span>
     </header>
-    <div class="views" id="views" role="tablist" aria-label="What to look at" hidden>
-      <button class="view" id="view-words" type="button" role="tab" data-view="words">Transcript</button>
-      <button class="view" id="view-work" type="button" role="tab" data-view="work">Working out <small id="work-count"></small></button>
-      <button class="view" id="view-sketch" type="button" role="tab" data-view="sketch">First version <small id="sketch-count"></small></button>
-    </div>
 
+    <div class="split" id="split">
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
         <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
         <h1 aria-live="polite">Ready when everyone is.</h1>
       </div>
       <div class="turns-home" id="turns-home"></div>
-      <section class="work" id="work" aria-labelledby="view-work" hidden></section>
-      <section class="work" id="sketch" aria-labelledby="view-sketch" hidden></section>
+      <p class="pane-hint" id="words-hint" hidden></p>
       <p class="preview" id="preview" hidden></p>
     </section>
+    <i class="divide" id="divide" hidden></i>
+    <aside class="pane-work" id="pane-work" aria-label="What Hemi works out" hidden>
+      <section class="work" id="work"></section>
+      <section class="work" id="sketch"></section>
+    </aside>
+    </div>
 
     <footer class="dock">
       <p class="alert" id="alert" role="alert" hidden></p>
@@ -128,9 +129,9 @@
         </button>
       </div>
       <div class="hearing" id="hearing" role="status" hidden>
-        <p class="hearing-state"><i class="hearing-dot"></i> <span id="hearing-state"></span></p>
-        <p class="hearing-words" id="hearing-words"></p>
-        <button class="button button-small" id="hearing-stop" type="button">Stop</button>
+        <i class="hearing-dot"></i>
+        <span id="hearing-state"></span>
+        <button class="hearing-stop" id="hearing-stop" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg> Stop</button>
       </div>
       <form class="composer" id="composer">
         <label class="visually-hidden" for="ask">A conversation to build from</label>

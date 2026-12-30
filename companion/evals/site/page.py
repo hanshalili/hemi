@@ -384,7 +384,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
 
     # Nothing was kept, because nobody chose that.
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
-    page.click("#mic")
+    page.click("#hearing-stop")
     expect(page.locator("#status-text")).to_have_text("Not listening")
 
     # Keeping is a choice, and it covers only conversations that start afterwards.
@@ -395,7 +395,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#agree-text")).to_contain_text("keep the words on this device")
     page.click("#agree-yes")
     page.evaluate("hear('b', 1, 'names first then it goes round in order')")
-    page.click("#mic")
+    page.click("#hearing-stop")
     assert "names first" in page.evaluate("localStorage.getItem('hemi.conversations')")
     assert "Snack rota" not in page.evaluate("localStorage.getItem('hemi.conversations')")
 
@@ -504,36 +504,50 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "0-home.png"))
     page.click("#listen-big")
     page.click("#agree-yes")
-    # The circle turns into a transcript box that says what Hemi is doing, and shows the
-    # words it is in the middle of hearing. The first finished line opens the conversation.
-    expect(page.locator("#hearing")).to_contain_text("Listening. Start talking")
+    # The circle turns into the recording indicator, which is also how to stop. Hemi's face
+    # turns into the line between two windows: the transcript above, and what Hemi works out
+    # below. Until the first line is finished the transcript window says what is going on.
+    expect(page.locator("#hearing")).to_contain_text("Listening")
     expect(page.locator("#orb")).to_be_hidden()
+    expect(page.locator("#welcome")).to_be_hidden()
     expect(page.locator("#hearing-stop")).to_be_in_viewport()
-    assert page.evaluate(
-        "getComputedStyle(document.getElementById('hearing')).viewTransitionName"
-    ) == ("chat-box")
+    names = page.evaluate(
+        "['hearing', 'divide'].map((id) =>"
+        " getComputedStyle(document.getElementById(id)).viewTransitionName)"
+    )
+    assert names == ["chat-box", "center-face"], names
+    expect(page.locator("#words-hint")).to_contain_text("Start talking")
+    expect(page.locator("#pane-work")).to_contain_text("What Hemi works out")
     page.evaluate("hemiSay({ type: 'preview', text: 'we keep forgetting' })")
-    expect(page.locator("#hearing-words")).to_have_text("we keep forgetting …")
-    expect(page.locator("#hearing-state")).to_have_text("Hearing speech.")
-    expect(page.locator("#preview")).to_be_hidden()
+    expect(page.locator("#preview")).to_have_text("we keep forgetting …")
+    expect(page.locator("#hearing-state")).to_have_text("Hearing speech")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    words, line, work = (
+        page.locator(it).bounding_box() for it in ("#stream", "#divide", "#pane-work")
+    )
+    assert words and line and work
+    assert words["y"] < line["y"] < work["y"] and line["height"] <= 2, (words, line, work)
+    assert words["height"] > 150 and work["height"] > 150, (words, work)
     if shots:
         page.screenshot(path=str(shots / "0b-hearing.png"))
-    # Stopping before anything was heard turns it back into the circle.
+    # Stopping before anything was heard turns it all back.
     page.click("#hearing-stop")
     expect(page.locator("#orb")).to_be_visible()
+    expect(page.locator("#welcome .center-face")).to_be_visible()
     expect(page.locator("#hearing")).to_be_hidden()
+    expect(page.locator("#divide")).to_be_hidden()
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     page.click("#listen-big")
     page.click("#agree-yes")
     expect(page.locator("#hearing")).to_be_visible()
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
-    expect(page.locator("#hearing")).to_be_hidden()
+    expect(page.locator("#words-hint")).to_be_hidden()
+    expect(page.locator("#hearing-stop")).to_be_in_viewport()
     expect(page.locator("#download")).to_be_in_viewport()
-    # Beside the transcript, Hemi shows what it works out and a first version, live. Plain
-    # rules do it on the device: an idea, someone else backing it, and an open question.
-    for number, (who, words) in enumerate(
+    # Hemi shows what it works out and a first version, live. Plain rules do it on the
+    # device: an idea, someone else backing it, and an open question.
+    for number, (who, said) in enumerate(
         [
             ("Ana", "what if it was an app that picks whose turn it is"),
             ("Ben", "yeah love that"),
@@ -545,33 +559,32 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.evaluate(
             "([number, who, words]) => hemiSay({ type: 'heard', conversation: 'a',"
             " id: `a-${number}`, speaker: who, at: new Date().toISOString(), text: words })",
-            [number, who, words],
+            [number, who, said],
         )
-    expect(page.locator("#work-count")).to_have_text("2")
-    expect(page.locator("#sketch-count")).to_have_text("1")
-    page.click("#view-work")
     expect(page.locator("#work .work-about")).to_contain_text("an app that picks whose turn")
     expect(page.locator("#work .idea.is-agreed")).to_contain_text("Raised by Ana, backed by Ben")
     expect(page.locator("#work .idea.is-open")).to_contain_text("send a reminder")
     expect(page.locator("#work")).to_contain_text("who pays for the snacks?")
     expect(page.locator("#work")).to_contain_text("no AI model")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    if shots:
-        page.screenshot(path=str(shots / "1c-working-out.png"))
-    page.click("#view-sketch")
     expect(page.locator(".sketch-about")).to_contain_text("picks whose turn")
     expect(page.locator(".sketch-rows li")).to_have_count(1)
     expect(page.locator(".sketch-rows li.is-waiting")).to_have_count(1)
     expect(page.locator("#sketch .button")).to_have_text("Hand off to Claude")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     if shots:
-        page.screenshot(path=str(shots / "1d-first-version.png"))
+        page.screenshot(path=str(shots / "1c-two-windows.png"))
     # An idea leads back to its line, and Hand off carries the notes.
-    page.click("#view-work")
     page.click("#work .idea.is-agreed .idea-text")
-    expect(page.locator("#turns-home")).to_be_visible()
+    expect(page.locator(".turn.is-found")).to_be_in_viewport()
     page.click("#hand-off")
     assert "Ideas someone backed:" in page.input_value("#hand-text")
     page.click("#hand >> text=Close")
+    # Stopping leaves the two windows and brings the typing box back.
+    page.click("#hearing-stop")
+    expect(page.locator("#hearing")).to_be_hidden()
+    expect(page.locator("#divide")).to_be_visible()
     expect(page.locator("#mic")).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
     expect(page.locator("#site-links a >> nth=1")).to_be_in_viewport()

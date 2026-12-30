@@ -145,7 +145,7 @@ function setState(state) {
   // The state itself changes at once; only the drawing waits for the change of shape, and
   // it reads the state as it is by then, so two quick changes cannot land out of order.
   app.dataset.state = state;
-  morph(drawHearing, hearingWanted(state) !== !$("hearing").hidden);
+  morph(drawComposer, hearingWanted(state) !== !$("hearing").hidden);
   $("status-text").textContent =
     { idle: "Not listening", starting: "Waking up", listening: "Listening" }[state];
   const does = listening ? "Stop listening" : state === "starting" ? "Hemi is getting ready" : "Start listening";
@@ -174,11 +174,12 @@ function tell(text, notice = false, brief = false) {
 
 // The transcript box on the opening screen: what Hemi is doing, and the words it is in the
 // middle of hearing. The first finished line opens the conversation itself.
-const HEARING = {
-  starting: "Getting ready. The first time, Hemi downloads its speech model, which can take a minute.",
-  listening: "Listening. Start talking and the words appear here.",
+const HEARING = { starting: "Getting ready", listening: "Listening" };
+const HEARING_HINT = {
+  starting: "Hemi is getting ready. The first time, it downloads its speech model, which can take a minute.",
+  listening: "Start talking and the words appear here.",
 };
-const hearingWanted = (state) => state !== "idle" && !stream.classList.contains("has-turns");
+const hearingWanted = (state) => state !== "idle";
 function drawHearing() {
   const state = app.dataset.state;
   const on = hearingWanted(state);
@@ -186,16 +187,18 @@ function drawHearing() {
   app.classList.toggle("is-hearing", on);
   $("hearing-state").textContent = HEARING[state] ?? "";
   $("hearing-stop").hidden = state !== "listening";
-  if (!on) $("hearing-words").textContent = "";
+  // Until the first line is finished, the transcript window says what is going on.
+  const empty = on && !stream.classList.contains("has-turns");
+  $("words-hint").hidden = !empty;
+  $("words-hint").textContent = empty ? HEARING_HINT[state] : "";
 }
 $("hearing-stop").addEventListener("click", () => mic.click());
 
 function showPreview(text) {
-  if (!$("hearing").hidden) {
-    $("hearing-words").textContent = text ? `${text} …` : "";
-    if (text) $("hearing-state").textContent = "Hearing speech.";
-  }
-  const here = text && shown && shown === live;
+  if (!$("hearing").hidden) $("hearing-state").textContent = text ? "Hearing speech" : HEARING[app.dataset.state] ?? "";
+  // Words Hemi is in the middle of hearing show in the transcript window, also before the
+  // first finished line has opened a conversation.
+  const here = text && (shown ? shown === live : !stream.classList.contains("has-turns") && app.dataset.state !== "idle");
   preview.textContent = here ? `${text} …` : "";
   preview.hidden = !here;
   if (here) stayAtBottom(true);
@@ -360,10 +363,9 @@ function showRoom(to) {
   pinned = true;
 }
 
-// Beside the transcript are two more views of a conversation, kept up to date as lines
-// arrive: what Hemi works out from it, and a bare-bones first version made of the ideas
-// someone backed. Both come from plain rules in notes.js, on the device.
-let view = "words";
+// Beside the transcript is a second window, kept up to date as lines arrive: what Hemi
+// works out from the conversation, and a bare-bones first version made of the ideas someone
+// backed. Both come from plain rules in notes.js, on the device.
 const STANDING = { agreed: "Backed", open: "Not taken up yet", dropped: "Dropped" };
 function ideaRow(idea) {
   const row = element("li", `idea is-${idea.standing}`);
@@ -371,7 +373,6 @@ function ideaRow(idea) {
   go.type = "button";
   go.title = "Show this line in the transcript";
   go.addEventListener("click", () => {
-    setView("words");
     const line = home.querySelector(`[data-turn="${idea.turn}"]`);
     line?.scrollIntoView({ block: "center" });
     line?.classList.add("is-found");
@@ -383,18 +384,14 @@ function ideaRow(idea) {
 }
 function drawWork(away = false) {
   const on = !away && Boolean(shown);
-  $("views").hidden = !on;
-  if (!on) view = "words";
-  home.hidden = view !== "words";
-  $("work").hidden = view !== "work";
-  $("sketch").hidden = view !== "sketch";
-  for (const tab of $("views").children) tab.setAttribute("aria-selected", String(tab.dataset.view === view));
-  if (!on) return;
+  if (!on) {
+    $("work").replaceChildren(element("p", "pane-hint", "What Hemi works out from the conversation appears here."));
+    $("sketch").replaceChildren();
+    return;
+  }
   const notes = workOut(shown.turns);
   const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
   const waiting = notes.ideas.filter((idea) => idea.standing === "open");
-  $("work-count").textContent = notes.ideas.length || "";
-  $("sketch-count").textContent = backed.length || "";
 
   const work = [element("p", "work-note", "Worked out on this device by simple rules, with no AI model, so it can miss things. The transcript is the record.")];
   work.push(element("h2", "", "The idea"), element("p", notes.about ? "work-about" : "work-none", notes.about || "No idea heard yet. Hemi listens for words like “what if” and “we could”."));
@@ -429,18 +426,12 @@ function drawWork(away = false) {
   pass.type = "button";
   pass.addEventListener("click", () => $("hand-off").click());
   $("sketch").replaceChildren(
+    element("h2", "", "First version"),
+    card,
     element("p", "work-note", "A sketch from what was said, not a working app. Solid rows are ideas someone backed; dashed rows are still open. Your AI builds the real one."),
-    card, pass,
+    pass,
   );
 }
-function setView(to) {
-  view = to;
-  drawWork();
-  if (to === "words") stream.scrollTop = stream.scrollHeight;
-  else stream.scrollTop = 0;
-}
-for (const tab of $("views").children) tab.addEventListener("click", () => setView(tab.dataset.view));
-
 // An empty conversation that was opened and left is not worth listing.
 function leave() {
   if (shown && !shown.turns.length && shown !== live && shown !== buildHome) {
@@ -472,7 +463,6 @@ function show(conversation) {
   room = null;
   home.replaceChildren(listFor(conversation));
   stream.classList.add("has-turns");
-  view = "words";
   drawWork();
   title.textContent = conversation.title;
   title.disabled = false;
@@ -956,7 +946,14 @@ function drawComposer() {
   const turns = stream.classList.contains("has-turns");
   const slim = how !== "build" && turns;
   // On the opening screen the typing box stays away until Chat is pressed.
-  app.classList.toggle("is-home", !turns && !chatOpen);
+  const hearing = app.dataset.state !== "idle";
+  app.classList.toggle("is-home", !turns && !chatOpen && !hearing);
+  // A conversation, or listening that has not heard a line yet, is shown as two windows:
+  // the transcript and what Hemi works out, with a line between them.
+  const split = Boolean(shown) || (hearing && !turns);
+  app.classList.toggle("is-split", split);
+  $("divide").hidden = !split;
+  $("pane-work").hidden = !split;
   drawHearing();
   // Chat was pressed and nothing has been said yet: the box stands where the circle was.
   app.classList.toggle("is-fresh", !turns && chatOpen);
