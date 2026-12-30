@@ -1,0 +1,5 @@
+# How long a browser may reuse a file without asking again. Five minutes lets Home and the
+# app open each other from the browser's own store, with no wait on a slow connection. A
+# change to the site can take that long to reach someone who already has the page.
+/*
+  Cache-Control: public, max-age=300
