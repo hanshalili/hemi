@@ -23,6 +23,9 @@ STAND_IN = """
 window.hemiDemo = {
   canBuild: false,
   canKeep: true,
+  canCloud: true,
+  cloud() { return window.cloudOn === true; },
+  setCloud(on) { window.cloudOn = on; },
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
   async start() { window.hemiSay({ type: "state", state: "listening" }); },
   async stop() { window.hemiSay({ type: "state", state: "idle" }); },
@@ -64,6 +67,7 @@ def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
     expect(page.locator("#keep-row")).to_be_hidden()
+    expect(page.locator("#cloud-row")).to_be_hidden()
     expect(page.locator("#voices")).to_be_hidden()
     page.click("#chat-big")
     page.click("#example")
@@ -386,6 +390,28 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
     page.click("#hearing-stop")
     expect(page.locator("#status-text")).to_have_text("Not listening")
+
+    # Words from the cloud are a choice, off until it is made, and every line that says where
+    # sound goes follows it: the sidebar, the note under the box and the question to the group.
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
+    page.click("#cloud")
+    expect(page.locator("#confirm-text")).to_contain_text("sent to Cloudflare")
+    page.click("#confirm-no")
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
+    page.click("#cloud")
+    page.click("#confirm-yes")
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
+    expect(page.locator("#side-foot")).not_to_contain_text("stay on this device")
+    expect(page.locator("#dock-note")).to_contain_text("goes to Cloudflare")
+    page.click("#mic")
+    expect(page.locator("#agree-text")).to_contain_text("send the sound to Cloudflare")
+    page.click("#agree button[value=no]")
+    # When the cloud stops answering, the page says again that everything stays here.
+    page.evaluate("window.cloudOn = false; dispatchEvent(new CustomEvent('hemi-cloud'))")
+    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
+    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
 
     # Keeping is a choice, and it covers only conversations that start afterwards.
     page.click("#keep")

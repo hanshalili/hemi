@@ -82,6 +82,7 @@ function ownStorage() {
 const library = new Library(hemi.canKeep ? ownStorage() : null);
 const canKeep = hemi.canKeep === true && library.available;
 const canBuild = hemi.canBuild !== false;
+const canCloud = hemi.canCloud === true;
 
 const title = $("title");
 const titleEdit = $("title-edit");
@@ -859,8 +860,25 @@ function forgetConversation(conversation) {
 // Keeping conversations on this device
 
 const keep = $("keep");
+// Words from the cloud: off unless the person turns it on. Then the sound of what is said
+// goes to Cloudflare while Hemi listens, so every line that says where things stay must change.
+const cloudSwitch = $("cloud");
+const usesCloud = () => canCloud && hemi.cloud();
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
+  cloudSwitch.setAttribute("aria-checked", String(usesCloud()));
+  if (usesCloud()) {
+    $("side-foot").textContent = `While Hemi listens, the sound of what is said goes to Cloudflare, which turns it into words with Whisper and keeps nothing. ${
+      library.keeping
+        ? "The words of new sessions are kept in this browser, on this device only, until you delete them."
+        : "The words are not kept, so closing this page forgets them."}`;
+    if (!$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
+    $("agree-text").textContent = library.keeping
+      ? "Hemi will hear everyone in the room, send the sound to Cloudflare to be turned into words, and keep the words on this device. Cloudflare keeps nothing. Start only if each person knows all of that and said yes."
+      : "Hemi will hear everyone in the room and send the sound to Cloudflare to be turned into words. Cloudflare keeps nothing. Start only if each person knows both and said yes.";
+    $("dock-note").textContent = "What Hemi hears goes to Cloudflare for its words, and is not kept there.";
+    return;
+  }
   $("side-foot").textContent = !canKeep
     ? "Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it."
     : library.keeping
@@ -875,6 +893,24 @@ function drawKeeping() {
     ? "What Hemi hears stays on this device."
     : "What Hemi hears and what you type stay on this device.";
 }
+
+cloudSwitch.addEventListener("click", async () => {
+  if (app.dataset.state && app.dataset.state !== "idle") return tell("Stop listening first, then change this.");
+  if (usesCloud()) {
+    hemi.setCloud(false);
+    tell("Words come from this device again. Nothing Hemi hears is sent anywhere.", true);
+  } else {
+    const yes = await confirm(
+      "Get better words from the cloud?",
+      "Hemi gets about half as many words wrong when Whisper, a speech model run by Cloudflare, writes them down. For that, the sound of what people say is sent to Cloudflare over the internet while Hemi listens. Cloudflare keeps nothing, and Hemi stores no sound there. Telling voices apart stays on this device. Words appear a few seconds after someone pauses. It is free up to a daily limit shared by everyone who uses Hemi, and after that Hemi uses this device again. Tell everyone before you start.",
+      "Use the cloud",
+    );
+    if (yes) hemi.setCloud(true);
+  }
+  drawKeeping();
+});
+// The cloud stopped answering or its free day ran out, and Hemi went back to this device.
+addEventListener("hemi-cloud", drawKeeping);
 
 keep.addEventListener("click", async () => {
   if (!library.keeping) {
@@ -1015,6 +1051,7 @@ if (!canBuild) {
   document.body.classList.add("is-online");
 }
 $("keep-row").hidden = !canKeep;
+$("cloud-row").hidden = !canCloud;
 
 function fitAsk() {
   ask.style.height = "auto";
