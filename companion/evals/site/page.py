@@ -119,6 +119,14 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#clear")
     expect(page.locator("#project-button")).to_be_visible()
 
+    # On a computer the face is large and sits in the middle of the window, sidebar or not,
+    # with the circle and the row under it on the same line.
+    face = page.locator("#welcome .center-face").bounding_box()
+    ring = page.locator("#orb").bounding_box()
+    assert face and ring and face["width"] >= 150, face
+    assert abs(face["x"] + face["width"] / 2 - 640) < 1, face
+    assert abs(ring["x"] + ring["width"] / 2 - 640) < 1, ring
+    assert face["y"] + face["height"] < ring["y"] - 60, (face, ring)
     # The opening screen is one circle with three round buttons in an upside-down triangle:
     # Listen and Conversation on top, Chat under them. There is no typing box until Chat.
     boxes = [page.locator(it).bounding_box() for it in ("#listen-big", "#talk-big", "#chat-big")]
