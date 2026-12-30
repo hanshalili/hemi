@@ -240,29 +240,42 @@ button.turn-name:hover { background: var(--hover); }
 .dock { padding: 0 1rem 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .dock > * { width: 100%; max-width: var(--column); margin-inline: auto; }
 .composer {
-  display: flex; align-items: flex-end; gap: 0.5rem;
-  padding: 0.45rem 0.45rem 0.45rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.25rem;
+  padding: 0.85rem 0.75rem 0.5rem 0.75rem;
   background: var(--raised);
-  border: 1px solid var(--line); border-radius: 1.75rem;
+  border: 1px solid var(--line); border-radius: 1.25rem;
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
 }
 .composer textarea {
-  flex: 1; min-width: 0;
-  max-height: 40vh; padding: 0.6rem 0; resize: none;
+  min-width: 0; min-height: 3rem;
+  max-height: 40vh; padding: 0 0.4rem; resize: none;
   background: none; border: 0; outline: 0;
   font: inherit; color: inherit; line-height: 1.4;
 }
-.composer textarea::placeholder { color: var(--soft); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer textarea::placeholder { color: var(--soft); opacity: 1; }
+.composer-row { display: flex; align-items: center; gap: 0.35rem; min-height: 2.5rem; }
+.composer-row .icon-button { color: var(--ink); }
+.busy { font-size: 0.88rem; color: var(--soft); }
 .send {
-  flex: none;
+  flex: none; margin-left: auto;
   display: grid; place-items: center;
-  width: 2.6rem; height: 2.6rem;
-  background: var(--hover); color: var(--ink);
-  border: 1px solid var(--line); border-radius: 50%;
+  width: 2.25rem; height: 2.25rem;
+  background: var(--ink); color: var(--paper);
+  border: 0; border-radius: 50%;
 }
-.send:hover:not(:disabled) { background: var(--line); }
-.send:disabled { opacity: 0.4; cursor: default; }
-.send svg { width: 1.25rem; height: 1.25rem; }
+.send:hover { opacity: 0.86; }
+.send:disabled { display: none; }
+.send:disabled + .mic { margin-left: auto; }
+.send svg { width: 1.15rem; height: 1.15rem; }
+.dock-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0 0.6rem; }
+.project-pick {
+  flex: none; width: auto; max-width: 14rem;
+  padding: 0.25rem 0.2rem;
+  background: none; border: 0; border-radius: 0.5rem;
+  font: inherit; font-size: 0.92rem; color: var(--ink);
+}
+.project-pick:hover { background: var(--hover); }
+.project-pick option { background: var(--raised); color: var(--ink); }
 .link { padding: 0; background: none; border: 0; color: var(--ink); text-decoration: underline; font-size: inherit; }
 
 /* What Hemi says back */
@@ -282,22 +295,25 @@ button.turn-name:hover { background: var(--hover); }
 .card a { color: var(--ink); }
 .card summary { cursor: pointer; color: var(--soft); font-size: 0.92rem; }
 .card details ul { margin-top: 0.5rem; font-size: 0.92rem; }
+/* The listening button is a plain sound-wave symbol in the typing box. While Hemi listens it
+   becomes a red Stop button with a ring, so nobody can miss that it is on. */
 .mic {
   flex: none;
-  display: inline-flex; align-items: center; gap: 0.5rem;
-  padding: 0.6rem 1.05rem 0.6rem 0.85rem;
-  background: var(--ink); color: var(--paper);
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+  min-width: 2.25rem; height: 2.25rem; padding: 0;
+  background: none; color: var(--ink);
   border: 0; border-radius: 2rem;
   font-weight: 700;
 }
-.mic:hover { opacity: 0.86; }
+.mic:hover { background: var(--hover); }
 .mic:disabled { opacity: 0.5; cursor: progress; }
-.mic-stop { display: none; }
+.mic span, .mic-stop { display: none; }
 .mic-stop rect { fill: currentColor; }
-[data-state="listening"] .mic { background: var(--live); color: var(--side); }
+[data-state="listening"] .mic { padding: 0 0.9rem 0 0.7rem; background: var(--live); color: var(--side); }
+[data-state="listening"] .mic:hover { opacity: 0.86; }
 [data-state="listening"] .mic-start { display: none; }
-[data-state="listening"] .mic-stop { display: block; }
-.dock-note { text-align: center; font-size: 0.78rem; color: var(--soft); }
+[data-state="listening"] .mic-stop, [data-state="listening"] .mic span { display: block; }
+.dock-note { text-align: right; font-size: 0.78rem; color: var(--soft); }
 .alert {
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--live); border-radius: 0.9rem;
@@ -344,10 +360,7 @@ button.turn-name:hover { background: var(--hover); }
   }
   .app[data-side="open"] .side { transform: none; }
   .app[data-side="open"] .scrim { display: block; position: fixed; inset: var(--topbar) 0 0 0; z-index: 1; background: rgb(0 0 0 / 0.45); }
-  .mic span { display: none; }
-  [data-state="listening"] .mic span { display: inline; }
   .bar { gap: 0.4rem; padding-inline: 0.6rem; }
-  .mic { padding: 0.7rem; }
   .preview { padding-left: 0; }
 }
 

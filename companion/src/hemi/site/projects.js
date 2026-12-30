@@ -6,7 +6,7 @@
 // worked out from its words, and how versions are numbered: the first bare-bones build is
 // version 1 and each later patch is the next one, as `hemi build` does on the Mac.
 export const NOT_CONNECTED =
-  "I can't answer yet. Talking to me here is a preview of how Hemi will work, and nothing is connected yet. Listening works today: press Start listening.";
+  "I can't answer yet. Talking to me here is a preview of how Hemi will work, and nothing is connected yet. Listening works today: press the sound-wave symbol in the typing box.";
 
 // One icon per kind of project, drawn as a single stroked path.
 export const KINDS = {

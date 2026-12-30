@@ -76,13 +76,45 @@ let live = null; // the conversation that what Hemi hears goes into
 let liveKey = null;
 const lists = new Map(); // conversation id -> the list that shows it
 
+// While Hemi is getting ready or working, a playful word stands where "Thinking" would, and a
+// new one comes every couple of seconds. Plain words still say what is happening wherever
+// that matters: an error, a first download, what a build is doing.
+const BUSY_WORDS = [
+  "Bamboozling", "Discombobulating", "Noodling", "Percolating", "Pondering", "Finagling",
+  "Combobulating", "Puttering", "Tinkering", "Mulling", "Perking up", "Hemming and hawing",
+  "Blinking twice", "Lending an ear",
+];
+let lastBusy = -1;
+function busyWord() {
+  let pick = Math.floor(Math.random() * BUSY_WORDS.length);
+  if (pick === lastBusy) pick = (pick + 1) % BUSY_WORDS.length;
+  lastBusy = pick;
+  return `${BUSY_WORDS[pick]}…`;
+}
+let busyTimer = 0;
+function drawBusy() {
+  const busy = app.dataset.state === "starting";
+  $("busy").hidden = !busy;
+  const showing = [...document.querySelectorAll(".busy-word"), ...(busy ? [$("busy")] : [])];
+  clearInterval(busyTimer);
+  if (!showing.length) return;
+  for (const one of showing) if (!one.textContent) one.textContent = busyWord();
+  busyTimer = setInterval(() => {
+    const word = busyWord();
+    for (const one of [...document.querySelectorAll(".busy-word"), $("busy")]) one.textContent = word;
+  }, 2200);
+}
+
 function setState(state) {
   app.dataset.state = state;
   const listening = state === "listening";
   $("status-text").textContent =
     { idle: "Not listening", starting: "Waking up", listening: "Listening" }[state];
-  $("mic-label").textContent = listening ? "Stop" : state === "starting" ? "Waking up" : "Start listening";
+  const does = listening ? "Stop listening" : state === "starting" ? "Hemi is getting ready" : "Start listening";
+  mic.setAttribute("aria-label", does);
+  mic.title = does;
   mic.setAttribute("aria-pressed", String(listening));
+  drawBusy();
   mic.disabled = state === "starting";
   if (state !== "listening") showPreview("");
   if (state === "listening") tell("");
@@ -331,6 +363,7 @@ function drawSide() {
     return item;
   }));
   $("clear").toggleAttribute("aria-current", room === chat);
+  $("project-pick").value = projects.includes(room) ? String(projects.indexOf(room)) : "";
   $("projects").replaceChildren(...projects.map((project) => {
     const button = element("button");
     button.type = "button";
@@ -815,8 +848,11 @@ function setBuildState(state) {
   }[state];
   if (doing) {
     working = hemiTurn("is-working");
-    working.append(element("p", "turn-text", doing));
+    const line = element("p", "turn-text");
+    line.append(element("b", "busy-word"), ` ${doing}`);
+    working.append(line);
   }
+  drawBusy();
 }
 
 // Puts typed words on screen as lines. A new conversation, unless one is open to add to.
@@ -929,13 +965,20 @@ $("clear").addEventListener("click", () => {
   tuck();
 });
 
-$("new").addEventListener("click", () => {
+function newConversation() {
   // What Hemi hears next goes into this new conversation's successor, not the one before.
   live = null;
   startConversation(new Date());
   tuck();
   ask.focus();
-});
+}
+$("new").addEventListener("click", newConversation);
+$("plus").addEventListener("click", newConversation);
+
+// The small picker under the typing box: the chat with Hemi, or one of the projects.
+const pick = $("project-pick");
+pick.append(new Option("Project", ""), ...projects.map((project, at) => new Option(`${project.title} (example)`, String(at))));
+pick.addEventListener("change", () => showRoom(pick.value === "" ? chat : projects[Number(pick.value)]));
 
 let exampleShown = false;
 $("example-chat").addEventListener("click", () => {

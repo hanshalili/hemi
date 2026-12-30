@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import re
 import sys
 import threading
 from pathlib import Path
@@ -108,7 +109,20 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home")).to_contain_text("I can't answer yet")
     # One chat: there is nothing to pick between, only the typing box and the microphone.
-    expect(page.locator("#mode-code, #modes, #plus")).to_have_count(0)
+    expect(page.locator("#mode-code, #modes")).to_have_count(0)
+    # The listening button is a symbol with a name for screen readers, not a worded button.
+    expect(page.locator("#mic")).to_have_attribute("aria-label", "Start listening")
+    expect(page.locator("#mic-label")).to_be_hidden()
+    # The picker under the box opens a project and comes back to the chat.
+    page.select_option("#project-pick", label="Quiz night (example)")
+    expect(page.locator("#title")).to_have_text("Quiz night")
+    page.select_option("#project-pick", label="Project")
+    expect(page.locator(".bar")).to_be_hidden()
+    # While Hemi gets ready, a playful word shows by the box, never "Thinking".
+    page.evaluate("hemiSay({ type: 'state', state: 'starting' })")
+    expect(page.locator("#busy")).to_have_text(re.compile(r"^\w[\w ]+…$"))
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    expect(page.locator("#busy")).to_be_hidden()
     # The logo is on the page once, in the top bar, lying on its side as the menu button.
     # The sidebar's first entry is called Hemi.
     expect(page.locator("#side .face")).to_have_count(0)
