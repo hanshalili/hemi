@@ -27,7 +27,22 @@ function ears() {
   try { kept = JSON.parse(localStorage.getItem(EARS) ?? "{}"); } catch { /* start afresh */ }
   // A phone starts with the light copy of the speech model, which needs far less memory.
   // Words come from this device unless the person chose the cloud.
-  return { light: PHONE, small: false, voices: true, ...kept, cloud: cloudChosen ?? kept.cloud === true };
+  return {
+    light: PHONE, small: false, voices: true, ...kept,
+    cloud: cloudChosen ?? kept.cloud === true,
+    better: !PHONE && (betterChosen ?? kept.better === true),
+  };
+}
+
+// "Better ears": a much larger speech model that makes about a third of the mistakes. It is a
+// 660 MB download and needs a computer, so it is only ever on when the person chose it.
+let betterChosen = new URLSearchParams(location.search).get("ears") === "better" ? true : null;
+export const canBetterEars = !PHONE;
+export const betterEars = () => ears().better;
+// Takes effect the next time the page is loaded, because the ears are fetched once per page.
+export function setBetterEars(on) {
+  betterChosen = Boolean(on) && !PHONE;
+  try { localStorage.setItem(EARS, JSON.stringify({ ...ears(), better: betterChosen })); } catch { /* private browsing */ }
 }
 
 // Whether sound is going to the cloud for its words when Hemi listens now. Other parts of the
@@ -48,7 +63,11 @@ addEventListener("pagehide", () => stage(null));
 function afterRestart(was) {
   const now = ears();
   let next = "Close other tabs and apps, then try again.";
-  if (was.includes("voices") && now.voices) {
+  if (now.better) {
+    now.better = false;
+    betterChosen = false;
+    next = "Hemi has switched its better ears off on this device, because they need the most memory. Press Listen to try again.";
+  } else if (was.includes("voices") && now.voices) {
     now.voices = false;
     next = "Hemi will now write down the words without telling voices apart on this device, which needs less memory. Press Listen to try again.";
   } else if (!now.small) {
