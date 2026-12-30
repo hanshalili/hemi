@@ -10,6 +10,12 @@ const DETECTOR = "onnx-community/silero-vad";
 const TRANSCRIBER = "onnx-community/moonshine-base-ONNX";
 // A quarter of the size, for a device where the usual model made the page restart.
 const SMALL_TRANSCRIBER = "onnx-community/moonshine-tiny-ONNX";
+// "Better ears", for a computer whose owner chose them: NVIDIA's Parakeet v2 (English, CC-BY-4.0),
+// run by parakeet.js (MIT). A 660 MB download and about 2.6 GB of memory, for a third of the
+// mistakes: 2.9% of words wrong close up and 19.0% across a room, where Moonshine base gets
+// 13.8% and 40.8% (the 48 recordings of evals/listening/browser_words.mjs, in Chrome).
+const BETTER_LIBRARY = "https://cdn.jsdelivr.net/npm/parakeet.js@1.4.4/+esm";
+const BETTER_TRANSCRIBER = "parakeet-tdt-0.6b-v2";
 
 const RATE = 16000;
 const PIECE = 512;
@@ -86,7 +92,7 @@ async function load(ears) {
   // out of memory and taken the page down with it. There Hemi uses the slower, steady way.
   const fast = !APPLE_BROWSER && !light && Boolean(await navigator.gpu?.requestAdapter().catch(() => null));
   cloud = Boolean(ears.cloud) && !cloudStopped;
-  mode = `${fast ? "graphics chip" : "processor"}, ${cloud ? "cloud" : ears.small ? "small" : light ? "light" : "full"} ears, voices ${ears.voices ? "on" : "off"}`;
+  mode = `${fast ? "graphics chip" : "processor"}, ${cloud ? "cloud" : ears.better ? "better" : ears.small ? "small" : light ? "light" : "full"} ears, voices ${ears.voices ? "on" : "off"}`;
   step = "loading the speech detector";
   const detector = await AutoModel.from_pretrained(DETECTOR, {
     config: { model_type: "custom" }, dtype: "fp32", progress_callback: progress,
@@ -103,6 +109,25 @@ async function load(ears) {
   // cloud stops answering, so a phone is spared the download and the memory.
   let onDevice = null;
   deviceWords = () => (onDevice ??= (async () => {
+    if (ears.better) {
+      try {
+        step = "loading the better speech model";
+        const { fromHub } = await import(BETTER_LIBRARY);
+        const model = await fromHub(BETTER_TRANSCRIBER, {
+          backend: "wasm", encoderQuant: "int8", decoderQuant: "int8",
+          progress: ({ loaded, total, file }) => progress({ status: "progress", file, loaded, total }),
+        });
+        const run = async (samples) => String((await model.transcribe(samples, RATE, {})).utterance_text ?? "").trim();
+        step = "warming up";
+        await run(new Float32Array(RATE));
+        step = "listening";
+        return run;
+      } catch (error) {
+        console.error(error);
+        mode = `${mode}, after the better ears failed`;
+        tell({ type: "notice", text: `Hemi could not get its better ears ready, so it is using its usual ones.${report(error)}` });
+      }
+    }
     step = "loading the speech model";
     let transcriber;
     try {
