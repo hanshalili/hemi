@@ -13,7 +13,7 @@ const RATE = 16000;
 const PIECE = 512;
 // The same choices as the Mac version, for the same reasons. See docs/architecture.md.
 const SPEECH_THRESHOLD = 0.25;
-const END_OF_SPEECH_PIECES = Math.round((0.5 * RATE) / PIECE);
+const END_OF_SPEECH_PIECES = Math.round((0.9 * RATE) / PIECE);
 const LEAD_IN_PIECES = Math.round((0.8 * RATE) / PIECE);
 const MAX_SEGMENT_PIECES = Math.round((20 * RATE) / PIECE);
 const MIN_TURN_SAMPLES = RATE / 4;
@@ -89,8 +89,16 @@ async function load(ears) {
 
   const rate = new Tensor("int64", [RATE], []);
   let memory = new Tensor("float32", new Float32Array(2 * 128), [2, 1, 128]);
+  // This detector was trained to see the last 64 samples of the piece before, in front of each
+  // piece. Without them it misses most speech once there is any noise in the room.
+  const CONTEXT = 64;
+  let before = new Float32Array(CONTEXT);
   detect = async (piece) => {
-    const { stateN, output } = await detector({ input: new Tensor("float32", piece, [1, piece.length]), sr: rate, state: memory });
+    const input = new Float32Array(CONTEXT + piece.length);
+    input.set(before);
+    input.set(piece, CONTEXT);
+    before = piece.slice(-CONTEXT);
+    const { stateN, output } = await detector({ input: new Tensor("float32", input, [1, input.length]), sr: rate, state: memory });
     memory = stateN;
     return output.data[0];
   };
@@ -170,7 +178,7 @@ function numbered(voice) {
 // can only tell the voice apart, and nothing when it cannot tell whose voice it is.
 function called(person, voice) {
   if (person) return { speaker: person, known: true };
-  if (!tracker.toldApart(voice)) return { speaker: "", known: false };
+  if (!tracker?.toldApart(voice)) return { speaker: "", known: false };
   return numbered(voice);
 }
 
