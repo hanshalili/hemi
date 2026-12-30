@@ -118,6 +118,14 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert page.evaluate("document.documentElement.dataset.from") == "home"
     moving = page.evaluate(face + ".animationName")
     assert moving == "face-lies-down", moving
+    # In the app its eyes are two longer, thinner lines of the same length.
+    page.wait_for_timeout(700)
+    eyes = page.evaluate(
+        "[...document.querySelectorAll('.topbar .face-eye')].map((eye) => {"
+        " const box = eye.getBoundingClientRect();"
+        " return [Math.round(box.width), Math.round(box.height)]; })"
+    )
+    assert eyes[0] == eyes[1] and eyes[0][0] > 3 * eyes[0][1], eyes
     page.click("#clear")
     # On a wide screen it closes the sidebar and opens it again.
     expect(page.locator("#side")).to_be_visible()

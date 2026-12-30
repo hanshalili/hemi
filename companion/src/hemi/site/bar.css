@@ -32,16 +32,35 @@
 .topbar-links a[aria-current] { color: #f0f0f0; background: #262626; }
 @media (max-width: 760px) { .topbar { padding: 0 0.6rem; } }
 
-/* Going between Home and the app: the bar does not move or fade, the page under it fades,
-   and the face turns a quarter. bar.js says which page the visitor came from. Browsers that
-   cannot do this load the page as usual, and people who asked for less motion get no motion. */
+/* In the app the eyes stretch into two thin lines of the same length, like a menu button. */
+[data-page="app"] .topbar-logo .face-eye { animation: none; transform: scale(0.6, 1.9); }
+
+/* Going between Home and the app: the bar does not move or fade, the page under it fades
+   quickly, and the face spins once round and a quarter while its eyes stretch or shrink.
+   bar.js says which page the visitor came from. Browsers that cannot do this load the page as
+   usual, and people who asked for less motion get no motion. */
 ::view-transition-group(site-bar) { animation: none; }
 ::view-transition-old(site-bar) { display: none; }
 ::view-transition-new(site-bar) { animation: none; }
-@keyframes face-lies-down { from { transform: rotate(0deg); } to { transform: rotate(90deg); } }
-@keyframes face-gets-up { from { transform: rotate(90deg); } to { transform: rotate(0deg); } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.14s; }
+@keyframes face-lies-down { from { transform: rotate(0deg); } to { transform: rotate(450deg); } }
+@keyframes face-gets-up { from { transform: rotate(450deg); } to { transform: rotate(0deg); } }
+@keyframes eyes-stretch { from { transform: scale(1, 1); } to { transform: scale(0.6, 1.9); } }
+@keyframes eyes-shrink { from { transform: scale(0.6, 1.9); } to { transform: scale(1, 1); } }
+@keyframes eyes-blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
-  [data-page="app"][data-from="home"] .topbar-logo .face { animation: face-lies-down 0.45s ease both; }
-  [data-page="home"][data-from="app"] .topbar-logo .face { animation: face-gets-up 0.45s ease both; }
+  [data-from] .topbar-logo .face, [data-from] .topbar-logo .face-eye { will-change: transform; }
+  [data-page="app"][data-from="home"] .topbar-logo .face {
+    animation: face-lies-down 0.5s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  }
+  [data-page="app"][data-from="home"] .topbar-logo .face-eye {
+    animation: eyes-stretch 0.5s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  }
+  [data-page="home"][data-from="app"] .topbar-logo .face {
+    animation: face-gets-up 0.5s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  }
+  [data-page="home"][data-from="app"] .topbar-logo .face-eye {
+    animation: eyes-shrink 0.5s cubic-bezier(0.3, 0.6, 0.2, 1) backwards, eyes-blink 5s 0.5s infinite;
+  }
 }
