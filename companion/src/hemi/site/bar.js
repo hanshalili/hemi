@@ -33,8 +33,9 @@
       rules.type = "speculationrules";
       rules.textContent = JSON.stringify({ prerender: [{ urls: [other[0]], eagerness: "immediate" }] });
       document.head.append(rules);
-      return;
     }
+    // Always hand the files over as well: a browser may know the rule above and still not
+    // draw pages ahead, and a file that is already stored costs nothing to ask for again.
     for (const file of other) fetch(file, { credentials: "same-origin" }).catch(() => {});
   };
   if (document.prerendering) return;
