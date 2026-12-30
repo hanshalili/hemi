@@ -96,6 +96,11 @@
       </div>
       <span class="visually-hidden" id="status" role="status"><span id="status-text">Not listening</span></span>
     </header>
+    <div class="views" id="views" role="tablist" aria-label="What to look at" hidden>
+      <button class="view" id="view-words" type="button" role="tab" data-view="words">Transcript</button>
+      <button class="view" id="view-work" type="button" role="tab" data-view="work">Working out <small id="work-count"></small></button>
+      <button class="view" id="view-sketch" type="button" role="tab" data-view="sketch">First version <small id="sketch-count"></small></button>
+    </div>
 
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
@@ -103,6 +108,8 @@
         <h1 aria-live="polite">Ready when everyone is.</h1>
       </div>
       <div class="turns-home" id="turns-home"></div>
+      <section class="work" id="work" aria-labelledby="view-work" hidden></section>
+      <section class="work" id="sketch" aria-labelledby="view-sketch" hidden></section>
       <p class="preview" id="preview" hidden></p>
     </section>
 

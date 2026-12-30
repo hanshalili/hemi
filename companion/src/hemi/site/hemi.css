@@ -520,3 +520,34 @@ a.button { color: inherit; text-decoration: none; }
 .brand.side-action { flex: 1; font-size: 1.2rem; padding-left: 0.6rem; }
 .brand.side-action[aria-current] { background: none; }
 .brand.side-action:hover { background: var(--hover); }
+
+/* Three views of a conversation: the transcript, what Hemi works out, and a first version. */
+.views { display: flex; gap: 0.25rem; padding: 0 1rem 0.5rem; width: 100%; max-width: calc(var(--column) + 2rem); margin-inline: auto; }
+.views[hidden] { display: none; }
+.view { padding: 0.4rem 0.75rem; background: none; border: 1px solid transparent; border-radius: 999px; color: var(--soft); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+.view:hover { background: var(--hover); }
+.view[aria-selected="true"] { background: var(--raised); border-color: var(--line); color: var(--ink); }
+.view small { font-size: 0.75rem; color: var(--soft); margin-left: 0.15rem; }
+.work { display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 1rem; }
+.work[hidden], .turns-home[hidden] { display: none; }
+.work h2 { font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-top: 0.6rem; }
+.work-note { font-size: 0.82rem; color: var(--soft); }
+.work-about { font-size: 1.1rem; }
+.work-none, .work-state { color: var(--soft); }
+.ideas { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+.idea { display: grid; gap: 0.15rem; padding: 0.7rem 0.85rem; background: var(--raised); border: 1px solid var(--line); border-radius: 0.9rem; }
+.idea-text { text-align: left; font-size: 1rem; }
+button.idea-text { padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
+button.idea-text:hover { text-decoration: underline; }
+.idea-who { color: var(--soft); font-size: 0.82rem; }
+.chip { justify-self: start; padding: 0.05rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.72rem; color: var(--soft); }
+.idea.is-agreed .chip { color: var(--side); background: var(--ink); border-color: var(--ink); }
+.idea.is-dropped .idea-text { text-decoration: line-through; color: var(--soft); }
+.sketch-card { display: grid; gap: 0.6rem; padding: 1.1rem; border: 1px solid var(--line); border-radius: 1.2rem; background: var(--side); }
+.sketch-title { font-size: 1.15rem; }
+.sketch-about { color: var(--soft); }
+.sketch-rows { list-style: none; display: grid; gap: 0.4rem; }
+.sketch-rows li { padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 0.7rem; background: var(--raised); }
+.sketch-rows li.is-waiting { border-style: dashed; background: none; color: var(--soft); }
+#sketch .button { align-self: flex-start; }
+.turn.is-found { background: var(--hover); border-radius: 0.6rem; }

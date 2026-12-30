@@ -19,6 +19,7 @@ import {
   readChoices,
   saveChoices,
 } from "./choices.js";
+import { notesAsText, workOut } from "./notes.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 
 const $ = (id) => document.getElementById(id);
@@ -211,6 +212,7 @@ function confirm(title, text, yes) {
 // Conversations
 
 function changed(conversation) {
+  if (conversation === shown) drawWork();
   if (conversation.kept) {
     library.save();
     if (library.failed) tell("This browser has no room left to keep conversations. Download the ones you need, then delete some.");
@@ -299,6 +301,7 @@ function showRoom(to) {
   shown = null;
   room = to;
   home.replaceChildren(to.list);
+  drawWork(true);
   stream.classList.toggle("has-turns", to.list.children.length > 0);
   title.textContent = to.title;
   title.disabled = true;
@@ -315,6 +318,87 @@ function showRoom(to) {
   stream.scrollTop = stream.scrollHeight;
   pinned = true;
 }
+
+// Beside the transcript are two more views of a conversation, kept up to date as lines
+// arrive: what Hemi works out from it, and a bare-bones first version made of the ideas
+// someone backed. Both come from plain rules in notes.js, on the device.
+let view = "words";
+const STANDING = { agreed: "Backed", open: "Not taken up yet", dropped: "Dropped" };
+function ideaRow(idea) {
+  const row = element("li", `idea is-${idea.standing}`);
+  const go = element("button", "idea-text", idea.text);
+  go.type = "button";
+  go.title = "Show this line in the transcript";
+  go.addEventListener("click", () => {
+    setView("words");
+    const line = home.querySelector(`[data-turn="${idea.turn}"]`);
+    line?.scrollIntoView({ block: "center" });
+    line?.classList.add("is-found");
+    setTimeout(() => line?.classList.remove("is-found"), 1600);
+  });
+  const who = idea.backedBy ? `Raised by ${idea.by}, backed by ${idea.backedBy}` : `Raised by ${idea.by}`;
+  row.append(element("small", "chip", STANDING[idea.standing]), go, element("small", "idea-who", who));
+  return row;
+}
+function drawWork(away = false) {
+  const on = !away && Boolean(shown);
+  $("views").hidden = !on;
+  if (!on) view = "words";
+  home.hidden = view !== "words";
+  $("work").hidden = view !== "work";
+  $("sketch").hidden = view !== "sketch";
+  for (const tab of $("views").children) tab.setAttribute("aria-selected", String(tab.dataset.view === view));
+  if (!on) return;
+  const notes = workOut(shown.turns);
+  const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
+  const waiting = notes.ideas.filter((idea) => idea.standing === "open");
+  $("work-count").textContent = notes.ideas.length || "";
+  $("sketch-count").textContent = backed.length || "";
+
+  const work = [element("p", "work-note", "Worked out on this device by simple rules, with no AI model, so it can miss things. The transcript is the record.")];
+  work.push(element("h2", "", "The idea"), element("p", notes.about ? "work-about" : "work-none", notes.about || "No idea heard yet. Hemi listens for words like “what if” and “we could”."));
+  if (notes.ideas.length) {
+    const list = element("ul", "ideas");
+    list.append(...notes.ideas.map(ideaRow));
+    work.push(element("h2", "", "Ideas, and who raised them"), list);
+  }
+  if (notes.questions.length) {
+    const list = element("ul", "ideas");
+    list.append(...notes.questions.map((one) => {
+      const row = element("li", "idea");
+      row.append(element("span", "idea-text", one.text), element("small", "idea-who", `Asked by ${one.by}`));
+      return row;
+    }));
+    work.push(element("h2", "", "No answer yet"), list);
+  }
+  if (notes.ideas.length) work.push(element("p", "work-state", notes.settled ? "It sounds settled." : shown === live ? "Still being worked out." : ""));
+  $("work").replaceChildren(...work);
+
+  const card = element("div", "sketch-card");
+  card.append(element("b", "sketch-title", shown.title), element("p", "sketch-about", notes.about || "Waiting for the idea."));
+  const rows = element("ul", "sketch-rows");
+  rows.append(
+    // The idea itself is the card's first line, so it is not repeated as a row.
+    ...backed.filter((idea) => idea.turn !== notes.aboutTurn).map((idea) => element("li", "", idea.text)),
+    ...waiting.filter((idea) => idea.turn !== notes.aboutTurn).map((idea) => element("li", "is-waiting", idea.text)),
+  );
+  if (rows.children.length) card.append(rows);
+  const partner = nameOfChoice(PARTNERS, choices.partner);
+  const pass = element("button", "button button-main", `Hand off to ${partner}`);
+  pass.type = "button";
+  pass.addEventListener("click", () => $("hand-off").click());
+  $("sketch").replaceChildren(
+    element("p", "work-note", "A sketch from what was said, not a working app. Solid rows are ideas someone backed; dashed rows are still open. Your AI builds the real one."),
+    card, pass,
+  );
+}
+function setView(to) {
+  view = to;
+  drawWork();
+  if (to === "words") stream.scrollTop = stream.scrollHeight;
+  else stream.scrollTop = 0;
+}
+for (const tab of $("views").children) tab.addEventListener("click", () => setView(tab.dataset.view));
 
 // An empty conversation that was opened and left is not worth listing.
 function leave() {
@@ -347,6 +431,8 @@ function show(conversation) {
   room = null;
   home.replaceChildren(listFor(conversation));
   stream.classList.add("has-turns");
+  view = "words";
+  drawWork();
   title.textContent = conversation.title;
   title.disabled = false;
   title.title = "Rename this conversation";
@@ -650,7 +736,7 @@ handAgreed.addEventListener("change", drawHandOff);
 $("hand-off").addEventListener("click", () => {
   if (!shown) return;
   if (!shown.turns.length) return tell("There is nothing in this conversation to hand off yet.", true, true);
-  $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at));
+  $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns)));
   handAgreed.checked = false;
   $("hand-done").hidden = true;
   drawHandOff();
