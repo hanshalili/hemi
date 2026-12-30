@@ -1,8 +1,8 @@
 # Hemi for iPhone
 
-A first, small iPhone app. It does one thing: it listens, and shows what people say and who said it while they talk. It exists to find out whether Hemi hears better as a real app than as a web page.
+Hemi's web app, inside a real iPhone app, with better ears. The screens are the same pages as [hemi.computer/app](https://hemi.computer/app), copied into the app. The listening is done by two larger models that run on the iPhone, which a web page cannot hold.
 
-Everything runs on the iPhone. Sound is never saved and never sent anywhere. The words stay on the screen until you listen again or close the app.
+Sound is never saved and never sent anywhere. The words stay in the app, and are only kept after you close it if you turn on keeping, as on the website.
 
 ## What you need
 
@@ -29,31 +29,29 @@ With a free Apple account the app stops opening after 7 days. Run it from Xcode 
 ## Try it
 
 1. Tap the microphone. Hemi asks whether everyone present agreed. Only say yes if they did.
-2. The first time, wait for "Setting up". This can take several minutes. Keep the app open.
-3. Talk. Words show up about two seconds after they are said, first in gray, then under "Person 1", "Person 2" and so on once Hemi has worked out whose voice it was. "Someone" means Hemi could not tell.
-4. Tap a "Person" label to type a name. The name is only a label for this session.
-5. Tap the red square to stop. **Copy the transcript** puts it on the clipboard.
+2. The first time, "Waking up" can take a few minutes while the iPhone gets the models ready. Keep the app open. Later starts are quick.
+3. Talk. Words show in gray while they are being heard, and become a line with "Person 1", "Person 2" and so on once that person stops or finishes a sentence. "Someone" means Hemi could not tell whose voice it was, and a "?" after a name means it was not sure.
+4. Under the transcript, Hemi works out the ideas and who raised them. **Hand off** makes a prompt to paste into the AI you use.
+5. Tap the red square to stop.
 
-The small gray line above the stop button shows how much memory the app uses, and says so when it falls behind. If something goes wrong, the screen shows a message with a **Copy this message** button. Send that message when you report it.
-
-If the speech model will not load, tap the three dots at the top right and choose **Half size**. It is half the download, but the library's makers warn that it does not load on some iPhones.
+If something goes wrong, a message appears with a line that starts "To report this, send". Send that line when you report it.
 
 ## How it works
 
 | Part | File | What it does |
 | --- | --- | --- |
-| The screen | `Hemi/ListenScreen.swift`, `Hemi/HemiApp.swift` | What you see and tap. |
-| The session | `Hemi/ListenModel.swift` | Runs one listening session and keeps the transcript in memory. |
+| The screen | `Hemi/WebScreen.swift`, `Hemi/HemiApp.swift` | Shows the web app's pages from `../src/hemi/site/` and connects them to the session. |
+| The session | `Hemi/ListenModel.swift` | Runs one listening session and tells the page what was heard. |
 | The microphone | `Hemi/Microphone.swift` | Takes sound from the iPhone into memory. |
 | The models | `Hemi/Ears.swift` | Runs the two models through FluidAudio. The only file that knows about that library. |
-| Who said what | `HemiCore/` | Joins word pieces into words and matches each word to a voice. Plain Swift with tests: run `swift test` inside `HemiCore`. |
+| Who said what | `HemiCore/` | Joins word pieces into words, matches each word to a voice, and hands finished lines to the page. Plain Swift with tests: run `swift test` inside `HemiCore`. |
 
 Two models listen to the same sound:
 
 - **Words:** NVIDIA Parakeet Unified 0.6B, English, with punctuation. License CC BY 4.0.
 - **Voices:** NVIDIA Nemotron 3 Diarization, which tells up to eight voices apart and numbers them in the order they first speak. License OpenMDW 1.1.
 
-Both are run by [FluidAudio](https://github.com/FluidInference/FluidAudio) (version 0.18.8), which downloads them from Hugging Face the first time.
+Both are run by [FluidAudio](https://github.com/FluidInference/FluidAudio) (version 0.18.8), and `get-models.sh` packs them inside the app when Xcode builds it.
 
 A "Person 2" is only a label inside one session. This version does not recognise anyone from an earlier session and stores no voiceprints.
 
@@ -62,4 +60,7 @@ A "Person 2" is only a label inside one session. This version does not recognise
 - It has not been measured on a real group. The numbers in `TranscriptRules` are first guesses.
 - English only.
 - It stops when the iPhone is locked or another app takes over, so the screen is kept on while it listens.
-- No remembered voices, no sessions list, no hand off to an AI. Those are in the web app and come here once listening is proven.
+- It has not been seen listening on a real iPhone yet.
+- No remembered voices: the page's Voices entry is hidden in the app.
+- The page's chimes are probably silent while the microphone is on.
+- The app no longer shows the credit to NVIDIA and FluidAudio on screen. It must before the app is given to anyone else (Parakeet's license asks for it).

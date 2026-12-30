@@ -1,7 +1,10 @@
 #!/bin/sh
-# Puts Hemi's two models inside the app, so the iPhone does not have to
-# download them. Xcode runs this on every build. The first run downloads about
-# 1.3 GB to the Models folder beside this file. Later runs find it there.
+# Xcode runs this on every build. It puts two things inside the app:
+#
+# 1. The web app's pages, from companion/src/hemi/site. They are the screens.
+# 2. Hemi's two models, so the iPhone does not have to download them. The first
+#    run downloads about 1.3 GB to the Models folder beside this file. Later
+#    runs find it there.
 #
 # The files are NVIDIA's models, converted for Apple devices by FluidInference
 # and kept on Hugging Face. They are too big for the repository, so the Models
@@ -17,6 +20,15 @@ hub="https://huggingface.co/FluidInference"
 # Fixed versions, so every build gets the same files.
 words="$hub/parakeet-unified-en-0.6b-coreml/resolve/d32e972dd4315f1dc3f6be28fb2aab0ab3e80358"
 voices="$hub/nemotron-3-diarization-coreml/resolve/25a90f97f254428d4b30374b76af9c74fdee8327"
+
+# The screens are Hemi's web app. Copy its pages into the app that is being
+# built, so the app shows them without the internet.
+if [ -n "${TARGET_BUILD_DIR:-}" ]; then
+    site="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Site"
+    mkdir -p "$site"
+    rsync -a --delete --exclude '_headers' "$here/../src/hemi/site/" "$site/"
+    echo "The web app's pages are inside the app."
+fi
 
 if [ "${HEMI_MODELS:-inside}" = "download" ]; then
     echo "HEMI_MODELS=download: the app will download its models on the iPhone."

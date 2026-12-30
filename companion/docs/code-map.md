@@ -10,7 +10,7 @@ Hemi has two halves that do the same job in two places, and a third that is just
 
 - **The Python program** (`src/hemi/*.py`) runs on a Mac. It listens through the Mac's microphone, follows a group's ideas and builds apps.
 - **The website** (`src/hemi/site/`) is what people see at [hemi.computer](https://hemi.computer). Online, the browser does the listening by itself. On a Mac, the Python program serves the same page and does the listening for it.
-- **The iPhone app** (`ios/`) is a first, small app that only listens and shows who said what. It is written in Swift and shares no code with the other two yet.
+- **The iPhone app** (`ios/`) shows the website's app page inside a real app and gives it better ears: two larger models that run on the iPhone, written in Swift.
 
 Sound moves through Hemi in this order. Each step is one or two files.
 
@@ -145,17 +145,18 @@ Swift. `Hemi/` is the app and `HemiCore/` is the part with the rules, kept apart
 | --- | --- |
 | `README.md` | How to put the app on an iPhone, and what it does and does not do yet. |
 | `Hemi.xcodeproj` | The Xcode project. It builds every file in `Hemi/` without listing them, so a new file needs no change here. |
-| `get-models.sh` | Downloads the two models to a `Models` folder on the Mac and packs them inside the app. Xcode runs it on every build. The folder is never committed. |
-| `Hemi/HemiApp.swift` | Where the app starts, and Hemi's face. |
-| `Hemi/ListenScreen.swift` | The one screen: the microphone button, the live transcript, the stop button. |
-| `Hemi/ListenModel.swift` | Runs one listening session and holds the transcript in memory. |
+| `get-models.sh` | Xcode runs it on every build. It copies the web app's pages into the app, and downloads the two models to a `Models` folder on the Mac and packs them in too. The folder is never committed. |
+| `Hemi/HemiApp.swift` | Where the app starts. |
+| `Hemi/WebScreen.swift` | The whole screen: shows the web app's pages (`src/hemi/site/`, copied into the app) and swaps their ears for this iPhone's models. Also copy, share and links that leave the app. |
+| `Hemi/ListenModel.swift` | Runs one listening session and tells the page what was heard, in the messages the web app's own ears use. |
 | `Hemi/Microphone.swift` | Takes sound from the iPhone's microphone into memory. |
 | `Hemi/Ears.swift` | Runs the speech model and the voice model through FluidAudio. The only file that knows about that library. |
 | `Hemi/Assets.xcassets` | The app icon and its colours. |
 | `HemiCore/Sources/HemiCore/Words.swift` | Joins the pieces the speech model gives out into whole words. |
 | `HemiCore/Sources/HemiCore/SpeakerTimeline.swift` | Keeps what the voice model reports: which voice was talking at each moment. |
 | `HemiCore/Sources/HemiCore/Transcript.swift` | Matches each word to a voice and builds the lines of who said what. Its thresholds are in `TranscriptRules`. |
-| `HemiCore/Tests/` | Tests for the three files above, with invented words and voices. |
+| `HemiCore/Sources/HemiCore/Turns.swift` | Hands the transcript to the page as finished lines that never change afterwards. |
+| `HemiCore/Tests/` | Tests for the four files above, with invented words and voices. |
 
 ## Tests, `tests/`
 

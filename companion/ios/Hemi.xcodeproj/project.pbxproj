@@ -64,7 +64,7 @@
 				4845000D0000000000000000 /* Sources */,
 				484500080000000000000000 /* Frameworks */,
 				4845000E0000000000000000 /* Resources */,
-				484500200000000000000000 /* Put the models inside the app */,
+				484500200000000000000000 /* Put the pages and models inside the app */,
 			);
 			buildRules = (
 			);
@@ -131,7 +131,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		484500200000000000000000 /* Put the models inside the app */ = {
+		484500200000000000000000 /* Put the pages and models inside the app */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -139,7 +139,7 @@
 			);
 			inputPaths = (
 			);
-			name = "Put the models inside the app";
+			name = "Put the pages and models inside the app";
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;

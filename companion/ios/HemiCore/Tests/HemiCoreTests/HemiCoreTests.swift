@@ -188,3 +188,60 @@ final class TranscriptTests: XCTestCase {
         XCTAssertGreaterThan(transcript.timelineNeededFrom, 20)
     }
 }
+
+final class TurnWriterTests: XCTestCase {
+    private func line(_ id: Int, _ person: Int, _ text: String, sure: Bool = true) -> Line {
+        Line(
+            id: id, voice: person == 0 ? .someone : .person(person), text: text, start: Double(id),
+            end: Double(id) + 1, wordCount: text.split(separator: " ").count, sure: sure)
+    }
+
+    func testALineIsHandedOutOnceTheNextOneStarts() {
+        var writer = TurnWriter()
+        XCTAssertEqual(writer.take(from: [line(0, 1, "hello there")]), [])
+        XCTAssertEqual(writer.waiting(in: [line(0, 1, "hello there")]), "hello there")
+        let lines = [line(0, 1, "hello there friend"), line(1, 2, "hi")]
+        let turns = writer.take(from: lines)
+        XCTAssertEqual(turns.map(\.text), ["hello there friend"])
+        XCTAssertEqual(turns[0].voice, .person(1))
+        XCTAssertEqual(writer.take(from: lines), [])
+        XCTAssertEqual(writer.waiting(in: lines), "hi")
+    }
+
+    func testTheEndHandsOutEverythingOnce() {
+        var writer = TurnWriter()
+        let lines = [line(0, 1, "one two"), line(1, 2, "three")]
+        XCTAssertEqual(writer.take(from: lines, final: true).map(\.text), ["one two", "three"])
+        XCTAssertEqual(writer.take(from: lines, final: true), [])
+        XCTAssertEqual(writer.waiting(in: lines), "")
+    }
+
+    func testAStrayWordWaitsUntilItIsSafe() {
+        var writer = TurnWriter()
+        let first = [line(0, 1, "so I was"), line(1, 0, "uh", sure: false), line(2, 1, "saying")]
+        // "uh" may still go back to Person 1, and then the lines become one.
+        XCTAssertEqual(writer.take(from: first).map(\.text), ["so I was"])
+        let kept = first + [line(3, 2, "right")]
+        XCTAssertEqual(writer.take(from: kept).map(\.text), ["uh", "saying"])
+    }
+
+    func testALongStretchComesOutSentenceBySentence() {
+        var writer = TurnWriter()
+        let story = "We went to the lake on Sunday. It rained the whole time and nobody minded at all because"
+        let turns = writer.take(from: [line(0, 1, story)])
+        XCTAssertEqual(turns.map(\.text), ["We went to the lake on Sunday."])
+        let more = story + " we had soup. Then"
+        XCTAssertEqual(
+            writer.take(from: [line(0, 1, more), line(1, 2, "nice")]).map(\.text),
+            ["It rained the whole time and nobody minded at all because we had soup. Then"])
+    }
+
+    func testALineThatGrewAfterAMergeOnlyGivesTheNewWords() {
+        var writer = TurnWriter()
+        _ = writer.take(from: [line(0, 1, "so I was"), line(1, 2, "ok")])
+        // Line 0 came back longer, as the transcript does when it joins lines.
+        let turns = writer.take(from: [line(0, 1, "so I was uh saying"), line(5, 2, "yes")], final: true)
+        XCTAssertEqual(turns.map(\.text), ["uh saying", "yes"])
+    }
+}
+

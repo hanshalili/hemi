@@ -1,126 +1,105 @@
 import AVFoundation
 import HemiCore
-import SwiftUI
 import UIKit
 
-/// One voice in the session and how much it has said.
-struct Talker: Identifiable, Equatable {
-    let voice: Voice
-    let words: Int
-    var id: Voice { voice }
-}
-
-/// Everything the screen shows, and the loop that keeps it up to date.
+/// Runs one listening session and tells the page what was heard.
 ///
-/// Sound, words and voices live in memory only. Closing the app, or starting a
-/// new session, forgets them. Nothing is saved and nothing is sent anywhere.
+/// The page is Hemi's web app (`WebScreen`). This class speaks to it in the
+/// messages the web app's own ears use: `state`, `preview`, `heard`, `ended`,
+/// `notice` and `error` (see `receive` in `site/hemi.js`).
+///
+/// Sound never leaves this class: it goes from the microphone to the two
+/// models in memory and is dropped. What the page does with the words is the
+/// page's business, and it keeps them only if the owner turned that on.
 @MainActor
-final class ListenModel: ObservableObject {
-    enum Stage: Equatable {
-        case idle
-        case preparing(String, Double?)
-        case listening
-        case finishing
-        case failed(String)
-    }
-
-    @Published private(set) var stage: Stage = .idle
-    @Published private(set) var lines: [Line] = []
-    @Published private(set) var waitingText = ""
-    @Published private(set) var talkers: [Talker] = []
-    @Published private(set) var heardSeconds = 0.0
-    @Published private(set) var behindSeconds = 0.0
-    @Published private(set) var memoryMB = 0
-    /// Seconds the first download has gone without anything arriving. 0 while
-    /// it is moving, and it only counts from 30 up.
-    @Published private(set) var quietSeconds = 0
-    /// Names the owner typed for a voice. They last for this session only.
-    @Published var names: [Int: String] = [:]
+final class ListenModel {
+    /// Where messages for the page go. `WebScreen` sets this.
+    var say: ([String: Any]) -> Void = { _ in }
 
     private let ears = Ears()
     private let microphone = Microphone()
     private var transcript = Transcript()
     private var assembler = WordAssembler()
     private var timeline = SpeakerTimeline(voiceCount: Ears.voiceCount)
+    private var writer = TurnWriter()
     private var loop: Task<Void, Never>?
+    private var warming: Task<Void, Never>?
+    private var listening = false
     private var wantStop = false
     private var interruptions: NSObjectProtocol?
-    private var lastMark = -1.0
+    private var session = ""
+    private var startedAt = Date()
+    private var lastPreview = ""
+    private var lastNotice = ""
     private var lastMoved = Date()
-    private var waitingOnNetwork = false
 
-    var hasTranscript: Bool { !lines.isEmpty || !waitingText.isEmpty }
+    /// Gets the models ready as soon as the app opens, so the first tap on
+    /// the microphone does not have to wait for them. Nothing is listened to
+    /// here. Only done when the models came inside the app: a download should
+    /// not start before the owner asks for anything.
+    func warmUp() {
+        guard Ears.modelsInside, warming == nil, loop == nil else { return }
+        warming = Task { [ears] in
+            try? await ears.prepare(small: false) { _ in }
+        }
+    }
 
-    var transcriptText: String { transcript.text(names: names) }
-
-    func name(of voice: Voice) -> String { Transcript.name(of: voice, names: names) }
-
-    /// Starts a session. Only call after the owner confirmed that everyone
-    /// present agreed to Hemi listening.
-    func start(smallModel: Bool) {
+    /// Starts a session. The page only asks for this after the owner
+    /// confirmed that everyone present agreed to Hemi listening.
+    func start() {
         guard loop == nil else { return }
         wantStop = false
-        clear()
-        stage = .preparing("Getting ready", nil)
+        listening = false
+        transcript = Transcript()
+        assembler = WordAssembler()
+        timeline = SpeakerTimeline(voiceCount: Ears.voiceCount)
+        writer = TurnWriter()
+        session = UUID().uuidString
+        lastPreview = ""
+        lastNotice = ""
+        say(["type": "state", "state": "starting"])
         loop = Task { [weak self] in
-            await self?.run(smallModel: smallModel)
+            await self?.run()
             self?.loop = nil
         }
     }
 
+    /// Stops listening, or gives up while the models are still getting ready.
     func stop() {
-        guard stage == .listening else { return }
         wantStop = true
-        stage = .finishing
-    }
-
-    /// Gives up on a first download that is not arriving. What already came
-    /// stays on the iPhone, so the next try carries on from there.
-    func cancelPreparing() {
-        guard case .preparing = stage else { return }
-        loop?.cancel()
-    }
-
-    func clear() {
-        transcript = Transcript()
-        assembler = WordAssembler()
-        timeline = SpeakerTimeline(voiceCount: Ears.voiceCount)
-        names = [:]
-        heardSeconds = 0
-        behindSeconds = 0
-        publish()
+        if !listening { loop?.cancel() }
     }
 
     // MARK: - The session
 
-    private func run(smallModel: Bool) async {
+    private func run() async {
         do {
             guard await Microphone.askPermission() else { throw MicrophoneError.notAllowed }
 
-            // The first download takes minutes. A locked screen would pause it.
+            // The first setup takes minutes. A locked screen would pause it.
             UIApplication.shared.isIdleTimerDisabled = true
+            await warming?.value
+            warming = nil
             let watch = watchTheDownload()
-            defer {
-                watch.cancel()
-                quietSeconds = 0
-            }
-            try await ears.prepare(small: smallModel) { [weak self] update in
+            defer { watch.cancel() }
+            try await ears.prepare(small: false) { [weak self] update in
                 Task { @MainActor in self?.show(update) }
             }
-            stage = .preparing("Starting", nil)
+            try Task.checkCancellation()
             try await ears.begin()
             try microphone.start()
         } catch {
             microphone.stop()
             UIApplication.shared.isIdleTimerDisabled = false
-            if Task.isCancelled { stage = .idle } else { fail(error) }
+            if !(Task.isCancelled || wantStop) { fail(error) }
+            say(["type": "state", "state": "idle"])
             return
         }
 
         watchForInterruptions()
-        stage = .listening
-        let started = Date()
-        var samplesHeard = 0
+        listening = true
+        startedAt = Date()
+        say(["type": "state", "state": "listening"])
 
         do {
             while !wantStop {
@@ -132,27 +111,21 @@ final class ListenModel: ObservableObject {
                     continue
                 }
                 take(try await ears.hear(samples))
-                samplesHeard += samples.count
-                heardSeconds = Double(samplesHeard) / 16_000
-                behindSeconds = max(Date().timeIntervalSince(started) - heardSeconds, 0)
-                memoryMB = Self.memoryInUse()
             }
-
             microphone.stop()
-            let rest = microphone.box.take()
-            take(try await ears.hear(rest))
+            take(try await ears.hear(microphone.box.take()))
             take(try await ears.finish(), final: true)
-            heardSeconds = Double(samplesHeard + rest.count) / 16_000
-            behindSeconds = 0
-            stage = .idle
         } catch {
             microphone.stop()
-            // Keep what was heard so far on screen.
+            // Keep what was heard so far.
             take(Heard(), final: true)
             fail(error)
         }
+        listening = false
         stopWatchingForInterruptions()
         UIApplication.shared.isIdleTimerDisabled = false
+        say(["type": "ended"])
+        say(["type": "state", "state": "idle"])
     }
 
     private func take(_ heard: Heard, final: Bool = false) {
@@ -161,48 +134,67 @@ final class ListenModel: ObservableObject {
         if final { transcript.hear(assembler.finish()) }
         transcript.settle(with: timeline, final: final)
         timeline.forget(before: transcript.timelineNeededFrom)
-        publish()
+
+        for turn in writer.take(from: transcript.lines, final: final) {
+            var speaker = ""
+            if case .person(let number) = turn.voice { speaker = "Person \(number)" }
+            say([
+                "type": "heard",
+                "conversation": session,
+                "id": "\(session)-\(turn.id)",
+                "at": Int((startedAt.timeIntervalSince1970 + turn.start) * 1000),
+                "speaker": speaker,
+                "text": turn.text,
+                // A voice Hemi was not sure about is shown as a guess.
+                "guess": !turn.sure && !speaker.isEmpty,
+            ])
+            lastPreview = ""
+        }
+        // Words that are heard but not yet a finished line.
+        let coming = [writer.waiting(in: transcript.lines), transcript.waitingText, assembler.unfinished]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        if coming != lastPreview {
+            lastPreview = coming
+            say(["type": "preview", "text": coming])
+        }
     }
 
-    private func publish() {
-        lines = transcript.lines
-        talkers = transcript.voices.map { Talker(voice: $0.voice, words: $0.words) }
-        let unfinished = assembler.unfinished
-        waitingText = [transcript.waitingText, unfinished].filter { !$0.isEmpty }.joined(separator: " ")
+    // MARK: - Telling the page what is going on
+
+    private func notice(_ text: String) {
+        guard text != lastNotice else { return }
+        lastNotice = text
+        say(["type": "notice", "text": text])
     }
 
+    /// Only a build without the models inside downloads anything.
     private func show(_ update: Preparing) {
-        guard case .preparing = stage else { return }
+        guard !listening else { return }
         let what = update.step == .words ? "the speech model" : "the voice model"
-        // Each model reports on its own, so compare within one model only.
-        let mark = (update.step == .words ? 0.0 : 2.0) + (update.fraction ?? 1.5)
-        if mark != lastMark {
-            lastMark = mark
-            lastMoved = Date()
-            quietSeconds = 0
-        }
         if let fraction = update.fraction, fraction < 1 {
-            waitingOnNetwork = true
-            stage = .preparing(update.connecting ? "Reaching the model store" : "Getting \(what)", fraction)
+            if fraction > 0 { lastMoved = Date() }
+            notice(
+                update.connecting
+                    ? "Reaching the model store."
+                    : "Getting \(what): \(Int(fraction * 100))%. Keep Hemi open.")
         } else {
-            waitingOnNetwork = false
-            stage = .preparing("Setting up \(what). The first time takes a few minutes.", nil)
+            lastMoved = .distantFuture
+            notice("Setting up \(what). The first time takes a few minutes. Keep Hemi open.")
         }
     }
 
-    /// Counts how long the download has brought nothing, so the screen can say
-    /// so instead of sitting on one number.
+    /// Says so when a download has brought nothing for half a minute.
     private func watchTheDownload() -> Task<Void, Never> {
-        lastMark = -1
-        lastMoved = Date()
-        quietSeconds = 0
-        waitingOnNetwork = true
+        lastMoved = Ears.modelsInside ? .distantFuture : Date()
         return Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard let self, case .preparing = self.stage else { continue }
+                try? await Task.sleep(for: .seconds(5))
+                guard let self, !Task.isCancelled else { return }
                 let quiet = Int(Date().timeIntervalSince(self.lastMoved))
-                self.quietSeconds = self.waitingOnNetwork && quiet >= 30 ? quiet : 0
+                if quiet >= 30 {
+                    self.notice(
+                        "Nothing has arrived for \(quiet / 10 * 10) seconds. Check that this iPhone is on Wi-Fi. Hemi keeps trying. Press stop to give up.")
+                }
             }
         }
     }
@@ -210,11 +202,10 @@ final class ListenModel: ObservableObject {
     private func fail(_ error: Error) {
         let detail = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         let kind = String(describing: type(of: error))
-        stage = .failed("\(detail)\n\nTo report this, send: \(kind): \(String(describing: error).prefix(300))")
-    }
-
-    func dismissFailure() {
-        if case .failed = stage { stage = .idle }
+        say([
+            "type": "error",
+            "text": "\(detail) To report this, send: \"\(kind): \(String(describing: error).prefix(200))\".",
+        ])
     }
 
     // MARK: - Calls, alarms and other things that take the microphone away
@@ -232,18 +223,5 @@ final class ListenModel: ObservableObject {
     private func stopWatchingForInterruptions() {
         if let interruptions { NotificationCenter.default.removeObserver(interruptions) }
         interruptions = nil
-    }
-
-    /// How much memory the app is using, in MB. iOS closes an app that uses
-    /// too much, so this is shown while listening to help find problems.
-    private static func memoryInUse() -> Int {
-        var info = task_vm_info_data_t()
-        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
-        let result = withUnsafeMutablePointer(to: &info) { pointer in
-            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-            }
-        }
-        return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
     }
 }
