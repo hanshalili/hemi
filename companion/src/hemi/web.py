@@ -49,6 +49,8 @@ FILES = {
     "/hemi.js": ("hemi.js", "text/javascript; charset=utf-8"),
     "/library.js": ("library.js", "text/javascript; charset=utf-8"),
     "/projects.js": ("projects.js", "text/javascript; charset=utf-8"),
+    "/bar.js": ("bar.js", "text/javascript; charset=utf-8"),
+    "/bar.css": ("bar.css", "text/css; charset=utf-8"),
     "/hemi.svg": ("hemi.svg", "image/svg+xml"),
     "/hemi-icon.png": ("hemi-icon.png", "image/png"),
     "/hemi-touch.png": ("hemi-touch.png", "image/png"),

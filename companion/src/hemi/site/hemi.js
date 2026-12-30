@@ -43,11 +43,15 @@ const server = {
   appLink(number) { return `app/${number}`; },
 };
 const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transport : server);
-// Online, the links at the top lead to the page that introduces Hemi. On the Mac there is no
-// such page, so they stay hidden. On a phone the link is the round Home button.
-if (online && !window.hemiDemo) {
-  $("site-links").hidden = false;
-  $("home").hidden = false;
+// The links at the top lead to the page that introduces Hemi. On the Mac there is no such
+// page, so they are hidden there.
+$("site-links").hidden = !online || Boolean(window.hemiDemo);
+// After a pick in the sidebar on a phone, the sidebar slides away again.
+const narrow = window.matchMedia("(max-width: 760px)");
+function tuck() {
+  if (!narrow.matches) return;
+  app.dataset.side = "closed";
+  $("open-side").setAttribute("aria-expanded", "false");
 }
 const noAnswer = online
   ? "Hemi did not respond. Reload the page and try again."
@@ -317,7 +321,7 @@ function drawSide() {
     if (conversation === shown) button.setAttribute("aria-current", "true");
     button.addEventListener("click", () => {
       show(conversation);
-      app.classList.remove("menu-open");
+      tuck();
     });
     const item = element("li");
     item.append(button);
@@ -336,7 +340,7 @@ function drawSide() {
     if (project === room) button.setAttribute("aria-current", "true");
     button.addEventListener("click", () => {
       showRoom(project);
-      app.classList.remove("menu-open");
+      tuck();
     });
     const item = element("li");
     item.append(button);
@@ -919,14 +923,14 @@ agreeBuild.addEventListener("close", () => {
 $("clear").addEventListener("click", () => {
   showRoom(chat);
   tell("");
-  app.classList.remove("menu-open");
+  tuck();
 });
 
 $("new").addEventListener("click", () => {
   // What Hemi hears next goes into this new conversation's successor, not the one before.
   live = null;
   startConversation(new Date());
-  app.classList.remove("menu-open");
+  tuck();
   ask.focus();
 });
 
@@ -946,7 +950,7 @@ $("example-chat").addEventListener("click", () => {
 const voices = $("voices");
 voices.hidden = !(online && !window.hemiDemo) && !window.hemiDemo?.voices;
 voices.addEventListener("click", async () => {
-  app.classList.remove("menu-open");
+  tuck();
   try {
     const open = window.hemiDemo?.voices ?? (await import("./voices.js")).open;
     await open();
@@ -956,9 +960,16 @@ voices.addEventListener("click", async () => {
   }
 });
 
-$("open-side").addEventListener("click", () => app.classList.add("menu-open"));
-$("close-side").addEventListener("click", () => app.classList.remove("menu-open"));
-$("scrim").addEventListener("click", () => app.classList.remove("menu-open"));
+// The face in the top bar opens and closes the sidebar. On a wide screen the sidebar starts
+// open beside the chat. On a phone it starts closed and slides over the chat.
+function setSide(open) {
+  app.dataset.side = open ? "open" : "closed";
+  $("open-side").setAttribute("aria-expanded", String(open));
+}
+setSide(!narrow.matches);
+narrow.addEventListener("change", () => setSide(!narrow.matches));
+$("open-side").addEventListener("click", () => setSide(app.dataset.side !== "open"));
+$("scrim").addEventListener("click", () => setSide(false));
 
 drawKeeping();
 show(null);

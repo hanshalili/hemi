@@ -16,7 +16,7 @@ Each conversation Hemi hears is listed on the left. Open one to rename it, fix a
 
 **Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
 
-**Hemi** at the top of the sidebar is the chat, and **Projects** under it show how what Hemi builds will be listed: an icon for the kind of project, and a version number that goes up by itself with each change. They are examples for now, and nothing is connected to them yet.
+Hemi's face at the top left opens and closes the sidebar, and **Home** and **App** stay at the top right. **Hemi** at the top of the sidebar is the chat, and **Projects** under it show how what Hemi builds will be listed: an icon for the kind of project, and a version number that goes up by itself with each change. They are examples for now, and nothing is connected to them yet.
 
 To start from an iPhone's Action button: in the Shortcuts app make a shortcut with **Open URLs** set to `https://hemi.computer/app?listen`, then choose it under Settings, Action Button, Shortcut. Pressing the button opens Hemi asking whether everyone agreed, and one tap starts listening.
 
