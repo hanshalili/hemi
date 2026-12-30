@@ -7,7 +7,7 @@ description: Design Hemi's body, face and electronics, including the accessory's
 
 ## Character
 
-Hemi is one black circle with two white eyes. Do not add colours, limbs, a mouth or robot parts. The face is `public/hemi.svg`.
+Hemi is one black circle with two white eyes. Do not add colours, limbs, a mouth or robot parts. The face is `companion/docs/hemi.svg`.
 
 Proportions from the logo, as a share of the body's diameter:
 

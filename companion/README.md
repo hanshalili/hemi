@@ -1,4 +1,4 @@
-<img src="../public/hemi.svg" alt="Hemi: a black circle with two white eyes" width="96">
+<img src="docs/hemi.svg" alt="Hemi: a black circle with two white eyes" width="96">
 
 # Hemi companion
 
