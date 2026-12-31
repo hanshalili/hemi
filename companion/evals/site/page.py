@@ -15,6 +15,7 @@ import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 from playwright.sync_api import Page, Route, expect, sync_playwright
@@ -788,6 +789,73 @@ def check_claude(page: Page, address: str) -> None:
     assert page.evaluate("localStorage.getItem('hemi.owner')") is None
 
 
+def check_projects(page: Page, address: str) -> None:
+    """A talk goes on with an earlier project. Hemi asks when it is not sure which one."""
+    asked: list[tuple[str, dict[str, Any]]] = []
+    notes: dict[str, Any] = {**SUMMARY, "decided": ["The shelf is oak."], "points": []}
+    shelf = {"name": "Phone shelf", "goal": "A shelf for phones by the door."}
+    answers: list[dict[str, Any]] = [
+        {**notes, "project": shelf},
+        {**notes, "decided": [], "project": None, "continues": {"at": 0, "sure": True}},
+        {**notes, "decided": [], "project": None, "continues": {"at": 0, "sure": False}},
+    ]
+
+    def reply(route: Route) -> None:
+        name = route.request.url.rsplit("/", 1)[1]
+        asked.append((name, route.request.post_data_json))
+        if name == "sum":
+            route.fulfill(json={"notes": answers.pop(0)})
+        else:
+            route.fulfill(json={"prompt": f"Prompt {len(asked)}.", "page": FIRST_VERSION})
+
+    page.route("**/api/*", reply)
+
+    def talk(name: str, words: str) -> None:
+        start(page)
+        page.click("#listen-big")
+        page.evaluate("([name, words]) => written(name, [words, []])", [name, words])
+        expect(page.locator(".prompt-full")).to_be_visible()
+
+    page.goto(address + "app.html")
+    talk("one", "I want an oak shelf for the phones by the door")
+    row = page.locator("#session-project")
+    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    assert "projects" not in asked[0][1] and "background" not in asked[1][1], asked
+    # The next talk is compared with it, and what is known goes along with the prompt.
+    page.reload()
+    asked.clear()
+    talk("two", "Make the drawer of the shelf a bit deeper please")
+    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    assert asked[0][1]["projects"][0]["name"] == "Phone shelf", asked
+    known = asked[1][1]["background"]
+    assert known["goal"] == shelf["goal"] and "The shelf is oak." in known["facts"], known
+    # When Hemi is not sure it asks, and until then sends nothing it knows with the prompt.
+    page.reload()
+    asked.clear()
+    talk("three", "Can we make it just a bit bigger than now")
+    expect(row).to_contain_text("Is this about Phone shelf?")
+    assert "background" not in asked[1][1], asked
+    row.get_by_text("Yes").click()
+    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    expect(page.locator(".prompt-full")).to_contain_text("Prompt 3.")
+    assert "The shelf is oak." in asked[2][1]["background"]["facts"], asked
+    # The person sees what Hemi knows, and can take out one thing or all of it.
+    row.get_by_text("What Hemi knows").click()
+    facts = page.locator("#known-facts li")
+    expect(page.locator("#known-about")).to_contain_text("From 3 sessions")
+    before = facts.count()
+    page.get_by_label("Forget: The shelf is oak.").click()
+    expect(facts).to_have_count(before - 1)
+    expect(page.locator("#known-facts")).not_to_contain_text("oak")
+    page.click("#known-forget")
+    expect(page.locator("#known")).to_be_hidden()
+    expect(row).to_have_count(0)
+    page.reload()
+    page.click("#conversations li >> nth=0")
+    expect(page.locator(".prompt-full")).to_be_visible()
+    expect(row).to_have_count(0)
+
+
 def check_recording(page: Page, address: str, shots: Path | None) -> None:
     """The live words are a preview. After Stop the words of the whole recording replace them."""
 
@@ -979,6 +1047,13 @@ def main() -> None:
         check_claude(page, address)
         context.close()
         print("claude for the owner: all checks passed")
+        context = browser.new_context()
+        context.add_init_script(STAND_IN + RECORDS)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_projects(page, address)
+        context.close()
+        print("projects: all checks passed")
         context = browser.new_context()
         context.add_init_script(ON_THE_MAC)
         page = context.new_page()

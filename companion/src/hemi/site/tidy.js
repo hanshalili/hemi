@@ -13,13 +13,13 @@ const PROBLEMS = {
 const FAILED = "Hemi's AI did not answer, so this is the prompt as Hemi wrote it on this device. Try again in a moment.";
 
 // Answers { prompt } or { problem } with words to show the person.
-export async function tidy(conversation, ask = fetch) {
+export async function tidy(conversation, ask = fetch, background = null) {
   const turns = conversation.turns.map((turn) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text }));
   try {
     const response = await ask("/api/prompt", {
       method: "POST",
       headers: { "content-type": "application/json", ...ownerHeaders() },
-      body: JSON.stringify({ turns, kind: conversation.notes?.kind ?? "" }),
+      body: JSON.stringify({ turns, kind: conversation.notes?.kind ?? "", ...(background ? { background } : {}) }),
     });
     const body = await response.json().catch(() => ({}));
     if (response.ok && typeof body.prompt === "string" && body.prompt.trim()) return { prompt: body.prompt.trim(), by: body.by };

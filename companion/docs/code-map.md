@@ -100,6 +100,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | File | What it does |
 | --- | --- |
 | `library.js` | The conversations the page knows, saving one in this browser, and the Hand off prompt. |
+| `projects.js` | What Hemi remembers about each project, read from the saved sessions that belong to it, and how to forget it. |
 | `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
 | `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to, with the link that opens Claude with the prompt in its box. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
@@ -160,6 +161,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
 | `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
 | `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
+| `projects.test.mjs`, `test_projects.py` | What Hemi remembers about a project, how it is forgotten, and that Hemi is only sure of a project when the words say so. The Python file runs the JavaScript one. |
 | `prompt.test.mjs`, `test_prompt.py` | The server's prompt route with a pretend model, the page's side of it, and saving one session afterwards. The Python file runs the JavaScript one. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |
 
@@ -171,7 +173,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
 | `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
-| `evals/summaries/` | Invented talks of every kind (`talks.json`), what a good summary and prompt of each must hold (`checks.mjs`), and `run.mjs`, which prints what to ask a model and scores its answers. |
+| `evals/summaries/` | Invented talks of every kind (`talks.json`) and ones that go on with an earlier project (`projects.json`), what a good summary and prompt of each must hold (`checks.mjs`), and `run.mjs`, which prints what to ask a model and scores its answers. |
 | `evals/triage/` | Example conversations for ranking what matters (`cases.jsonl`). |
 
 ## Other files in `companion/`

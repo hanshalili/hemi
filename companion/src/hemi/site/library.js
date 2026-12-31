@@ -163,6 +163,9 @@ function readSaved(raw) {
       id: item.id, startedAt, turns, kept: true,
       title: text(item.title, 120) || titleFrom(turns[0].text), named: item.named === true,
       notes: readNotes(item.notes), made: readMade(item.made),
+      // The project it belongs to, and what the person had Hemi forget from it (projects.js).
+      belongs: typeof item.belongs?.id === "string" && text(item.belongs.name, 60).trim() ? { id: item.belongs.id, name: text(item.belongs.name, 60).trim() } : null,
+      forgot: Array.isArray(item.forgot) ? item.forgot.filter((one) => typeof one === "string") : [],
     });
   }
   return conversations;
@@ -190,7 +193,7 @@ export class Library {
       id: crypto.randomUUID(), startedAt: at.toISOString(), title: "New conversation", named: false,
       kept: false, turns: [],
       // The summary and what was made from it, once Hemi's AI has written them.
-      notes: null, made: { prompt: "", page: "" },
+      notes: null, made: { prompt: "", page: "" }, belongs: null, forgot: [],
     };
     this.conversations.push(conversation);
     return conversation;
@@ -234,8 +237,8 @@ export class Library {
       const theirs = readSaved(this.storage.getItem(SAVED)).filter(
         (conversation) => !mine.has(conversation.id) && !this.removed.has(conversation.id),
       );
-      const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, made, turns }) => ({
-        id, startedAt, title, named, ...(notes ? { notes, made } : {}),
+      const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, made, belongs, forgot, turns }) => ({
+        id, startedAt, title, named, ...(notes ? { notes, made } : {}), ...(belongs ? { belongs } : {}), ...(forgot?.length ? { forgot } : {}),
         turns: turns.map(({ id: turnId, at, speaker, text: words, note, heard }) => ({ id: turnId, at, speaker, text: words, note, ...(heard ? { heard } : {}) })),
       }));
       this.storage.setItem(SAVED, JSON.stringify({ version: 1, conversations }));

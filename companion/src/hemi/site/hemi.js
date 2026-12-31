@@ -24,6 +24,7 @@ import {
   saveChoices,
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
+import { backgroundFor, forgetFact, forgetProject, projectsIn, toCompare } from "./projects.js";
 import { Library, SAVED, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { boxed, firstVersion } from "./first-version.js";
@@ -591,7 +592,9 @@ async function readSession(conversation) {
   };
   tell("");
   next("sum");
-  const summed = await sumUp(conversation);
+  // Projects are read from saved sessions only, so one that is not saved neither uses nor adds any.
+  const before = conversation.kept ? otherProjects(conversation) : [];
+  const summed = await sumUp(conversation, fetch, toCompare(before));
   if (!summed.notes) {
     next("");
     if (conversation === shown) tell(summed.problem);
@@ -605,13 +608,14 @@ async function readSession(conversation) {
     conversation.title = notes.title;
     if (conversation === shown) title.textContent = conversation.title;
   }
-  if (!next("prompt")) return;
-  if (conversation === shown) $("pane-work").scrollTop = 0;
-  const wrote = await tidy(conversation);
-  // Without an answer there is still a prompt: the one put together here from the summary.
-  conversation.made.prompt = wrote.prompt ? tidied(wrote.prompt, conversation, at)
-    : notes.project ? projectPrompt(notes, conversation, at)
-      : handOff(conversation, (moment) => day.format(moment), at);
+  conversation.maybe = null;
+  if (conversation.kept && !conversation.belongs) {
+    const found = summed.continues && before[summed.continues.at];
+    if (found && summed.continues.sure) conversation.belongs = { id: found.id, name: found.name };
+    else if (found) conversation.maybe = { id: found.id, name: found.name };
+    else if (notes.project) conversation.belongs = { id: crypto.randomUUID(), name: notes.project.name };
+  }
+  await writePrompt(conversation, next);
   if (notes.project) {
     if (!next("build")) return;
     const built = await firstVersion(conversation, notes.project);
@@ -619,6 +623,100 @@ async function readSession(conversation) {
     conversation.trouble = built.problem ?? "";
   }
   next("");
+}
+
+const otherProjects = (conversation) => projectsIn(library.kept.filter((other) => other !== conversation));
+
+async function writePrompt(conversation, next) {
+  const { notes } = conversation;
+  const at = (moment) => clock.format(moment);
+  if (!next("prompt")) return;
+  if (conversation === shown) $("pane-work").scrollTop = 0;
+  const project = conversation.belongs && otherProjects(conversation).find(({ id }) => id === conversation.belongs.id);
+  const wrote = await tidy(conversation, fetch, project ? backgroundFor(project) : null);
+  // Without an answer there is still a prompt: the one put together here from the summary.
+  conversation.made.prompt = wrote.prompt ? tidied(wrote.prompt, conversation, at)
+    : notes.project ? projectPrompt(notes, conversation, at)
+      : handOff(conversation, (moment) => day.format(moment), at);
+}
+
+// The person says which project a session belongs to, and the prompt is written again with what
+// is known about that one, or without any.
+async function putIn(conversation, project) {
+  if (conversation.doing) return;
+  conversation.maybe = null;
+  conversation.belongs = project && { id: project.id, name: project.name };
+  await writePrompt(conversation, (step) => {
+    conversation.doing = step;
+    if (!library.conversations.includes(conversation)) return false;
+    changed(conversation);
+    return true;
+  });
+  conversation.doing = "";
+  if (library.conversations.includes(conversation)) changed(conversation);
+}
+
+// Which project this session goes on with: a question when Hemi is not sure, and otherwise a choice
+// the person can change.
+function projectPart(conversation) {
+  if (!conversation.kept) return [];
+  const others = otherProjects(conversation);
+  const { belongs, maybe, doing } = conversation;
+  const press = (label, act) => {
+    const button = element("button", "button button-small", label);
+    button.type = "button";
+    button.disabled = Boolean(doing);
+    button.addEventListener("click", act);
+    return button;
+  };
+  const row = element("div", "project-row");
+  row.id = "session-project";
+  if (maybe && !belongs) {
+    row.append(element("span", "", `Is this about ${maybe.name}?`), press("Yes", () => putIn(conversation, maybe)), press("No", () => {
+      conversation.maybe = null;
+      if (conversation.notes.project) conversation.belongs = { id: crypto.randomUUID(), name: conversation.notes.project.name };
+      changed(conversation);
+    }));
+    return [row];
+  }
+  if (!belongs && !others.length) return [];
+  const pick = element("select", "project-pick");
+  pick.setAttribute("aria-label", "Project");
+  pick.disabled = Boolean(doing);
+  const all = belongs && !others.some(({ id }) => id === belongs.id) ? [belongs, ...others] : others;
+  pick.append(new Option("No project", ""), ...all.map(({ id, name }) => new Option(name, id)));
+  pick.value = belongs?.id ?? "";
+  pick.addEventListener("change", () => putIn(conversation, all.find(({ id }) => id === pick.value) ?? null));
+  row.append(element("span", "", "Project"), pick);
+  if (belongs) row.append(press("What Hemi knows", () => openProject(belongs.id)));
+  return [row];
+}
+
+function openProject(id) {
+  const project = projectsIn(library.kept).find((one) => one.id === id);
+  if (!project) return $("known").open && $("known").close();
+  const forget = (what) => {
+    const row = element("li", "idea known-fact");
+    row.append(element("span", "idea-text", what), tool(`Forget: ${what}`, BIN, () => {
+      forgetFact(id, what, library.conversations);
+      library.save();
+      openProject(id);
+    }));
+    return row;
+  };
+  $("known-title").textContent = project.name;
+  $("known-about").textContent = `From ${project.sessions === 1 ? "1 session" : `${project.sessions} sessions`} in this browser. The newest go along when you talk about it.`;
+  $("known-facts").replaceChildren(
+    ...(project.goal ? [forget(project.goal)] : []),
+    ...project.facts.map(({ text }) => forget(text)),
+  );
+  $("known-forget").onclick = () => {
+    forgetProject(id, library.conversations);
+    library.save();
+    $("known").close();
+    drawWork();
+  };
+  if (!$("known").open) $("known").showModal();
 }
 
 const waitingRow = (what) => {
@@ -707,7 +805,7 @@ function buildPart(conversation) {
 let drawn = "";
 function drawSummary(conversation) {
   const { notes, made, doing } = conversation;
-  const now = JSON.stringify([conversation.id, notes, made.prompt.length, made.page.length, doing, choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
+  const now = JSON.stringify([conversation.id, notes, made.prompt.length, made.page.length, doing, conversation.belongs, conversation.maybe, conversation.kept, otherProjects(conversation).map(({ id }) => id), choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
   if (now === drawn) return;
   drawn = now;
   const at = (moment) => clock.format(moment);
@@ -717,7 +815,7 @@ function drawSummary(conversation) {
     points.append(...items.map((item) => element("li", "", item)));
     return [element("h2", "", name), points];
   };
-  const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary)];
+  const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation)];
   if (conversation.gemma) work.push(element("p", "work-note", NOT_CLAUDE));
   if (notes.steps.length) {
     work.push(element("h2", "", "Next steps"));
@@ -1344,6 +1442,7 @@ function drawKeeping() {
       : `The words go ${reader}, only when you press Sum up or Tidy.`);
   }
   about.push("Opening Claude with your prompt puts it in the link, so Anthropic receives it and this browser's history keeps it.");
+  if (canKeep) about.push("When you talk, the names of your projects and a few words about each go along, so Hemi can tell which one you mean. You can see and delete what it knows about a project.");
   about.push("Hemi doesn't speak, so tell the people around you before you record them.");
   about.push(canKeep
     ? "Finished sessions are saved in this browser, only on this device, until you delete them. One where someone said stop is not saved unless you press Save."

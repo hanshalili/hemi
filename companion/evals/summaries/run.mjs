@@ -2,26 +2,29 @@
 // allowance or credit:
 //   node evals/summaries/run.mjs ask                 prints the messages for each talk, as JSON
 //   node evals/summaries/run.mjs score answers.json  scores what a model wrote:
-//                                                    { "sum": { "talk id": "its text" }, "prompt": { … } }
+//                                                    { "sum": { "talk id": "its text" }, "prompt": { … },
+//                                                      "project": { "talk id": { "sum": …, "prompt": … } } }
 import { readFileSync } from "node:fs";
 import { ask as askPrompt } from "../../src/hemi/cloud/prompt.js";
 import { ask as askSum } from "../../src/hemi/cloud/sum.js";
-import { checkPrompt, checkSum, linesFor } from "./checks.mjs";
+import { askAboutProject, checkProject, checkPrompt, checkSum, linesFor } from "./checks.mjs";
 
 const talks = JSON.parse(readFileSync(new URL("talks.json", import.meta.url), "utf8"));
+const known = JSON.parse(readFileSync(new URL("projects.json", import.meta.url), "utf8"));
 const [step, file] = process.argv.slice(2);
 const asked = { sum: (talk) => askSum(linesFor(talk)), prompt: (talk) => askPrompt(linesFor(talk), talk.kind) };
 
 if (step === "ask") {
-  console.log(JSON.stringify(Object.fromEntries(Object.entries(asked).map(([what, messages]) => [what, Object.fromEntries(talks.map((talk) => [talk.id, messages(talk)]))]))));
+  const messages = Object.fromEntries(Object.entries(asked).map(([what, ask]) => [what, Object.fromEntries(talks.map((talk) => [talk.id, ask(talk)]))]));
+  console.log(JSON.stringify({ ...messages, project: Object.fromEntries(known.talks.map((talk) => [talk.id, askAboutProject(known, talk)])) }));
 } else {
   const answers = JSON.parse(readFileSync(file, "utf8"));
-  for (const [what, check] of [["sum", checkSum], ["prompt", checkPrompt]]) {
+  for (const [what, check, which] of [["sum", checkSum, talks], ["prompt", checkPrompt, talks], ["project", (talk, wrote) => checkProject(known, talk, wrote || { sum: "", prompt: "" }), known.talks]]) {
     if (!answers[what]) continue;
     let passed = 0;
     let all = 0;
     console.log(`\n${what}`);
-    for (const talk of talks) {
+    for (const talk of which) {
       const results = check(talk, answers[what][talk.id] ?? "");
       const missed = results.filter(([, ok]) => !ok).map(([name]) => name);
       all += results.length;
