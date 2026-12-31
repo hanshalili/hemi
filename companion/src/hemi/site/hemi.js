@@ -7,7 +7,6 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
-import { KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
 import { chime, unlockChimes } from "./chime.js";
 import {
   EFFORTS,
@@ -15,7 +14,9 @@ import {
   MODELS,
   MODES,
   MODE_NOTE,
+  NOT_CONNECTED,
   NOT_CONNECTED_YET,
+  linkWith,
   PARTNERS,
   PARTNER_NOTE,
   nameOfChoice,
@@ -23,7 +24,7 @@ import {
   saveChoices,
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
-import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { Library, SAVED, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { boxed, firstVersion } from "./first-version.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
@@ -93,7 +94,7 @@ const canCloud = hemi.canCloud === true;
 const title = $("title");
 const titleEdit = $("title-edit");
 let shown = null; // the conversation on screen, or null while a room is
-let room = null; // Hemi's own chat or a project, while one is on screen
+let room = null; // Hemi's own chat, while it is on screen
 let live = null; // the conversation that what Hemi hears goes into
 let liveKey = null;
 const lists = new Map(); // conversation id -> the list that shows it
@@ -169,7 +170,10 @@ function setState(state) {
   // without a gap.
   if (state === "idle") {
     lastHeard = live ?? lastHeard;
+    const finished = live;
     live = null;
+    if (finished) keepFinished(finished);
+    if (shown) drawSave();
     readIfTold();
   }
   // The circle grows into the record button as soon as Hemi starts getting ready, and turns
@@ -245,8 +249,6 @@ const NO_LIVE_WORDS = "Live words are used up for today. Keep talking: everythin
 let recorded = 0; // seconds recorded so far in this session
 const length = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const hearingWanted = (state) => state === "starting" || state === "listening";
-const SPOKEN = "Hey, Hemi's listening. Say stop if you'd rather not.";
-let spokeAt = 0;
 function drawHearing() {
   const state = app.dataset.state;
   const on = hearingWanted(state);
@@ -338,6 +340,7 @@ function icon(path) {
   return svg;
 }
 
+const BIN = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
 function tool(label, path, act) {
   const button = element("button", "icon-button turn-tool");
   button.type = "button";
@@ -373,49 +376,9 @@ function changed(conversation) {
   drawSide();
 }
 
-// Rooms: the chat with Hemi itself, and one for each project. They are a layout for now, hold
-// example content and what the visitor types into them, and are never kept.
-function makeRoom(title, tag, note) {
-  const list = element("ol", "turns");
-  if (note) list.append(element("li", "example-note", note));
-  return { title, tag, list };
-}
-const chat = makeRoom("Hemi", "Preview", "");
-const projects = PROJECTS.map((project) => {
-  const made = makeRoom(project.title, `Version ${currentVersion(project)}`,
-    "Example session. Nothing builds here yet, so this shows how one will look. The people and the session are made up.");
-  made.kind = kindOf(`${project.title} ${project.about}`);
-  made.status = project.status;
-  const about = hemiCard(made.list, "", "Hemi");
-  about.append(element("p", "turn-text", `${KINDS[made.kind].name}. ${project.about}`), versionList(project));
-  for (const turn of project.turns) sayInRoom(made, turn);
-  return made;
-});
-
-// Every version of a project, newest first. Hemi numbers them itself: the first build is
-// version 1 and each patch is the next one. Earlier ones stay, so there is a way back.
-function versionList(project) {
-  const versions = element("ul", "versions");
-  const newest = currentVersion(project);
-  project.versions.forEach((what, index) => {
-    const number = index + 1;
-    const item = element("li", number === newest ? "is-current" : "");
-    item.append(element("b", "", `v${number}`), element("span", "", what));
-    if (number !== newest) {
-      const back = element("button", "link", "Go back to this");
-      back.type = "button";
-      back.addEventListener("click", previewOnly);
-      item.append(back);
-    }
-    versions.prepend(item);
-  });
-  return versions;
-}
-
-function previewOnly() {
-  tell("This is an example. Building is not connected yet.", true, true);
-}
-
+// The chat with Hemi itself. It is a layout for now, holds what the visitor types into it, and
+// is never kept.
+const chat = { title: "Hemi", tag: "Preview", list: element("ol", "turns") };
 function sayInRoom(to, turn) {
   if (turn.from === "you") {
     const item = element("li", "turn");
@@ -425,28 +388,7 @@ function sayInRoom(to, turn) {
     to.list.append(item);
     return;
   }
-  const card = hemiCard(to.list, "", "Hemi");
-  card.append(element("p", "turn-text", turn.text));
-  if (turn.list) card.append(list(turn.list));
-  if (turn.steps) {
-    const steps = element("ul", "steps");
-    for (const [state, text] of turn.steps) {
-      const step = element("li", state);
-      step.append(element("b", "", { done: "✓", doing: "✱", todo: "○" }[state]), element("span", "", text));
-      steps.append(step);
-    }
-    card.append(steps);
-  }
-  if (turn.choices) {
-    const actions = element("div", "card-actions");
-    for (const choice of turn.choices) {
-      const button = element("button", "button", choice);
-      button.type = "button";
-      button.addEventListener("click", previewOnly);
-      actions.append(button);
-    }
-    card.append(actions);
-  }
+  hemiCard(to.list, "", "Hemi").append(element("p", "turn-text", turn.text));
 }
 
 function showRoom(to) {
@@ -684,6 +626,9 @@ const waitingRow = (what) => {
   row.append(element("b", "busy-word", busyWord()), element("span", "", what));
   return row;
 };
+const opened = (partner, filled) => filled
+  ? `${partner.name} opens with your prompt in its box. If the box is empty, paste: the prompt is copied too.`
+  : "Copied. Paste it into the chat that just opened.";
 async function copyPrompt(conversation, done, words) {
   try {
     await navigator.clipboard.writeText(conversation.made.prompt);
@@ -699,7 +644,7 @@ function promptPart(conversation) {
   const partner = PARTNERS.find((one) => one.id === choices.partner);
   const box = element("pre", "prompt-full", conversation.made.prompt);
   box.tabIndex = 0;
-  const done = element("p", "work-note", "Ready to paste into any AI. Once you do, that AI's company receives these words.");
+  const done = element("p", "work-note", "Once you open it in an AI or paste it there, that AI's company receives these words.");
   done.setAttribute("role", "status");
   const copy = element("button", "button button-main", "Copy prompt");
   copy.type = "button";
@@ -709,7 +654,11 @@ function promptPart(conversation) {
   open.href = partner.href;
   open.target = "_blank";
   open.rel = "noopener";
-  open.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into the chat that just opened."));
+  open.addEventListener("click", () => {
+    const link = linkWith(partner, conversation.made.prompt);
+    open.href = link.href;
+    copyPrompt(conversation, done, opened(partner, link.filled));
+  });
   const actions = element("div", "work-actions");
   actions.append(copy, open);
   return [...part, box, actions, done];
@@ -887,35 +836,21 @@ function drawSide() {
       tuck();
     });
     const item = element("li");
-    item.append(button);
+    const gone = tool("Delete this session", BIN, () => deleteSession(conversation));
+    gone.classList.add("side-delete");
+    item.append(button, gone);
     return item;
   }));
   $("clear").toggleAttribute("aria-current", room === chat);
-  $("project-name").textContent = projects.includes(room) ? room.title : shown ? shown.title : "Session";
-  $("projects").replaceChildren(...projects.map((project) => {
-    const button = element("button");
-    button.type = "button";
-    button.title = `${KINDS[project.kind].name}, ${project.status.toLowerCase()}`;
-    const sign = icon(KINDS[project.kind].icon);
-    sign.style.color = tintOf(project.title);
-    button.append(sign, element("span", "", project.title));
-    if (project === room) button.setAttribute("aria-current", "true");
-    button.addEventListener("click", () => {
-      showRoom(project);
-      tuck();
-    });
-    const item = element("li");
-    item.append(button);
-    return item;
-  }));
+  $("project-name").textContent = shown ? shown.title : "Session";
   $("search").hidden = all.length < 4 && !query;
   const none = $("no-conversations");
   none.hidden = found.length > 0;
   none.textContent = all.length
     ? "No session has those words."
-    : "Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.";
-  // Say plainly when what is listed will be forgotten, and where to change that.
-  $("not-kept").hidden = !all.some((conversation) => !conversation.kept) || !canKeep;
+    : "Nothing yet. Press the microphone and your first session appears here.";
+  // Say plainly when something listed will be forgotten, and what to do about it.
+  $("not-kept").hidden = !canKeep || !all.some((conversation) => conversation !== live && conversation.turns.length && !conversation.kept);
 }
 $("search").addEventListener("input", drawSide);
 
@@ -954,7 +889,7 @@ function drawTurn(conversation, turn) {
   const tools = element("span", "turn-tools");
   tools.append(
     tool("Fix this line", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", () => fixLine(conversation, turn, item)),
-    tool("Delete this line", "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", () => deleteLine(conversation, turn, item)),
+    tool("Delete this line", BIN, () => deleteLine(conversation, turn, item)),
   );
   who.append(name, time, tools);
   item.append(element("div", "turn-badge"), who, words);
@@ -980,18 +915,16 @@ function addLine(conversation, line) {
 
 function stopIfAsked(text) {
   if (!SAID_STOP.test(text.trim()) || app.dataset.state !== "listening") return false;
-  hemi.stop().catch(() => tell(noAnswer));
-  // They would rather not, so nothing is read by an AI unless a person presses for it.
+  // They would rather not, so nothing is saved or read by an AI unless a person presses for it.
+  // Set before stopping, because the end of the recording looks at both.
   told = null;
-  tell(`Someone said stop, so Hemi stopped listening.${willRead() ? " The words don't go to an AI unless you press Sum up." : ""}`, true);
+  refused = true;
+  hemi.stop().catch(() => tell(noAnswer));
+  tell(`Someone said stop, so Hemi stopped listening.${willRead() ? " The words don't go to an AI unless you press Sum up." : ""}${canKeep ? " They are not saved unless you press Save." : ""}`, true);
   return true;
 }
 
 function hear(message) {
-  // Stop is looked for first: it must work even in the seconds after Hemi spoke.
-  if (!stopIfAsked(message.text) && ownVoice(message.text)) {
-    return;
-  }
   // Like a recorder: everything from one press of the button to the next is one session,
   // however long the pauses for thought in between.
   if (!live) live = startConversation(new Date(message.at));
@@ -1005,6 +938,17 @@ function hear(message) {
   }
   showPreview("");
   changed(live);
+  // After the line is in its session, because stopping can end that session at once.
+  stopIfAsked(message.text);
+}
+
+// Online every finished session is saved in this browser by itself, except one that ended because
+// someone said stop. Hans asked for sessions that stay in the list.
+let refused = false;
+function keepFinished(conversation) {
+  if (!canKeep || refused || conversation.kept || !conversation.turns.length || !library.conversations.includes(conversation)) return;
+  if (!library.keepOne(conversation)) tell("This browser could not save this session. It may be out of room, or a private window. Download it to keep it.");
+  drawKeeping();
 }
 
 // The whole recording has been written down. These words replace the live ones, which were cut
@@ -1020,7 +964,7 @@ function rewrite(message) {
   const lines = [];
   for (const line of message.turns) {
     if (Date.parse(line.at) < forgottenUntil) continue;
-    const text = line.start < 12 ? withoutOwnVoice(line.text) : line.text;
+    const { text } = line;
     if (!text) continue;
     const from = line.from.map((id) => before.get(id)).filter(Boolean);
     const touched = from.some((turn) => turn.fixed) || line.from.some((id) => heardLive.has(id) && !before.has(id));
@@ -1054,20 +998,6 @@ function rewrite(message) {
   due = to;
   if (!shown || to === shown) show(to);
   changed(to);
-}
-
-// Hemi's own opening words are on the recording too. Takes them off the front of a line.
-function withoutOwnVoice(text) {
-  const words = text.split(/\s+/);
-  const own = new Set([...wordsOf(SPOKEN), "hemi", "is", "you", "would"]);
-  let best = 0;
-  let mine = 0;
-  words.slice(0, 13).forEach((word, i) => {
-    if (!wordsOf(word).some((one) => own.has(one))) return;
-    mine += 1;
-    if (mine >= 5 && mine >= (i + 1) * 0.75) best = i + 1;
-  });
-  return words.slice(best).join(" ");
 }
 
 // A recording that is not written down yet: the page restarted, or the cloud did not answer.
@@ -1273,6 +1203,7 @@ $("hand-off").addEventListener("click", () => {
 // Shows a prompt to read, change and take to an AI. One already written from the summary
 // needs no tidying.
 function openHand(prompt, tidyToo = false) {
+  $("hand-open").href = PARTNERS.find((one) => one.id === choices.partner).href;
   $("hand-text").value = prompt;
   handAgreed.checked = false;
   $("hand-done").hidden = true;
@@ -1308,25 +1239,21 @@ for (const go of hand.querySelectorAll(".hand-go")) {
     if (!handAgreed.checked) return event.preventDefault();
     const done = $("hand-done");
     done.hidden = false;
+    const partner = PARTNERS.find((one) => one.id === choices.partner);
+    const link = linkWith(partner, $("hand-text").value);
+    if (go.tagName === "A") go.href = link.href;
     try {
       await navigator.clipboard.writeText($("hand-text").value);
-      done.textContent = go.tagName === "A" ? "Copied. Paste it into the chat that just opened." : "Copied. Paste it into your AI.";
+      done.textContent = go.tagName === "A" ? opened(partner, link.filled) : "Copied. Paste it into your AI.";
     } catch {
       done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
     }
   });
 }
 
-// Saving one session. Without this it is forgotten when the page closes. Its words are written to this browser's storage and nowhere else, until the person deletes it.
+// Saving a session that was not saved by itself (`keepFinished`), such as one where someone said stop.
 function drawSave() {
-  const save = $("save");
-  const saved = Boolean(shown?.kept);
-  save.hidden = !canKeep || !shown;
-  save.disabled = saved;
-  save.textContent = saved ? "Saved" : "Save";
-  save.title = saved
-    ? "This session is saved on this device until you delete it"
-    : "Save this session on this device. If other people spoke, save it only if they are fine with that.";
+  $("save").hidden = !canKeep || !shown || shown.kept || shown === live;
 }
 $("save").addEventListener("click", () => {
   if (!shown || shown.kept) return;
@@ -1350,14 +1277,24 @@ function saveFile(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-$("delete").addEventListener("click", async () => {
-  const conversation = shown;
-  if (!conversation) return;
+$("delete").addEventListener("click", () => shown && deleteSession(shown));
+async function deleteSession(conversation) {
   const where = conversation.kept ? "It will be deleted from this device for good." : "It will be gone for good.";
   if (!await confirm("Delete this session?", where, "Delete it")) return;
   forgetConversation(conversation);
   library.remove(conversation);
-  show(null);
+  if (conversation === shown) show(null);
+  else drawSide();
+  drawKeeping();
+}
+// A session saved or deleted in another tab is listed or gone here too. Without this, saving
+// here would bring a deleted one back.
+addEventListener("storage", (event) => {
+  if (!canKeep || (event.key !== null && event.key !== SAVED)) return;
+  for (const gone of library.sync()) forgetConversation(gone);
+  if (shown && !library.conversations.includes(shown)) show(null);
+  else drawSide();
+  drawKeeping();
 });
 
 function forgetConversation(conversation) {
@@ -1391,7 +1328,7 @@ function drawKeeping() {
   const claude = usesClaude();
   deviceSwitch.setAttribute("aria-checked", String(!inCloud));
   $("cloud-line").hidden = !inCloud;
-  // Hans wants one short line here. Where the sound and the words go in full is in the sidebar.
+  // Hans wants one short line here. Where the sound and the words go in full is behind "Privacy" in the sidebar.
   $("cloud-line").textContent = !canTidy ? "" : claude ? "Claude reads the words" : "An AI reads the words";
   // The larger speech model only matters where this device writes the words.
   if (hemi.canBetterEars) $("ears-row").hidden = inCloud;
@@ -1406,8 +1343,11 @@ function drawKeeping() {
       ? `Then the words go ${reader}, for the summary, the prompt and a first version. If someone says stop, they do not.`
       : `The words go ${reader}, only when you press Sum up or Tidy.`);
   }
-  about.push("Sessions are forgotten when you close this page.");
-  if (canKeep && library.kept.length) about.push("Ones you saved stay on this device until you delete them.");
+  about.push("Opening Claude with your prompt puts it in the link, so Anthropic receives it and this browser's history keeps it.");
+  about.push("Hemi doesn't speak, so tell the people around you before you record them.");
+  about.push(canKeep
+    ? "Finished sessions are saved in this browser, only on this device, until you delete them. One where someone said stop is not saved unless you press Save."
+    : "Sessions are forgotten when you close this page.");
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
   if (canKeep && !$("voices").hidden) about.push("A voice added under Voices stays on this device until you delete it.");
   $("side-foot").textContent = about.join(" ");
@@ -1416,6 +1356,7 @@ function drawKeeping() {
       : "What you type stays on this device.";
 }
 
+$("open-privacy").addEventListener("click", () => $("privacy").showModal());
 deviceSwitch.addEventListener("click", async () => {
   if (app.dataset.state && app.dataset.state !== "idle") return tell("Stop listening first, then change this.");
   if (usesCloud()) {
@@ -1485,18 +1426,20 @@ mic.addEventListener("click", () => {
   }
 });
 
-// Listening starts on one press, with no question on the screen: Hemi makes its sound and says
-// out loud that it is listening, so everyone nearby hears it and can say no. Where the sound
+// Listening starts on one press, with no question on the screen: Hemi makes its sound and
+// the red button shows for as long as it listens. Hans wants Hemi to have no voice, so it never
+// speaks. Where the sound
 // and the words go is written under the button, before and during the recording.
 function begin(pressed = true) {
-  // Without a press the browser will not open the microphone or speak, so a link asks for one.
+  // Without a press the browser will not open the microphone or make a sound, so a link asks for one.
   if (pressed) return startNow();
   welcomeLine("Press the microphone to start.");
   $("listen-big").focus();
 }
-async function startNow() {
+function startNow() {
   told = willRead() ? { claude: usesClaude() } : null;
   due = null;
+  refused = false;
   welcomeLine("");
   // Each recording is a session of its own, so the transcript starts empty.
   live = null;
@@ -1509,51 +1452,13 @@ async function startNow() {
   app.style.setProperty("--level", 0);
   setState("starting");
   unlockChimes();
-  await announce();
   hemi.start().catch(() => {
     setState("idle");
     tell(noAnswer);
   });
 }
 
-// The line Hemi says when it starts. Only a voice that lives on this device says it, so the
-// words go nowhere; without one the line is shown instead. It is said at the press, which
-// phones require, and Hemi's own voice is kept out of the transcript.
 const wordsOf = (text) => text.toLowerCase().replace(/[^a-z' ]/g, "").split(/\s+/).filter(Boolean);
-// On an iPhone or iPad a page that speaks while its microphone is open can silence the
-// microphone for good (https://bugs.webkit.org/show_bug.cgi?id=218815). There Hemi says a
-// shorter line first and opens the microphone when it has finished.
-const SPEAKS_FIRST = /iPhone|iPad|iPod/.test(navigator.userAgent)
-  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const SPOKEN_FIRST = "Hemi's listening.";
-async function announce() {
-  spokeAt = Date.now();
-  try {
-    const voice = speechSynthesis.getVoices().find((one) => one.localService && one.lang.startsWith("en"));
-    if (!voice) return;
-    const line = new SpeechSynthesisUtterance(SPEAKS_FIRST ? SPOKEN_FIRST : SPOKEN);
-    line.voice = voice;
-    line.lang = voice.lang;
-    line.volume = 0.9;
-    const finished = new Promise((resolve) => { line.onend = line.onerror = resolve; });
-    speechSynthesis.cancel();
-    speechSynthesis.speak(line);
-    if (!SPEAKS_FIRST) return;
-    // A phone that never says it has finished must not keep the microphone shut.
-    await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 3000))]);
-    speechSynthesis.cancel();
-  } catch {
-    // No speech on this device: the chime and the red button still say that Hemi listens.
-  }
-}
-// A heard line that is Hemi's own voice: soon after it spoke, and mostly its own words.
-function ownVoice(text) {
-  if (Date.now() - spokeAt > 12000) return false;
-  const said = wordsOf(text);
-  // The ears may write the short forms out in full.
-  const own = new Set([...wordsOf(SPOKEN), "hemi", "is", "you", "would"]);
-  return said.length > 0 && said.filter((word) => own.has(word)).length >= said.length * 0.7;
-}
 // Anyone nearby can end the listening by saying so. This is the one thing overheard speech
 // may do, because it only ever makes Hemi hear less.
 const SAID_STOP = /^(hey |ok |okay )?(hemi[,.]? )?(please )?stop( listening| recording| it)?( please)?( hemi)?[.!]*$/i;
@@ -1586,7 +1491,6 @@ function refreshSend() {
 // to build from. Online there is no building: in a conversation they are added to it, and in
 // Hemi's chat or a project they get the answer that nothing is connected yet.
 function sending() {
-  if (room && room !== chat) return "preview";
   if (canBuild) return "build";
   return shown ? "note" : "preview";
 }
@@ -1598,7 +1502,7 @@ function drawComposer() {
   ask.placeholder = {
     build: "Type a conversation to build, like  Ana: what if it split the bill?",
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: room === chat ? "Message Hemi" : "Ask for a change. A preview: it is not connected yet.",
+    preview: "Message Hemi",
   }[how];
   // Once there is something on screen to answer, the box is one slim line that says Reply,
   // with a small reminder under it in place of the project menu.
@@ -1949,73 +1853,36 @@ function drawModeMenu() {
   );
 }
 
-// Projects: a search box, the pinned ones, the rest, and a way to start one. The projects
-// are examples until building is connected, and the menu says so on each.
-let projectSearch = "";
+// Sessions: a search box, the list, and a way back to the start screen.
+let sessionSearch = "";
 function drawProjectMenu() {
   const panel = $("project-menu");
   const search = element("input", "field search");
   search.type = "search";
   search.placeholder = "Search sessions";
   search.setAttribute("aria-label", "Search sessions");
-  search.value = projectSearch;
+  search.value = sessionSearch;
   const rows = element("div", "menu-rows");
   const fill = () => {
-    const wanted = projectSearch.trim().toLowerCase();
-    const found = projects.filter((project) => project.title.toLowerCase().includes(wanted));
-    // Real sessions come first; the made-up ones follow, each marked as an example.
-    const real = [...library.conversations]
+    const wanted = sessionSearch.trim().toLowerCase();
+    const found = [...library.conversations]
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-      .filter((conversation) => conversation.title.toLowerCase().includes(wanted))
-      .map((conversation) => {
-        const open = element("button", "menu-item");
-        open.type = "button";
-        open.append(icon("M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"), element("b", "", conversation.title));
-        if (conversation === shown) open.setAttribute("aria-current", "true");
-        open.addEventListener("click", () => {
-          closeMenus();
-          show(conversation);
-        });
-        return open;
-      });
-    const row = (project) => {
-      const line = element("div", "menu-line");
+      .filter((conversation) => conversation.title.toLowerCase().includes(wanted));
+    rows.replaceChildren(...found.map((conversation) => {
       const open = element("button", "menu-item");
       open.type = "button";
-      const sign = icon(KINDS[project.kind].icon);
-      sign.style.color = tintOf(project.title);
-      open.append(sign, element("b", "", project.title), element("small", "tag", "Example"));
-      if (project === room) open.setAttribute("aria-current", "true");
+      open.append(icon("M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"), element("b", "", conversation.title));
+      if (conversation === shown) open.setAttribute("aria-current", "true");
       open.addEventListener("click", () => {
         closeMenus();
-        showRoom(project);
+        show(conversation);
       });
-      const pinned = choices.pinned.includes(project.title);
-      const pin = element("button", "icon-button mini");
-      pin.type = "button";
-      pin.setAttribute("aria-label", pinned ? `Unpin ${project.title}` : `Pin ${project.title}`);
-      pin.setAttribute("aria-pressed", String(pinned));
-      pin.title = pinned ? "Unpin" : "Pin";
-      pin.append(icon("M9 4h6l-1 6 3 3H7l3-3zM12 13v7"));
-      pin.addEventListener("click", () => {
-        choices.pinned = pinned ? choices.pinned.filter((title) => title !== project.title) : [...choices.pinned, project.title];
-        saveChoices(localStorage, choices);
-        fill();
-      });
-      line.append(open, pin);
-      return line;
-    };
-    const pinned = found.filter((project) => choices.pinned.includes(project.title));
-    const rest = found.filter((project) => !choices.pinned.includes(project.title));
-    rows.replaceChildren(...real);
-    if (real.length && found.length) rows.append(element("hr"));
-    if (pinned.length) rows.append(element("p", "menu-title", "Pinned"), ...pinned.map(row));
-    if (pinned.length && rest.length) rows.append(element("hr"));
-    rows.append(...rest.map(row));
-    if (!found.length && !real.length) rows.append(element("p", "menu-note", "No session has that name."));
+      return open;
+    }));
+    if (!found.length) rows.append(element("p", "menu-note", wanted ? "No session has that name." : "No sessions yet."));
   };
   search.addEventListener("input", () => {
-    projectSearch = search.value;
+    sessionSearch = search.value;
     fill();
   });
   fill();

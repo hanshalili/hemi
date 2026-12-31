@@ -15,6 +15,7 @@ import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import quote
 
 from playwright.sync_api import Page, Route, expect, sync_playwright
 
@@ -178,19 +179,16 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#voices")
     page.wait_for_function("window.voicesOpened === true")
 
-    # The menu under the box finds a project by name and opens it.
+    # The menu under the box has no sessions yet, and no made-up ones either.
     page.click("#project-button")
-    page.fill("#project-menu input", "quiz")
-    expect(page.locator("#project-menu .menu-line")).to_have_count(1)
-    page.click("#project-menu >> text=Quiz night")
-    expect(page.locator("#title")).to_have_text("Quiz night")
-    expect(page.locator("#project-menu")).to_be_hidden()
+    expect(page.locator("#project-menu .menu-note")).to_have_text("No sessions yet.")
+    expect(page.get_by_text("Snack rota")).to_have_count(0)
     page.click("#clear")
-    expect(page.locator("#project-button")).to_be_visible()
+    expect(page.locator("#project-menu")).to_be_hidden()
 
     # "Sessions" and its plus bring back the start screen, and open no empty session.
     for button in ("#conversations-title", "#new"):
-        page.locator("#projects button").first.click()
+        page.click("#chat-big")
         expect(page.locator("#orb")).to_be_hidden()
         listed = page.locator("#conversations li").count()
         page.click(button)
@@ -312,7 +310,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#model-menu")).to_be_hidden()
     expect(page.locator("#model-button")).to_have_text("Zeus High")
     page.click("#mode-button")
-    expect(page.locator("#mode-menu")).to_contain_text("says out loud when it starts listening")
+    expect(page.locator("#mode-menu")).to_contain_text("starts listening only when you press")
     page.click("#mode-menu >> text=Auto")
     page.mouse.click(700, 300)
     expect(page.locator("#mode-menu")).to_be_hidden()
@@ -377,29 +375,6 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#clear")).to_have_text("Hemi")
 
     page.click("#clear")
-    # Projects are examples: each has an icon for its kind and numbers its own versions.
-    projects = page.locator("#projects button")
-    expect(projects).to_have_count(3)
-    icons = page.evaluate(
-        "[...document.querySelectorAll('#projects path')].map((path) => path.getAttribute('d'))"
-    )
-    assert len(set(icons)) == 3, icons
-    # A row is only the icon and the name, and each icon has its own quiet tint.
-    expect(page.locator("#projects small")).to_have_count(0)
-    tints = page.evaluate(
-        "[...document.querySelectorAll('#projects svg')].map((it) => it.style.color)"
-    )
-    assert len(set(tints)) == 3 and all(tints), tints
-    projects.nth(2).click()
-    expect(page.locator("#title")).to_have_text("Quiz night")
-    expect(page.locator("#title-tag")).to_have_text("Version 4")
-    expect(page.locator("#turns-home")).to_contain_text("Example session.")
-    expect(page.locator(".versions li")).to_have_count(4)
-    expect(page.locator(".versions li >> nth=0")).to_contain_text("v4")
-    page.click(".versions button >> nth=0")
-    expect(page.locator("#alert")).to_contain_text("This is an example")
-    shot("2-project")
-
     # Listening: lines land in a conversation of their own, which can be fixed and named.
     # A soft chime plays when listening starts: two notes, each a tone and a quiet overtone.
     page.evaluate(
@@ -407,20 +382,17 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         " OscillatorNode.prototype.start = function (...when) {"
         " window.tones += 1; return start.apply(this, when); }; 0"
     )
-    # One press starts it, with no question: Hemi's sound and its spoken line are how everyone
-    # nearby knows, and the line under the button says where the words go.
+    # One press starts it, with no question: Hemi makes a sound and never speaks, and the line
+    # under the button says who reads the words.
     page.evaluate("window.spoken = []; speechSynthesis.speak = (line) => spoken.push(line.text); 0")
-    page.click("#mic")
+    page.click("#listen-big")
     expect(page.locator("dialog[open]")).to_have_count(0)
-    # Hemi still says out loud that it listens. Hans asked for the written lines to go.
-    page.wait_for_function("window.spoken.length === 0 || /listening/.test(window.spoken[0])")
     expect(page.locator("#now")).to_have_text("I'm listening")
     expect(page.locator("#cloud-line")).to_have_text(re.compile("^(Claude|An AI) reads the words$"))
     expect(page.locator("#cloud-line")).to_be_visible()
     page.wait_for_function("window.tones === 4")
-    # Hemi's own voice is kept out of the transcript.
-    page.evaluate("hear('a', 0, 'Hey Hemi is listening say stop if you would rather not')")
-    expect(page.locator("#conversations button")).to_have_count(0)
+    # Hans wants Hemi to have no voice.
+    assert page.evaluate("window.spoken.length === 0")
     expect(page.locator("#status-text")).to_have_text("Listening")
     page.evaluate("hear('a', 1, 'we keep forgetting whose turn it is to bring snacks')")
     page.evaluate("hear('a', 2, 'so a snack wrote a app')")
@@ -441,7 +413,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#confirm-yes")
     expect(page.locator(".turn")).to_have_count(2)
     expect(page.locator("#title")).to_have_text("we keep forgetting whose turn it is to bring…")
-    expect(page.locator("#conversations button")).to_have_count(1)
+    expect(page.locator("#conversations li")).to_have_count(1)
 
     second = page.locator(".turn >> nth=1")
     second.hover()
@@ -459,7 +431,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#title")
     page.fill("#title-edit", "Snack rota")
     page.press("#title-edit", "Enter")
-    expect(page.locator("#conversations button")).to_contain_text("Snack rota")
+    expect(page.locator("#conversations li")).to_contain_text("Snack rota")
     shot("3-conversation")
 
     page.click("#listen-big")
@@ -475,6 +447,21 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-copy")
     expect(page.locator("#hand-done")).to_contain_text("Copied")
     assert page.evaluate("navigator.clipboard.readText()") == prompt
+    # Claude opens with the prompt in its box, and Gemini, which has no such link, without.
+    page.evaluate(
+        "window.opened = []; document.addEventListener('click', (event) => {"
+        " const link = event.target.closest('a[target=_blank]');"
+        " if (link) { event.preventDefault(); opened.push(link.href); } }); 0"
+    )
+    page.click("#hand-open")
+    partner = page.inner_text("#partner-name")
+    went = page.evaluate("opened.pop()")
+    if partner == "Claude":
+        assert went == "https://claude.ai/new?q=" + quote(prompt, safe="!'()*~"), went
+        expect(page.locator("#hand-done")).to_contain_text("with your prompt in its box")
+    else:
+        assert went == "https://gemini.google.com/app", went
+        expect(page.locator("#hand-done")).to_contain_text("Paste it into the chat")
     # Tidy is the one press that sends the words: to Hemi's AI, which writes a clear prompt.
     # The page says where they go, and puts what was really said under the model's words.
     expect(page.locator("#hand-tidy-row")).to_contain_text("Sends these words to Cloudflare")
@@ -509,8 +496,14 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert "Eli: So a snack rota app." in words and words.startswith("Snack rota\n"), words
     assert download.value.suggested_filename.endswith("-snack-rota.txt")
 
-    # Nothing was kept, because nobody chose that.
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    # The finished session saved itself in this browser, with the names and fixes. Forget it here,
+    # so that the steps below start from nothing.
+    kept = page.evaluate("localStorage.getItem('hemi.conversations')")
+    assert "So a snack rota app." in kept and "Eli" in kept, kept
+    page.evaluate("localStorage.removeItem('hemi.conversations')")
+    page.evaluate("dispatchEvent(new StorageEvent('storage', { key: 'hemi.conversations' }))")
+    expect(page.locator("#conversations li")).to_have_count(0)
+    expect(page.locator("#listen-big")).to_be_visible()
     expect(page.locator("#ears-row")).to_be_hidden()
     # Words come from the cloud, with a line beside the microphone that says so. A switch keeps
     # sound on the device, and every line that says where sound goes follows it.
@@ -518,6 +511,12 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#cloud-line")).to_have_text("An AI reads the words")
     expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
     expect(page.locator("#side-foot")).not_to_contain_text("Sound stays on this device")
+    # The full text is one press away and takes no room in the sidebar.
+    expect(page.locator("#side-foot")).to_be_hidden()
+    page.click("#open-privacy")
+    expect(page.locator("#side-foot")).to_be_visible()
+    page.click("#privacy button")
+    expect(page.locator("#side-foot")).to_be_hidden()
     page.click("#on-device")
     expect(page.locator("#confirm-text")).to_contain_text("downloads its own speech model")
     page.click("#confirm-no")
@@ -547,15 +546,16 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#side-foot")).to_contain_text("Sound stays on this device")
     expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
 
-    # A session is forgotten when the page closes, unless the person saves it.
+    # A finished session is saved in this browser by itself.
     page.click("#on-device")
     start(page)
     page.evaluate("hear('b', 1, 'names first then it goes round in order')")
+    expect(page.locator("#save")).to_be_hidden()
     page.click("#listen-big")
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
-    page.click("#save")
+    page.wait_for_function("'hemi.conversations' in localStorage")
+    expect(page.locator("#save")).to_be_hidden()
+    expect(page.locator("#not-kept")).to_be_hidden()
     assert "names first" in page.evaluate("localStorage.getItem('hemi.conversations')")
-    assert "Snack rota" not in page.evaluate("localStorage.getItem('hemi.conversations')")
 
     # The front page can read numbers about what is kept, without the words.
     numbers = page.evaluate("import('./library.js').then((it) => it.summary(localStorage))")
@@ -563,8 +563,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert "names first" not in str(numbers)
 
     page.reload()
-    expect(page.locator("#conversations button")).to_have_count(1)
-    page.click("#conversations button")
+    expect(page.locator("#conversations li")).to_have_count(1)
+    page.click("#conversations li > button >> nth=0")
     expect(page.locator(".turn-text")).to_have_text("names first then it goes round in order")
 
     # A typed note is added to the open conversation, once Chat has turned the circle under it
@@ -584,7 +584,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert "names first" not in page.evaluate("localStorage.getItem('hemi.conversations')")
     page.click("#delete")
     page.click("#confirm-yes")
-    expect(page.locator("#conversations button")).to_have_count(0)
+    expect(page.locator("#conversations li")).to_have_count(0)
     assert "Wren" not in page.evaluate("localStorage.getItem('hemi.conversations')")
     page.evaluate("localStorage.removeItem('hemi.conversations')")
     # The chat has no title or label of its own: the name is beside the face in the top bar.
@@ -599,9 +599,20 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.keyboard.press("Enter")
     expect(page.locator("#status-text")).to_have_text("Listening")
     # Anyone nearby can stop it by saying so, and the next start is one press with no question.
-    page.evaluate("hear('s', 1, 'Hemi, stop listening.')")
+    # Then nothing is saved by itself, and the page says so.
+    page.evaluate("hear('s', 1, 'we were only chatting')")
+    page.evaluate("hear('s', 2, 'Hemi, stop listening.')")
     expect(page.locator("#status-text")).to_have_text("Not listening")
     expect(page.locator("#alert")).to_contain_text("Someone said stop")
+    expect(page.locator("#alert")).to_contain_text("not saved unless you press Save")
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT), page.evaluate("JSON.stringify(localStorage)")
+    expect(page.locator("#save")).to_be_visible()
+    expect(page.locator("#not-kept")).to_be_visible()
+    # Each row has its own way to delete it.
+    page.hover("#conversations li")
+    page.click("#conversations .side-delete")
+    page.click("#confirm-yes")
+    expect(page.locator("#conversations li")).to_have_count(0)
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     start(page)
 
@@ -629,18 +640,18 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#stream .turn-name", has_text="Noor")).to_have_count(2)
     expect(page.locator("#stream .turn-name", has_text="Person 1")).to_have_count(1)
     expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    assert "Noor" in page.evaluate("localStorage.getItem('hemi.conversations')")
 
     # Like a recorder: one press is one session, however long the pauses for thought. A long
     # silence ends a conversation for Hemi's ears, and the words after it land in the same session.
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    sessions = page.locator("#conversations button").count()
+    sessions = page.locator("#conversations li").count()
     start(page)
     page.evaluate("hear('p', 1, 'what if the bill split itself')")
     page.evaluate("hemiSay({ type: 'ended' })")
     page.evaluate("hear('q', 1, 'and it should remember who paid last time')")
     expect(page.locator("#stream .turn")).to_have_count(2)
-    expect(page.locator("#conversations button")).to_have_count(sessions + 1)
+    expect(page.locator("#conversations li")).to_have_count(sessions + 1)
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     page.click("#listen-big")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
@@ -658,7 +669,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         "and it should remember who paid last time",
     ], summed
     expect(page.locator("#title")).to_have_text("Bill splitting app")
-    expect(page.locator("#conversations button >> nth=0")).to_contain_text("Bill splitting app")
+    expect(page.locator("#conversations li >> nth=0")).to_contain_text("Bill splitting app")
     expect(page.locator("#work .step")).to_have_count(2)
     shot("6-summary")
     # Each step has a prompt, and so has the project. Both carry what was really said.
@@ -679,22 +690,17 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#sum-up")
     expect(page.locator("#alert")).to_contain_text("used up for today")
     expect(page.locator("#work .step")).to_have_count(2)
-    # Nothing is kept until the person saves this one session.
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
-    expect(page.locator("#save")).to_have_text("Save")
-    page.click("#save")
-    expect(page.locator("#save")).to_have_text("Saved")
-    expect(page.locator("#save")).to_be_disabled()
-    expect(page.locator("#side-foot")).to_contain_text("Ones you saved stay on this device")
+    # It was saved by itself, with what was made from it.
+    expect(page.locator("#save")).to_be_hidden()
+    expect(page.locator("#side-foot")).to_contain_text("saved in this browser")
     kept = page.evaluate("localStorage.getItem('hemi.conversations')")
-    assert "remember who paid" in kept and "split the bill" not in kept, kept
+    assert "remember who paid" in kept and "I want a snack rota app." in kept, kept
     shot("6-saved")
     # It is there the next time the page is opened, and deleting it takes it off the device.
     page.reload()
-    expect(page.locator("#conversations button")).to_have_count(1)
-    page.click("#conversations button")
+    expect(page.locator("#conversations li")).to_have_count(2)
+    page.click("#conversations li > button >> nth=0")
     expect(page.locator("#stream .turn")).to_have_count(2)
-    expect(page.locator("#save")).to_have_text("Saved")
     expect(page.locator("#work .step")).to_have_count(2)
     expect(page.locator(".prompt-full")).to_contain_text("I want a snack rota app.")
     expect(page.locator(".made-frame")).to_be_visible()
@@ -761,7 +767,7 @@ def check_claude(page: Page, address: str) -> None:
     )
     page.goto(address + "app.html")
     expect(page.locator("#claude-row")).to_be_hidden()
-    expect(page.locator("#side-foot")).not_to_contain_text("Anthropic")
+    expect(page.locator("#side-foot")).not_to_contain_text("30 days")
     page.goto(address + "app.html?claude")
     for problem in ("not the code", ""):
         page.fill("#claude-code", "seven-green-otters-42")
@@ -834,9 +840,8 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#listen-big")).to_be_disabled()
     shot("7-writing")
     page.evaluate(
-        "written('one', [\"Hey, Hemi's listening. Say stop if you'd rather not. The bill splitting"
-        " app\", ['r-1']], ['Ask nor about it', ['r-2']], ['something private', ['r-3']],"
-        " ['And a reminder.', ['r-4']])"
+        "written('one', ['The bill splitting app', ['r-1']], ['Ask nor about it', ['r-2']],"
+        " ['something private', ['r-3']], ['And a reminder.', ['r-4']])"
     )
     expect(text).to_have_text(["The bill splitting app", "Ask Noor about it", "And a reminder."])
     # No other press: the summary, the prompt and the first version come one after the other.
@@ -885,7 +890,7 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#sum-up")).to_have_text("Sum up")
     assert len(sent) == 5, sent
     page.evaluate("window.cloudOn = true; dispatchEvent(new CustomEvent('hemi-cloud'))")
-    count = page.locator("#conversations button").count()
+    count = page.locator("#conversations li").count()
 
     # A session deleted while Hemi listens stays deleted.
     start(page)
@@ -899,7 +904,7 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
         " at: new Date(Date.now() - 60000).toISOString() }] })"
     )
     page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
-    expect(page.locator("#conversations button")).to_have_count(count)
+    expect(page.locator("#conversations li")).to_have_count(count)
 
     # When the day's live words are used up it goes on as a plain recorder. Someone can still
     # say stop.
@@ -1084,8 +1089,6 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     # The session also shows the start of its prompt, and says nothing is sent.
     expect(page.locator(".prompt-peek")).to_contain_text("You are helping a group")
     expect(page.locator("#sketch")).to_contain_text("Nothing is sent")
-    # The sidebar calls it a session and says plainly that it is not kept.
-    expect(page.locator("#not-kept")).to_contain_text("closing this page forgets them")
     expect(page.locator("#sketch .button")).to_have_text("Hand off to Claude")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
@@ -1115,16 +1118,12 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "1b-hand-off.png"))
     page.click("#hand >> text=Close")
     page.click("#open-side")
-    expect(page.locator("#projects button")).to_have_count(3)
+    # A finger cannot hover, so the way to delete a session is always in sight.
+    expect(page.locator("#conversations .side-delete")).to_be_in_viewport()
+    expect(page.get_by_text("Example sessions")).to_have_count(0)
     if shots:
         page.wait_for_timeout(300)
         page.screenshot(path=str(shots / "2-menu.png"))
-    page.click("#projects button >> nth=0")
-    expect(page.locator("#title")).to_have_text("Snack rota")
-    expect(page.locator("#mic")).to_be_in_viewport()
-    if shots:
-        page.wait_for_timeout(300)
-        page.screenshot(path=str(shots / "3-project.png"))
 
 
 if __name__ == "__main__":

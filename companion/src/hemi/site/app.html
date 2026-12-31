@@ -51,10 +51,8 @@
       <label class="visually-hidden" for="search">Search sessions</label>
       <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
       <ol class="conversations" id="conversations"></ol>
-      <p class="side-empty" id="no-conversations">Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.</p>
-      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. Open one and press Save to keep it on this device.</p>
-      <h2 class="side-sub">Example sessions</h2>
-      <ol class="conversations projects" id="projects"></ol>
+      <p class="side-empty" id="no-conversations">Nothing yet. Press the microphone and your first session appears here.</p>
+      <p class="side-empty" id="not-kept" hidden>A session here is not saved, so closing this page forgets it. Open it and press Save to keep it.</p>
     </nav>
 
     <button class="side-action side-small" id="voices" type="button" hidden>
@@ -81,7 +79,7 @@
       </button>
       <p class="side-foot" id="ears-note">English only, fewer mistakes. A 660 MB download the first time; it runs on this device.</p>
     </div>
-    <p class="side-foot" id="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
+    <button class="side-privacy" id="open-privacy" type="button">Privacy</button>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -94,7 +92,7 @@
         <input class="title-edit" id="title-edit" type="text" maxlength="120" hidden>
       </div>
       <div class="bar-actions" id="bar-actions" hidden>
-        <button class="button button-small" id="save" type="button" hidden>Save</button>
+        <button class="button button-small" id="save" type="button" title="Save this session on this device. If other people spoke, save it only if they are fine with that." hidden>Save</button>
         <button class="button button-small" id="hand-off" type="button" title="Turn this conversation into a prompt for the AI you use">Hand off</button>
         <button class="icon-button" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
@@ -205,6 +203,14 @@
   </form>
 </dialog>
 
+<dialog class="ask-everyone" id="privacy" aria-labelledby="privacy-title">
+  <form method="dialog">
+    <h2 id="privacy-title">Where your voice and words go</h2>
+    <p id="side-foot">Sound and words stay on this device. Hemi saves nothing it hears, so closing this page forgets it.</p>
+    <div class="dialog-actions"><button class="button button-main" value="no" type="submit">Close</button></div>
+  </form>
+</dialog>
+
 <dialog class="made-dialog" id="made" aria-labelledby="made-title">
   <form method="dialog"><h2 id="made-title"></h2><button class="button button-small" value="no" type="submit">Close</button></form>
   <div id="made-page"></div>
@@ -237,10 +243,10 @@
 <dialog class="ask-everyone is-wide" id="hand" aria-labelledby="hand-title">
   <form method="dialog">
     <h2 id="hand-title">Hand off to your AI</h2>
-    <p>Hemi wrote this prompt from the conversation. Change anything, then paste it into the AI you use. You choose which one under the typing box.</p>
+    <p>Hemi wrote this prompt from the conversation. Change anything, then open it in the AI you use. You choose which one under the typing box.</p>
     <label class="visually-hidden" for="hand-text">The prompt</label>
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
-    <p class="hand-note">Hemi sends nothing by itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>
+    <p class="hand-note">Hemi sends nothing by itself. Once you open or paste these words in an AI, that AI's company receives them and keeps them under its own rules.</p>
     <label class="check"><input type="checkbox" id="hand-agreed"> <span>The people in this conversation agreed to that</span></label>
     <p class="hand-note hand-tidy" id="hand-tidy-row" hidden><button class="button button-small" id="hand-tidy" type="button">Tidy with Hemi's AI</button> <span id="hand-tidy-note">Sends these words to Cloudflare, where Gemma, an open AI model from Google, rewrites them as a clear prompt. Nothing is kept there. Free, up to a daily limit.</span></p>
     <div class="dialog-actions">
