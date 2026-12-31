@@ -91,11 +91,13 @@ SUMMARY = {
 
 FIRST_VERSION = """<!doctype html><html><head><title>Counter</title>
 <style>b { color: white }</style></head>
-<body><b id="count">0</b> <button id="more">More</button><script>
+<body><b id="count">0</b> <button id="more" disabled>More</button><script>
 let count = 0;
 document.getElementById("more").addEventListener("click", () => {
   document.getElementById("count").textContent = count += 1;
 });
+// Pressed only once it can answer, or a slow computer presses it too early.
+document.getElementById("more").disabled = false;
 </script></body></html>"""
 
 
