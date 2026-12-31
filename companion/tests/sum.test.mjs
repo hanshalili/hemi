@@ -140,6 +140,16 @@ test("a saved session keeps its summary", () => {
   talk.notes = readNotes(WROTE);
   talk.turns[1].heard = "um we need a page";
   assert.equal(library.keepOne(talk), true);
+  // A second tab: what one deletes, the other neither shows nor brings back.
+  const other = new Library(disk);
+  const second = other.start(new Date("2026-12-31T01:00:00Z"));
+  second.turns.push(...conversation().turns);
+  other.keepOne(second);
+  assert.deepEqual([library.sync(), library.conversations.length], [[], 2]);
+  other.remove(other.conversations.find(({ id }) => id === second.id));
+  assert.equal(library.sync()[0].id, second.id);
+  library.save();
+  assert.equal(new Library(disk).conversations.length, 1);
   assert.equal(new Library(disk).conversations[0].notes.summary, "You are planning an event.");
   assert.equal(new Library(disk).conversations[0].turns[1].heard, "um we need a page");
 });

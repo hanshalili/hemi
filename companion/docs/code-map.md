@@ -101,8 +101,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | --- | --- |
 | `library.js` | The conversations the page knows, saving one in this browser, and the Hand off prompt. |
 | `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
-| `projects.js` | The example projects in the sidebar, their icons and versions. |
-| `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
+| `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to, with the link that opens Claude with the prompt in its box. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
 | `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |
 | `sum.js` | Asks the server for a summary after Stop, cleans up the transcript (no "um", misheard words put right, what was heard kept), and builds the ready prompt for each next step. |
@@ -158,6 +157,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
 | `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
+| `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
 | `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
 | `prompt.test.mjs`, `test_prompt.py` | The server's prompt route with a pretend model, the page's side of it, and saving one session afterwards. The Python file runs the JavaScript one. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |

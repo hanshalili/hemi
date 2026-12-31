@@ -1,9 +1,9 @@
 // The conversations Hemi's page knows about, and the choice to keep them.
 //
-// Nothing here touches sound. A conversation is words, names and times. It lives in the open page
-// only and is forgotten when the page closes, unless the visitor saves it. Saved means written to
-// this browser's own storage, and to nowhere else. This file makes no request.
-const SAVED = "hemi.conversations";
+// Nothing here touches sound. A conversation is words, names and times. A finished
+// session is saved: written to this browser's own storage, and to nowhere else, until the visitor
+// deletes it. This file makes no request.
+export const SAVED = "hemi.conversations";
 const TITLE_LENGTH = 48;
 // "Ana: what if it split the bill?" is Ana speaking. A long run before the colon is a sentence.
 const SPOKEN = /^\s*([^:\n]{1,30}):\s+(\S.*)$/;
@@ -200,7 +200,21 @@ export class Library {
     if (conversation.kept) this.save();
   }
 
-  // Saves one conversation, because the person asked for that afterwards. Answers whether it is
+  // Takes over what another open tab saved or deleted. Answers the ones that are gone.
+  sync() {
+    if (!this.available) return [];
+    const saved = readSaved(this.storage.getItem(SAVED));
+    const ids = new Set(saved.map(({ id }) => id));
+    const gone = this.conversations.filter((conversation) => conversation.kept && !ids.has(conversation.id));
+    const here = new Set(this.conversations.map(({ id }) => id));
+    this.conversations = [
+      ...this.conversations.filter((conversation) => !gone.includes(conversation)),
+      ...saved.filter(({ id }) => !here.has(id) && !this.removed.has(id)),
+    ];
+    return gone;
+  }
+
+  // Saves one conversation. Answers whether it is
   // now on the device.
   keepOne(conversation) {
     if (!this.available || !conversation.turns.length) return false;
