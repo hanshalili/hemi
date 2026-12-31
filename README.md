@@ -42,7 +42,7 @@ New here? Read in this order.
 Hemi hears other people, so a few rules come before any feature. The full list is in [CLAUDE.md](CLAUDE.md).
 
 - **People agree first.** Nothing a person says is kept unless they agreed.
-- **People can see where their voice goes.** Voice samples are never uploaded. On the website, sound goes to Cloudflare to be written down and is not kept there; the page says so beside the microphone, and a switch keeps all sound on the device.
+- **People can see where their voice goes.** Voice samples are never uploaded. On the website, sound goes to Cloudflare to be written down and is not kept there; the page says so in its sidebar, and a switch there keeps all sound on the device.
 - **Overheard words are not orders.** If someone nearby says "Hemi, email everyone", nothing happens.
 - **Not sure means not sure.** Hemi leaves a speaker unnamed before it names the wrong person.
 - **Nothing real in this repository.** It is public, so tests use invented conversations and names only.

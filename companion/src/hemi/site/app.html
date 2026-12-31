@@ -109,6 +109,9 @@
       <span class="visually-hidden" id="status" role="status"><span id="status-text">Not listening</span></span>
     </header>
 
+    <div class="views" id="views" role="group" aria-label="What to show" hidden>
+      <button type="button" data-view="words" aria-pressed="true">Transcript</button><button type="button" data-view="work" aria-pressed="false">Summary</button>
+    </div>
     <div class="split" id="split">
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
@@ -126,7 +129,6 @@
       <section class="now" id="now" hidden>
         <div class="now-face" id="now-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><g class="face-eyes"><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></g></svg></div>
         <p class="now-title" id="now-title" role="status"></p>
-        <p class="now-line" id="now-line"></p>
       </section>
       <section class="work" id="work"></section>
       <section class="work" id="sketch"></section>
@@ -185,7 +187,7 @@
         <div class="menu menu-right" id="partner-menu" hidden></div>
         <div class="menu menu-right" id="mode-menu" hidden></div>
       </div>
-      <p class="cloud-line" id="cloud-line" hidden>Sound goes to Cloudflare to be written down, and isn't stored there.</p>
+      <p class="cloud-line" id="cloud-line" hidden></p>
       <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>

@@ -567,7 +567,10 @@ a.button { color: inherit; text-decoration: none; }
 .brand.side-action:hover { background: var(--hover); }
 
 /* Two windows: the transcript, and Hemi, with a line between them. On a computer they stand side
-   by side; on a phone the transcript is above. */
+   by side; on a phone there is one at a time. */
+.views { display: none; align-self: center; margin: 0.1rem 0 0.5rem; padding: 0.2rem; border-radius: 1rem; background: var(--raised); }
+.views button { padding: 0.3rem 1.1rem; border: 0; border-radius: 0.8rem; background: none; color: var(--soft); font: inherit; font-size: 0.9rem; font-weight: 600; }
+.views button[aria-pressed="true"] { background: #3a3a3c; color: var(--ink); }
 .split { flex: 1; min-height: 0; display: flex; }
 .split > .stream { flex: 1; min-width: 0; }
 .divide { flex: none; width: 1px; margin-block: 0.5rem 1rem; background: var(--eye); opacity: 0.55; }
@@ -578,10 +581,10 @@ a.button { color: inherit; text-decoration: none; }
 .pane-hint { color: var(--soft); padding-top: 0.5rem; }
 @media (max-width: 760px) {
   .split { flex-direction: column; }
-  .divide { width: auto; height: 1px; margin: 0 1rem; }
+  /* One window at a time, and a switch between them. */
+  .divide, .is-split[data-view="words"] .pane-work, .is-split[data-view="work"] .stream { display: none; }
   .pane-work { padding: 0.5rem 1rem 0.75rem; min-height: 0; }
-  /* Once Hemi has something to show, its window is the larger one. */
-  .pane-work:has(> .now[hidden]) { flex-grow: 1.7; }
+  .views:not([hidden]) { display: flex; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .is-split .stream > *, .is-split .divide, .work > *, .now > p { animation: come-in 0.45s ease-out; }
@@ -611,7 +614,6 @@ a.button { color: inherit; text-decoration: none; }
 @keyframes go-round { to { transform: rotate(360deg); } }
 @keyframes wander { 0%, 100% { transform: translate(-6px, -6px); } 45% { transform: translate(6px, -6px); } 70% { transform: translate(3px, -3px); } }
 .now-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
-.now-line { color: var(--soft); font-size: 0.95rem; text-wrap: balance; }
 /* Someone is talking and the words are on their way. */
 .speech { display: flex; gap: 0.35rem; padding: 1.1rem 0 0.4rem 3rem; }
 .speech i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--soft); }

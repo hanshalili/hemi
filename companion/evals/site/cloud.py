@@ -247,7 +247,7 @@ def main() -> None:
         if OLDER and not DEVICE:
             page.click("#agree-yes")
         elif not DEVICE:
-            expect(page.locator("#cloud-line")).to_contain_text("Cloudflare")
+            expect(page.locator("#cloud-line")).to_have_text("An AI reads the words")
         if SILENCED:
             page.wait_for_timeout(LEAD_IN_SECONDS * 1000 + 4000)
             page.evaluate(SILENCE)

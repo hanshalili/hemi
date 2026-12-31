@@ -394,8 +394,10 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.evaluate("window.spoken = []; speechSynthesis.speak = (line) => spoken.push(line.text); 0")
     page.click("#mic")
     expect(page.locator("dialog[open]")).to_have_count(0)
-    expect(page.locator("#now-line")).to_contain_text("Hemi's listening. Say stop")
-    expect(page.locator("#cloud-line")).to_contain_text("goes to Cloudflare")
+    # Hemi still says out loud that it listens. Hans asked for the written lines to go.
+    page.wait_for_function("window.spoken.length === 0 || /listening/.test(window.spoken[0])")
+    expect(page.locator("#now")).to_have_text("I'm listening")
+    expect(page.locator("#cloud-line")).to_have_text(re.compile("^(Claude|An AI) reads the words$"))
     expect(page.locator("#cloud-line")).to_be_visible()
     page.wait_for_function("window.tones === 4")
     # Hemi's own voice is kept out of the transcript.
@@ -495,7 +497,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Words come from the cloud, with a line beside the microphone that says so. A switch keeps
     # sound on the device, and every line that says where sound goes follows it.
     expect(page.locator("#on-device")).to_have_attribute("aria-checked", "false")
-    expect(page.locator("#cloud-line")).to_contain_text("goes to Cloudflare")
+    expect(page.locator("#cloud-line")).to_have_text("An AI reads the words")
     expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
     expect(page.locator("#side-foot")).not_to_contain_text("Sound stays on this device")
     page.click("#on-device")
@@ -791,7 +793,6 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     start(page)
     expect(page.locator("#app")).to_have_attribute("data-state", "listening")
     page.evaluate("hemiSay({ type: 'recorded', seconds: 75.2 })")
-    page.wait_for_timeout(6200)  # until the spoken line has gone
     expect(page.locator("#hearing-state")).to_have_text("Listening · 1:15")
     page.evaluate("hear('r', 1, 'the bill spitting at')")
     page.evaluate("hear('r', 2, 'Ask nor about it')")
@@ -809,7 +810,7 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     page.evaluate("hemiSay({ type: 'progress', done: 1, total: 4 })")
     # The record button is the circle with three buttons again, and Hemi thinks.
     expect(page.locator("#now")).to_have_attribute("data-phase", "thinking")
-    expect(page.locator("#now-line")).to_have_text("Finishing the transcript · 25%")
+    expect(page.locator("#now p")).to_have_count(1)
     expect(page.locator("#chat-big")).to_be_visible()
     expect(page.locator("#hearing-state")).to_be_hidden()
     expect(page.locator("#listen-big")).to_be_disabled()
@@ -992,8 +993,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
     start(page)
-    # The circle itself turns into one red record button, and Hemi's face goes to its own window
-    # under the transcript, where it listens.
+    # The circle itself turns into one red record button, and the transcript has the screen.
     expect(page.locator("#hearing-state")).to_have_text(re.compile("listening", re.I))
     expect(page.locator("#welcome")).to_be_hidden()
     expect(page.locator("#talk-big")).to_be_hidden()
@@ -1011,16 +1011,13 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#orb")).to_be_in_viewport(ratio=1)
     expect(page.locator("#words-hint")).to_contain_text("Start talking")
     expect(page.locator("#now")).to_have_attribute("data-phase", "listening")
-    expect(page.locator("#now-title")).to_have_text("I'm listening")
+    expect(page.locator("#pane-work")).to_be_hidden()
+    expect(page.locator("#views")).to_be_hidden()
     page.evaluate("hemiSay({ type: 'preview', text: 'we keep forgetting' })")
     expect(page.locator("#preview")).to_have_text("we keep forgetting …")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    words, line, work = (
-        page.locator(it).bounding_box() for it in ("#stream", "#divide", "#pane-work")
-    )
-    assert words and line and work
-    assert words["y"] < line["y"] < work["y"] and line["height"] <= 2, (words, line, work)
-    assert words["height"] > 150 and work["height"] > 150, (words, work)
+    words = page.locator("#stream").bounding_box()
+    assert words and words["height"] > 450, words
     if shots:
         page.screenshot(path=str(shots / "0b-hearing.png"))
     # Stopping before anything was heard turns it all back.
@@ -1054,6 +1051,10 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         )
     expect(page.locator("#work")).to_be_hidden()
     page.click("#listen-big")
+    # One window at a time, with a switch between them.
+    expect(page.locator("#stream")).to_be_visible()
+    page.click("#views >> text=Summary")
+    expect(page.locator("#stream")).to_be_hidden()
     expect(page.locator("#work .work-about")).to_contain_text("an app that picks whose turn")
     expect(page.locator("#work .idea.is-agreed")).to_contain_text("Raised by Ana, backed by Ben")
     expect(page.locator("#work .idea.is-open")).to_contain_text("send a reminder")
@@ -1081,7 +1082,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand >> text=Close")
     # Under the finished session are the three buttons again.
     expect(page.locator("#hearing-state")).to_be_hidden()
-    expect(page.locator("#divide")).to_be_visible()
+    expect(page.locator("#divide")).to_be_hidden()
     for part in ("#listen-big", "#talk-big", "#chat-big"):
         expect(page.locator(part)).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.

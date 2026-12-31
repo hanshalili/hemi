@@ -161,7 +161,6 @@ function setState(state) {
   app.dataset.state = state;
   stayAwake();
   if (state === "listening") recorded = 0;
-  if (state !== "writing") progress = null;
   if (state === "starting") {
     heardVoices = [];
     tell("");
@@ -244,12 +243,10 @@ const HEARING_HINT = {
 let liveOver = false;
 const NO_LIVE_WORDS = "Live words are used up for today. Keep talking: everything is written down after you press Stop.";
 let recorded = 0; // seconds recorded so far in this session
-let progress = null; // { done, total } while a recording is written down
 const length = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 const hearingWanted = (state) => state === "starting" || state === "listening";
 const SPOKEN = "Hey, Hemi's listening. Say stop if you'd rather not.";
 let spokeAt = 0;
-let saying = false;
 function drawHearing() {
   const state = app.dataset.state;
   const on = hearingWanted(state);
@@ -276,17 +273,28 @@ function drawNow() {
   now.hidden = !phase;
   now.dataset.phase = phase;
   $("work").hidden = $("sketch").hidden = Boolean(phase);
+  drawView();
   if (!phase) return;
   const title = $("now-title");
   title.classList.toggle("busy-word", phase === "thinking");
   if (phase === "listening") title.textContent = state === "starting" ? "Waking up" : "I'm listening";
   else if (was !== phase) title.textContent = busyWord();
-  const percent = progress?.total > 1 ? ` · ${Math.floor((100 * progress.done) / progress.total)}%` : "";
-  // The words Hemi says out loud when it starts are also written, for whoever cannot hear them.
-  $("now-line").textContent = phase === "listening" ? (saying ? SPOKEN : "Anyone can say “stop”, and I stop.")
-    : reading ? "Writing your summary and next steps" : `Finishing the transcript${percent}`;
   if (was !== phase) drawBusy();
 }
+
+// A phone shows one window at a time: the transcript while people talk, then Hemi thinking, then
+// what it made. After that a switch at the top goes back and forth. A computer shows both.
+function drawView() {
+  const phase = $("now").hidden ? "" : $("now").dataset.phase;
+  const view = phase === "listening" ? "words" : phase === "thinking" ? "work" : shown?.view ?? (shown?.notes ? "work" : "words");
+  app.dataset.view = view;
+  $("views").hidden = !shown || Boolean(phase);
+  for (const one of $("views").children) one.setAttribute("aria-pressed", String(one.dataset.view === view));
+}
+for (const one of $("views").children) one.addEventListener("click", () => {
+  shown.view = one.dataset.view;
+  drawView();
+});
 
 function showPreview(text) {
   // Words Hemi is in the middle of hearing show in the transcript window, also before the
@@ -492,6 +500,8 @@ function ideaRow(idea) {
   go.type = "button";
   go.title = "Show this line in the transcript";
   go.addEventListener("click", () => {
+    shown.view = "words";
+    drawView();
     const line = home.querySelector(`[data-turn="${idea.turn}"]`);
     line?.scrollIntoView({ block: "center" });
     line?.classList.add("is-found");
@@ -1355,9 +1365,8 @@ function drawKeeping() {
   const claude = usesClaude();
   deviceSwitch.setAttribute("aria-checked", String(!inCloud));
   $("cloud-line").hidden = !inCloud;
-  $("cloud-line").textContent = !canTidy ? "Sound goes to Cloudflare to be written down, and isn't stored there."
-    : claude ? "Sound goes to Cloudflare to be written down, and isn't stored. The words then go to Claude at Anthropic, which keeps them for 30 days."
-      : "Sound goes to Cloudflare to be written down. The words then go to Gemma, an AI there. Neither is stored.";
+  // Hans wants one short line here. Where the sound and the words go in full is in the sidebar.
+  $("cloud-line").textContent = !canTidy ? "" : claude ? "Claude reads the words" : "An AI reads the words";
   // The larger speech model only matters where this device writes the words.
   if (hemi.canBetterEars) $("ears-row").hidden = inCloud;
   const about = [inCloud
@@ -1425,7 +1434,6 @@ function receive(message) {
       if (liveOver && stream.classList.contains("has-turns")) tell(NO_LIVE_WORDS, true);
       drawHearing();
       break;
-    case "progress": progress = message; drawHearing(); break;
     case "rewritten": rewrite(message); break;
     case "unfinished":
       left = message;
@@ -1494,9 +1502,6 @@ const SPEAKS_FIRST = /iPhone|iPad|iPod/.test(navigator.userAgent)
 const SPOKEN_FIRST = "Hemi's listening.";
 async function announce() {
   spokeAt = Date.now();
-  // The same words are written beside Hemi's face while they are said.
-  saying = true;
-  setTimeout(() => { saying = false; drawHearing(); }, 6000);
   try {
     const voice = speechSynthesis.getVoices().find((one) => one.localService && one.lang.startsWith("en"));
     if (!voice) return;
@@ -1512,7 +1517,7 @@ async function announce() {
     await Promise.race([finished, new Promise((resolve) => setTimeout(resolve, 3000))]);
     speechSynthesis.cancel();
   } catch {
-    // No speech on this device: the line stays on the screen.
+    // No speech on this device: the chime and the red button still say that Hemi listens.
   }
 }
 // A heard line that is Hemi's own voice: soon after it spoke, and mostly its own words.
@@ -1766,7 +1771,10 @@ $("composer").addEventListener("submit", (event) => {
   const how = sending();
   if (how === "build") return agreeBuild.showModal();
   if (how === "note") {
+    // On a phone the note would land in the window that is not on screen.
+    shown.view = "words";
     addTyped(ask.value, shown);
+    drawView();
   } else {
     sayInRoom(room, { from: "you", text: ask.value.trim() });
     sayInRoom(room, { from: "hemi", text: NOT_CONNECTED });
