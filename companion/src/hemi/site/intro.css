@@ -70,43 +70,10 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .facts b { font-size: 1.25rem; }
 .facts span { color: var(--soft); max-width: 22rem; }
 
-/* The phone and the accessory, built from stacked layers so they have real depth. Sizes are in millimetres times --mm. */
-.model { --mm: calc(min(66vh, 40rem, 60vw) / 190); width: calc(var(--mm) * 120); height: calc(var(--mm) * 190); display: grid; place-items: center; perspective: calc(var(--mm) * 620); }
-.rig, .stack { position: relative; transform-style: preserve-3d; }
-.rig { width: calc(var(--mm) * 78); height: calc(var(--mm) * 163.4); transform: rotateX(16deg) rotateY(-22deg) rotateZ(6deg); }
-.stack { position: absolute; }
-.stack > * { position: absolute; inset: 0; }
-.stack > i:nth-child(1) { --i: 0; }
-.stack > i:nth-child(2) { --i: 1; }
-.stack > i:nth-child(3) { --i: 2; }
-.stack > i:nth-child(4) { --i: 3; }
-.stack > i:nth-child(5) { --i: 4; }
-.stack > i:nth-child(6) { --i: 5; }
-.stack > i:nth-child(7) { --i: 6; }
-.stack > i:nth-child(8) { --i: 7; }
-.stack > i:nth-child(9) { --i: 8; }
-.stack > i:nth-child(10) { --i: 9; }
-.stack > i:nth-child(11) { --i: 10; }
-.stack > i:nth-child(12) { --i: 11; }
-.stack > i:nth-child(13) { --i: 12; }
-.stack > i:nth-child(14) { --i: 13; }
-.slab { inset: 0; }
-.slab > i { border-radius: calc(var(--mm) * 12.5); background: #4b4c50; transform: translateZ(calc(var(--mm) * (var(--i) * 0.625 - 8.75))); }
-.slab > i:nth-child(-n+2), .slab > i:nth-child(n+13) { background: #77787c; }
-.slab-back { border-radius: calc(var(--mm) * 12.5); background: linear-gradient(135deg, #4a4a4f, #2c2c30 50%, #1d1d20); box-shadow: inset 0 0 0 1px #85868b; }
-.lens-block { position: absolute; left: calc(var(--mm) * 5); top: calc(var(--mm) * 5); width: calc(var(--mm) * 68); height: calc(var(--mm) * 32); border-radius: calc(var(--mm) * 9); background: linear-gradient(135deg, #37373b, #222225); box-shadow: inset 0 0 0 1px #55565b; }
-.lens { position: absolute; left: calc(var(--mm) * 3); top: calc(var(--mm) * 2); width: calc(var(--mm) * 13); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #1a1c24 0 30%, #050506 34%); box-shadow: 0 0 0 1px #4a4a4f; }
-.lens + .lens { top: calc(var(--mm) * 17); }
-.lens + .lens + .lens { left: calc(var(--mm) * 18); top: calc(var(--mm) * 9.5); }
-.flash { position: absolute; right: calc(var(--mm) * 8); top: calc(var(--mm) * 7); width: calc(var(--mm) * 4.5); aspect-ratio: 1; border-radius: 50%; background: #8f8f88; }
-.puck-shadow { position: absolute; left: calc(var(--mm) * 4); top: calc(var(--mm) * 57); width: calc(var(--mm) * 70); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #000 55%, transparent 72%); opacity: 0.9; }
-.puck { left: calc(var(--mm) * 7); top: calc(var(--mm) * 57.7); width: calc(var(--mm) * 64); height: calc(var(--mm) * 64); }
-.puck > i { border-radius: 50%; background: #0a0a0a; transform: translateZ(calc(var(--mm) * var(--i) * 0.296)); }
-.puck > i:nth-child(n+5):nth-child(-n+9) { background: #1c1c1c; }
-.puck > i:nth-child(14) { inset: calc(var(--mm) * 0.3); }
-.puck-face { inset: calc(var(--mm) * 0.7) !important; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #333335, #101011 55%, #050505); box-shadow: inset 0 0 0 1px #ffffff66; transform: translateZ(calc(var(--mm) * 4.15)); }
-.eye { position: absolute; left: calc(var(--mm) * 19.3); top: calc(var(--mm) * 23.3); width: calc(var(--mm) * 6); height: calc(var(--mm) * 16); border-radius: calc(var(--mm) * 3); background: #fff; box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 6) calc(var(--mm) * 1) #ffffff90; }
-.eye + .eye { left: calc(var(--mm) * 37.3); }
+/* Pictures of the accessory. In a pinned section film.js draws the moving ones over the first. */
+.film { position: relative; display: grid; place-items: center; }
+.film > * { grid-area: 1 / 1; display: block; width: 100%; height: 100%; }
+.film-turn { width: min(76svh, 41vw); aspect-ratio: 1; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 2rem var(--gutter); color: var(--soft); }
 .foot a:hover { color: var(--ink); }
 
@@ -127,7 +94,6 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .scrolly .tag { align-self: flex-start; }
 .step p { color: #d1d1d1; font-size: 1.05rem; line-height: 1.5; max-width: 30rem; }
 .step-tabs { display: none; }
-.rig, .puck, .puck-shadow, .eye { transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1), background 0.5s, box-shadow 0.5s, opacity 0.6s; }
 .scrolly.is-live { height: 500svh; }
 .is-live .scrolly-pin { position: sticky; top: 0; height: 100svh; }
 .is-live .steps { gap: 0; }
@@ -138,62 +104,10 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .step-tabs button:hover { color: var(--ink); }
 .step-tabs button.is-on { background: var(--ink); color: var(--paper); }
 .step-tabs button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.scrolly[data-step="1"] .rig { transform: rotateX(6deg) rotateY(-74deg) rotateZ(0deg); }
-.scrolly[data-step="2"] .rig { transform: rotateX(58deg) rotateY(0deg) rotateZ(-24deg); }
-.scrolly[data-step="2"] .puck { transform: translateZ(calc(var(--mm) * 30)); }
-.scrolly[data-step="2"] .puck-shadow { opacity: 0.25; transform: scale(1.2); }
-.scrolly[data-step="3"] .rig { transform: rotateX(8deg) rotateY(14deg) rotateZ(-2deg) scale(1.12); }
-.scrolly[data-step="3"] .eye { transform: scale(0.9); box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 10) calc(var(--mm) * 3) #fff; }
-.scrolly[data-step="4"] .rig { transform: rotateX(8deg) rotateY(-14deg) rotateZ(2deg) scale(1.12); }
-.scrolly[data-step="4"] .eye { background: #4c4c50; box-shadow: none; }
-
-
-/* Hemi comes apart. Seven layers in millimetres times --mm, like the model above. --open goes
-   from 0, one closed Hemi seen from the front, to 1, a tower of parts. intro.js sets it; without
-   the script it stays apart. Colours are dimmed on the leaves, because a filter on a layer would
-   flatten it. */
+/* Hemi comes apart. --apart goes from 0, closed and near, to 1, a tower of parts. intro.js sets
+   it; without the script it stays apart. */
 .inside.is-live { height: 680svh; }
-.apart { --mm: min(0.52svh, 0.45vw); --open: var(--apart, 1); display: grid; place-items: center; width: calc(var(--mm) * 90); height: calc(var(--mm) * 150); perspective: calc(var(--mm) * 700); }
-.apart-rig {
-  position: relative; width: calc(var(--mm) * 64); height: calc(var(--mm) * 64); transform-style: preserve-3d;
-  transform: scale(calc(1.35 - 0.35 * var(--open))) rotateX(calc(6deg + 56deg * var(--open))) rotateZ(calc(-32deg * var(--open)));
-}
-.layer { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--mm) * (var(--z) + var(--open) * (var(--at) - 3) * 20))); }
-.apart-rig, .layer { transition: transform 0.3s ease-out; }
-.layer > * { position: absolute; inset: var(--in, 0); border-radius: 50%; transition: filter 0.4s; }
-.layer > i { background: var(--side); transform: translateZ(calc(var(--mm) * var(--i) * 0.28)); }
-.layer > i:nth-child(1) { --i: 0; } .layer > i:nth-child(2) { --i: 1; } .layer > i:nth-child(3) { --i: 2; }
-.layer > i:nth-child(4) { --i: 3; } .layer > i:nth-child(5) { --i: 4; } .layer > i:nth-child(6) { --i: 5; }
-.layer > i:nth-child(7) { --i: 6; } .layer > i:nth-child(8) { --i: 7; } .layer > i:nth-child(9) { --i: 8; }
-.layer > :last-child { transform: translateZ(calc(var(--mm) * var(--top) * 0.28)); }
-.layer > svg { width: 100%; height: 100%; inset: 0; overflow: visible; fill-rule: evenodd; }
-/* Rings are open in the middle, their sides too. */
-.layer-magnet > i, .layer-board > i, .layer-rim > i { background: none; border: calc(var(--mm) * var(--wide)) solid var(--side); }
-.layer-back { --side: #1d1d1f; --top: 4; }
-.layer-back .disc { background: radial-gradient(circle at 34% 26%, #3a3a3d, #1b1b1d 60%, #101011); box-shadow: inset 0 0 0 1px #6a6b70; }
-.layer-magnet { --side: #55575c; --top: 3; --wide: 4.5; }
-.layer-magnet > i { inset: calc(var(--mm) * 4.5); }
-.layer-board { --side: #0f2a22; --top: 3; --wide: 7.6; }
-.layer-board > i { inset: calc(var(--mm) * 2); }
-.layer-battery { --side: #8f9196; --top: 8; --in: calc(var(--mm) * 10.5); }
-.layer-battery .disc { background: conic-gradient(from 40deg, #e9e9ec, #a9abb1, #f4f4f6, #b3b5ba, #e9e9ec); box-shadow: inset 0 0 0 calc(var(--mm) * 0.9) #c9cbd0, inset 0 0 0 calc(var(--mm) * 1.2) #85878c; }
-.layer-rim { --side: #242427; --top: 9; --wide: 3.4; }
-.layer-rim > i:nth-child(5) { border-color: #000; }
-.layer-steel { --side: #6f7176; --top: 2; --in: calc(var(--mm) * 3.5); }
-.layer-steel .disc { background: conic-gradient(from 10deg, #8c8e94, #55575c, #9a9ca2, #5c5e63, #a3a5ab, #55575c, #8c8e94); box-shadow: inset 0 0 0 1px #c4c6cb; }
-.feel { position: absolute; left: calc(var(--mm) * 14.3); top: calc(var(--mm) * 18.3); width: calc(var(--mm) * 9); height: calc(var(--mm) * 20); border-radius: calc(var(--mm) * 4.5); background: #d8a657; box-shadow: inset 0 0 0 calc(var(--mm) * 0.8) #7c5a22; }
-.feel + .feel { left: calc(var(--mm) * 33.7); }
-.layer-face { --side: #0a0a0a; --top: 3; }
-.layer-face .puck-face { inset: 0 !important; }
-.layer svg * { stroke: none; }
-.layer .metal { fill: #c3c5ca; } .layer .cuts path { stroke: #3c3d41; stroke-width: 0.5; }
-.layer .green { fill: #17483a; } .layer .gold rect { fill: #d8a657; } .layer .chips rect { fill: #0c0c0d; stroke: #4c4d51; stroke-width: 0.2; }
-.layer .speaker { fill: #6f7176; stroke: #d6d7db; stroke-width: 0.4; }
-.layer .edge { fill: #38383b; } .layer .mics circle { fill: #fff; }
-/* The part being described is lit and the others wait in the dark. */
-.inside.is-live[data-step="1"] .layer:not([data-part="eyes"]) > *, .inside.is-live[data-step="2"] .layer:not([data-part="ears"]) > *,
-.inside.is-live[data-step="3"] .layer:not([data-part="battery"]) > *, .inside.is-live[data-step="4"] .layer:not([data-part="board"]) > *,
-.inside.is-live[data-step="5"] .layer:not([data-part="magnet"]) > * { filter: brightness(0.3); }
+.film-apart { height: min(82svh, 57vw); aspect-ratio: 662 / 1214; transform: scale(calc(1.5 - 0.5 * var(--apart, 1))); }
 
 /* From talk to prompt. The words light up as they are "said", then turn into a summary and a prompt. */
 .talk.is-live { height: 380svh; }
@@ -244,6 +158,22 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .say .fine { font-size: 0.88rem; color: var(--soft); }
 
 /* Four places to put it. The screen is filled by the four pictures. */
+.closeups { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(0.75rem, 1.4vw, 1.5rem); }
+.closeups li { display: block; }
+.closeups img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 1.25rem; background: radial-gradient(circle at 50% 40%, #1d1d1f, #0a0a0b 75%); }
+.closeups h3 { margin: 1.1rem 0 0; font-size: 1.25rem; font-weight: 700; }
+.closeups p { margin: 0.2rem 0 0; color: var(--soft); max-width: 26rem; }
+.details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: clamp(2rem, 6vw, 6rem); }
+.drawing { display: grid; justify-items: center; gap: 1.5rem; }
+.drawing img { display: block; height: auto; }
+.drawing img:first-child { width: min(100%, 22rem); }
+.drawing img:last-child { width: min(100%, 26.5rem); }
+.plain > .fine { font-size: 0.88rem; color: var(--soft); }
+.goals { margin: 0; }
+.goals div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding: 0.95rem 0; border-top: 1px solid var(--line); }
+.goals div:last-child { border-bottom: 1px solid var(--line); }
+.goals dt { color: var(--soft); }
+.goals dd { margin: 0; font-weight: 600; }
 .places { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(0.75rem, 1.4vw, 1.5rem); }
 .places svg { display: block; width: 100%; height: auto; border-radius: 1.25rem; background: linear-gradient(#161617, #0a0a0b); }
 .places h3 { margin: 1.1rem 0 0; font-size: 1.25rem; font-weight: 700; }
@@ -307,18 +237,20 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .scrolly + section { padding-top: 1.5rem; }
   .scene { position: relative; inset: auto; flex: 1 0 auto; }
   .scene-face { justify-items: center; align-items: start; padding: max(0px, 16vh - 5rem) 0 0; }
-  .model { --mm: calc(min(58vh, 26rem) / 190); }
   .scene-face .face, .scene-face .ring { width: 46vw; }
   .sheet { width: 100%; padding: 1.25rem; }
   .facts { grid-template-columns: 1fr; }
   .facts li, .facts li + li { padding: 1.25rem 0 0.25rem; border-left: 0; }
   .facts li + li { border-top: 1px solid var(--line); margin-top: 1rem; }
   .scrolly-pin { grid-template-columns: 1fr; gap: 1rem; padding: 4.5rem var(--gutter) 1.5rem; align-content: center; }
-  .scrolly .model { --mm: calc(min(32svh, 20rem) / 190); }
   .is-live .step-tabs { align-self: center; justify-content: center; }
   .step-tabs button { padding: 0.5rem 0.7rem; font-size: 0.72rem; }
   .scrolly-view { width: 100%; }
-  .apart { --mm: min(0.32svh, 1vw); }
+  .film-turn { width: min(38svh, 88vw); }
+  .film-apart { height: 48svh; }
+  .closeups { grid-template-columns: 1fr; gap: 2.5rem; }
+  .closeups img { aspect-ratio: 4 / 3; }
+  .details { grid-template-columns: 1fr; }
   .wave { height: 2rem; margin-bottom: 1rem; }
   .stage-sum b { margin-bottom: 0.8rem; }
   .stage-sum li { padding: 0.6rem 0; }
@@ -328,20 +260,17 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
    screen (picture, words and tabs) inside it. */
 @media (max-width: 760px) and (max-height: 720px) {
   .scrolly-pin { padding: 3.75rem var(--gutter) 1.25rem; gap: 0.75rem; }
-  .scrolly .model { --mm: calc(min(27svh, 20rem) / 190); }
   .scrolly-text { gap: 0.75rem; }
   .step h2 { font-size: 1.6rem; }
   .step p { font-size: 0.95rem; line-height: 1.4; }
   .step-tabs button { padding: 0.4rem 0.6rem; }
 }
 @media (max-width: 760px) and (max-height: 600px) {
-  .scrolly .model { --mm: calc(min(24svh, 20rem) / 190); }
   .step p { font-size: 0.88rem; }
 }
 /* A phone held sideways: two columns, and everything small enough for the little height. */
 @media (min-width: 761px) and (max-height: 500px), (orientation: landscape) and (max-height: 430px) {
   .scrolly-pin { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); padding: 3.5rem var(--gutter) 1rem; }
-  .scrolly .model { --mm: calc(72svh / 190); }
   .scrolly-text { gap: 0.6rem; max-width: 30rem; }
   .step { gap: 0.4rem; }
   .step h2 { font-size: 1.5rem; }

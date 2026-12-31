@@ -1,3 +1,5 @@
+import { film } from "./film.js";
+
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // A pinned section shows one step at a time while the visitor scrolls through it. Without this
@@ -34,6 +36,7 @@ function pin(section, moved = () => {}) {
 }
 
 if (!still) {
+  const smooth = (at) => { const to = Math.min(1, Math.max(0, at)); return to * to * (3 - 2 * to); };
   // The example is "said" word by word as the page scrolls, and the wave moves with it.
   const talk = document.querySelector("#talk");
   const said = talk.querySelector(".said");
@@ -50,13 +53,34 @@ if (!still) {
     words.forEach((word, i) => word.classList.toggle("is-said", i < heard));
     wave.style.setProperty("--loud", heard < words.length ? String(0.3 + 0.5 * Math.abs(Math.sin(heard * 1.7))) : "0");
   });
-  pin(document.querySelector("#features"));
+  // The phone turns, lies down, lets go of Hemi and comes close, a little ahead of the words.
+  // Each pair is a place in the five steps and the picture that belongs there.
+  const features = document.querySelector("#features");
+  const EYES_DARK = "pictures/turn-39-eyes-dark.webp";
+  const turn = film(features.querySelector(".film"), "turn", 40, [EYES_DARK]);
+  const along = [[0.3, 0], [1.1, 12], [1.8, 13], [2.2, 24], [2.8, 30], [3.3, 39]];
+  pin(features, (done) => {
+    const step = done * 5;
+    const next = along.findIndex(([at]) => step < at);
+    const [to, last] = along.at(next);
+    const [from, first] = along[Math.max(0, (next < 0 ? along.length : next) - 1)];
+    const at = next < 0 ? last : next === 0 ? 0 : first + ((step - from) / (to - from)) * (last - first);
+    turn(at, [[EYES_DARK, smooth((step - 3.95) / 0.25)]]);
+  });
   // Hemi opens during the first of the seven steps and closes again during the last.
   const inside = document.querySelector("#inside");
-  const smooth = (at) => { const to = Math.min(1, Math.max(0, at)); return to * to * (3 - 2 * to); };
+  // The part being described is lit and the others wait in the dark.
+  const layers = (...numbers) => numbers.map((one) => `pictures/layer-${String(one).padStart(2, "0")}.webp`);
+  const PARTS = { 1: layers(7, 9, 10), 2: layers(6, 8), 3: layers(2, 4), 4: layers(5, 6), 5: layers(1, 3) };
+  const view = inside.querySelector(".film");
+  const apart = film(view, "apart", 40, [...new Set(Object.values(PARTS).flat())]);
   pin(inside, (done) => {
     const step = done * 7;
-    inside.style.setProperty("--apart", Math.min(smooth((step - 0.15) / 0.85), smooth((6.75 - step) / 0.75)).toFixed(3));
+    const open = Math.min(smooth((step - 0.15) / 0.85), smooth((6.75 - step) / 0.75));
+    inside.style.setProperty("--apart", open.toFixed(3));
+    const now = Math.floor(step);
+    const seen = PARTS[now] ? smooth((step - now) / 0.2) * smooth((now + 1 - step) / 0.2) : 0;
+    apart(open * 39, (PARTS[now] ?? []).map((one) => [one, seen]), 0.72 * seen);
   });
 
   // Hemi's eyes look toward the pointer.

@@ -371,6 +371,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             if (name, step) == ("talk", 0):
                 said = page.locator("#talk .said span.is-said").count()
                 assert 0 < said < page.locator("#talk .said span").count(), said
+    # The pictures that move with the scroll have loaded and are drawn over the still one.
+    expect(page.locator("#features .film canvas")).to_be_visible()
     # Hemi is closed at the start of the exploded view, apart in the middle and closed at the end.
     for along, step, apart in ((0, "0", 0), (0.5, "3", 1), (1, "6", 0)):
         page.evaluate(
@@ -384,8 +386,9 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             "+document.getElementById('inside').style.getPropertyValue('--apart')"
         )
         assert abs(open_by - apart) < 0.02, (along, open_by)
+    expect(page.locator("#inside .film canvas")).to_be_visible()
     page.click("#features .step-tabs >> text=Thin")
-    expect(page.locator("#features .step.is-on h2")).to_have_text("Just over 4 mm thin")
+    expect(page.locator("#features .step.is-on h2")).to_have_text("Only 3 mm thin")
     page.evaluate("scrollTo(0, 0)")
     # Home's example day starts in the order it happened and sorts itself by urgency.
     day = "[...document.querySelectorAll('.day li')].sort((a, b) => a.getBoundingClientRect().top"
