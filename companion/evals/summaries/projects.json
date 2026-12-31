@@ -1,0 +1,157 @@
+{
+ "projects": [
+  {
+   "name": "Laundry page",
+   "goal": "A web page that shows neighbours which of the four washing machines are free.",
+   "facts": [
+    "You tap a machine to start it and a countdown runs.",
+    "The start button is green and says Go.",
+    "There are no sensors, because they cost money.",
+    "A wash takes 38 minutes."
+   ]
+  },
+  {
+   "name": "Garden map",
+   "goal": "A map of the forty allotment plots that shows who has which one.",
+   "facts": [
+    "Touching a plot shows the first name.",
+    "No phone numbers, people did not like that.",
+    "The letters are very big because many gardeners are over seventy."
+   ]
+  },
+  {
+   "name": "Phone shelf",
+   "goal": "An oak shelf for three phones by the front door.",
+   "facts": [
+    "It fits a gap 31 centimetres wide and sticks out 12.",
+    "It is not screwed in, because of the rent contract.",
+    "The cables go behind it."
+   ]
+  }
+ ],
+ "talks": [
+  {
+   "id": "named",
+   "kind": "change",
+   "text": "on the laundry page, the countdown should turn red for the last two minutes",
+   "project": 0,
+   "sure": true,
+   "has": [
+    "laundry|washing",
+    "countdown",
+    "red",
+    "two|2"
+   ],
+   "lacks": [
+    "allotment",
+    "oak",
+    "settings"
+   ]
+  },
+  {
+   "id": "by-a-part",
+   "kind": "change",
+   "text": "make the letters on the map even bigger, my neighbour still couldn't read the names",
+   "project": 1,
+   "sure": true,
+   "has": [
+    "allotment|plots",
+    "letters",
+    "bigger"
+   ],
+   "lacks": [
+    "washing",
+    "phone number"
+   ]
+  },
+  {
+   "id": "part-with-a-name",
+   "kind": "change",
+   "text": "I don't like that the button says Go, it should say Start, for the washing machines",
+   "project": 0,
+   "sure": true,
+   "has": [
+    "Go\\b",
+    "Start",
+    "washing|laundry"
+   ],
+   "lacks": [
+    "38",
+    "sensor"
+   ]
+  },
+  {
+   "id": "changed-mind",
+   "kind": "change",
+   "text": "okay for the shelf, I'm allowed to screw it in now, so two screws in the wall, and it can stick out fifteen now not twelve",
+   "project": 2,
+   "sure": true,
+   "has": [
+    "shelf",
+    "screw",
+    "fifteen|15"
+   ],
+   "lacks": [
+    "not (be )?screwed",
+    "washing"
+   ]
+  },
+  {
+   "id": "unclear",
+   "kind": "change",
+   "text": "can we make it a bit wider",
+   "project": null,
+   "sure": false,
+   "has": [
+    "wider"
+   ],
+   "lacks": []
+  },
+  {
+   "id": "new-idea",
+   "kind": "build",
+   "text": "I want a little app that tells me which day to water the plants on my balcony",
+   "project": null,
+   "sure": null,
+   "has": [
+    "water",
+    "balcony"
+   ],
+   "lacks": [
+    "allotment",
+    "washing"
+   ]
+  },
+  {
+   "id": "chore",
+   "kind": "tasks",
+   "text": "don't forget to call the bank tomorrow and pay the electricity",
+   "project": null,
+   "sure": null,
+   "has": [
+    "bank",
+    "electricity"
+   ],
+   "lacks": [
+    "laundry",
+    "shelf",
+    "map"
+   ]
+  },
+  {
+   "id": "thought",
+   "kind": "think",
+   "text": "funny how the light in the kitchen is nicest at like seven in the morning",
+   "project": null,
+   "sure": null,
+   "has": [
+    "light",
+    "kitchen"
+   ],
+   "lacks": [
+    "laundry",
+    "shelf"
+   ]
+  }
+ ]
+}

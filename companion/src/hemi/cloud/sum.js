@@ -39,6 +39,19 @@ Answer with one JSON object with these keys, in this order:
 
 An empty list is a good answer. Add nothing that was not said.`;
 
+// Added only when the page sent projects from earlier talks.
+const WHICH = `
+
+Inside <projects> are projects they talked about in earlier recordings, one per line as "number | name: what is known". They are there only to tell whether this recording goes on with one of them. Never put anything from them into the notes. Add one more key to the object, at the end:
+- "continues": {"project": the number of the project this recording goes on with, "sure": true or false}, or null when it is about none of them. "sure" is true only when they name the project, or speak of a thing that is part of that project and of no other. When it could be one of them but they do not say which, give the likeliest with "sure": false. A new idea, a chore or a thought that has nothing to do with them is null. Fill in every other key just as you would without <projects>: a new idea for something to make, however short, still gets its "kind" and its "project". Only when this recording goes on with one of them is "project" null.`;
+
+const MOST_PROJECTS = 8;
+// The projects as the page sent them, cleaned: [{ name, about }].
+export const projectsOf = (body) => (Array.isArray(body?.projects) ? body.projects : [])
+  .slice(0, MOST_PROJECTS)
+  .map((project) => ({ name: one(project?.name, 60).replace(/[<>|]/g, " "), about: one(project?.about, 300).replace(/[<>]/g, " ") }))
+  .filter(({ name }) => name);
+
 const answer = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const one = (text, most) => {
   const flat = (typeof text === "string" ? text : "").replace(/\s+/g, " ").trim();
@@ -46,11 +59,11 @@ const one = (text, most) => {
 };
 
 // What is sent to the model. Lines are numbered from 1.
-export function ask(lines) {
+export function ask(lines, projects = []) {
   const recording = lines.map((line, at) => `${at + 1} | ${line.who || "Someone"}: ${line.text}`).join("\n");
   return [
-    { role: "system", content: TASK },
-    { role: "user", content: `<recording>\n${recording}\n</recording>` },
+    { role: "system", content: projects.length ? TASK + WHICH : TASK },
+    { role: "user", content: `${projects.length ? `<projects>\n${projects.map(({ name, about }, at) => `${at + 1} | ${name}: ${about}`).join("\n")}\n</projects>\n` : ""}<recording>\n${recording}\n</recording>` },
   ];
 }
 
@@ -90,6 +103,8 @@ function fixesFrom(raw, lines) {
 }
 
 const SMALL = new Set("the and for that this with you your from are was were will can has have had but not its it's is a an of to in on at by be if or as they them their there then than who what when".split(" "));
+// Words that nearly any project has, so they do not tell one from another.
+const COMMON = new Set("app page web website thing people person show shows make made want need get use work new day time tap button list say said look like just more one two put add".split(" "));
 const mainWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}$]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, "")));
 // Whether one sentence that was already shown says nearly all of this one.
 function saidBefore(text, before) {
@@ -100,10 +115,22 @@ function saidBefore(text, before) {
   });
 }
 
+// Which earlier project this talk goes on with: { at, sure }, or null. The model may say that it is
+// sure, but it only counts when the talk shares a word with that project that no other one has.
+// Otherwise the page asks the person instead of guessing.
+function continuesFrom(raw, lines, projects) {
+  const at = Number(raw?.project) - 1;
+  if (!Number.isInteger(at) || !projects[at]) return null;
+  const words = projects.map(({ name, about }) => mainWords(`${name} ${about}`));
+  const said = mainWords(lines.map((line) => line.text).join(" "));
+  const own = [...words[at]].some((word) => word.length > 2 && !COMMON.has(word) && said.has(word) && !words.some((other, where) => where !== at && other.has(word)));
+  return { at, sure: raw.sure === true && own };
+}
+
 // The model's answer as { title, summary, decided, steps, open, points, project, fixes }, or null
 // when it cannot be read. A name on a step has to be one that is in the recording, and
 // something the notes already said is not said again further down.
-export function notesFrom(text, lines) {
+export function notesFrom(text, lines, projects = []) {
   const from = text.indexOf("{");
   const to = text.lastIndexOf("}");
   let found;
@@ -140,6 +167,7 @@ export function notesFrom(text, lines) {
     points: fresh(found.points, 8),
     project: name && goal ? { name, goal } : null,
     fixes: fixesFrom(list(found.fixes), lines),
+    ...(projects.length ? { continues: continuesFrom(found.continues, lines, projects) } : {}),
   };
 }
 
@@ -157,6 +185,7 @@ export async function sum(request, env, budget) {
   const lines = linesOf(body);
   if (!lines) return answer({ problem: "not-speech" }, 400);
 
-  const wrote = await write({ kind: "sum", messages: ask(lines), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines), request, env, budget });
+  const projects = projectsOf(body);
+  const wrote = await write({ kind: "sum", messages: ask(lines, projects), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines, projects), request, env, budget });
   return wrote.found ? answer({ notes: wrote.found, by: wrote.by }) : answer({ problem: wrote.problem }, wrote.status);
 }

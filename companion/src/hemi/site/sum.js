@@ -13,8 +13,10 @@ const PROBLEMS = {
 };
 const FAILED = "Hemi's AI did not answer. Your session is still here. Try again in a moment.";
 
-// Answers { notes } or { problem } with words to show the person.
-export async function sumUp(conversation, ask = fetch) {
+// Answers { notes, continues } or { problem } with words to show the person. `projects` are
+// earlier ones to compare with, and `continues` is which of them this talk goes on with:
+// { at, sure } or null.
+export async function sumUp(conversation, ask = fetch, projects = []) {
   // The words as they were heard, also when this session was cleaned up before.
   const sent = conversation.turns.filter((turn) => turn.text.trim()).map((turn) => ({ turn, now: turn.text, heard: turn.heard ?? turn.text }));
   const turns = sent.map(({ turn, heard }) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: heard }));
@@ -22,11 +24,11 @@ export async function sumUp(conversation, ask = fetch) {
     const response = await ask("/api/sum", {
       method: "POST",
       headers: { "content-type": "application/json", ...ownerHeaders() },
-      body: JSON.stringify({ turns }),
+      body: JSON.stringify({ turns, ...(projects.length ? { projects } : {}) }),
     });
     const body = await response.json().catch(() => ({}));
     const notes = response.ok ? readNotes(body.notes) : null;
-    return notes ? { notes, by: body.by, clean: () => cleanUp(sent, body.notes.fixes) } : { problem: PROBLEMS[body.problem] ?? FAILED };
+    return notes ? { notes, by: body.by, continues: projects[body.notes.continues?.at] ? body.notes.continues : null, clean: () => cleanUp(sent, body.notes.fixes) } : { problem: PROBLEMS[body.problem] ?? FAILED };
   } catch {
     return { problem: FAILED };
   }
