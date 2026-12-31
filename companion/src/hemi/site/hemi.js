@@ -18,7 +18,9 @@ import {
   NOT_CONNECTED,
   NOT_CONNECTED_YET,
   linkWith,
+  openedWith,
   PARTNERS,
+  partnersFor,
   PARTNER_NOTE,
   nameOfChoice,
   readChoices,
@@ -725,9 +727,22 @@ const waitingRow = (what) => {
   row.append(element("b", "busy-word", busyWord()), element("span", "", what));
   return row;
 };
-const opened = (partner, filled) => filled
-  ? `${partner.name} opens with your prompt in its box. If the box is empty, paste: the prompt is copied too.`
-  : "Copied. Paste it into the chat that just opened.";
+// One link for each AI the prompt can go to. `prompt` gives the words at the moment of the press.
+function openLinks(prompt, pressed) {
+  return partnersFor(choices.partner).map((partner) => {
+    const open = element("a", "button button-main", `Open in ${partner.name}`);
+    open.dataset.ai = partner.id;
+    open.href = partner.href;
+    open.target = "_blank";
+    open.rel = "noopener";
+    open.addEventListener("click", (event) => {
+      const link = linkWith(partner, prompt());
+      open.href = link.href;
+      pressed(event, openedWith(partner, link.filled));
+    });
+    return open;
+  });
+}
 async function copyPrompt(conversation, done, words) {
   try {
     await navigator.clipboard.writeText(conversation.made.prompt);
@@ -740,26 +755,16 @@ function promptPart(conversation) {
   const part = [element("h2", "", "Your prompt")];
   if (conversation.doing === "prompt") return [...part, waitingRow("Writing your prompt")];
   if (!conversation.made.prompt) return [];
-  const partner = PARTNERS.find((one) => one.id === choices.partner);
   const box = element("pre", "prompt-full", conversation.made.prompt);
   box.tabIndex = 0;
   const done = element("p", "work-note", "Once you open it in an AI or paste it there, that AI's company receives these words.");
   done.setAttribute("role", "status");
-  const copy = element("button", "button button-main", "Copy prompt");
+  const copy = element("button", "button", "Copy");
   copy.type = "button";
   copy.id = "copy-prompt";
   copy.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into your AI."));
-  const open = element("a", "button", `Copy and open ${partner.name}`);
-  open.href = partner.href;
-  open.target = "_blank";
-  open.rel = "noopener";
-  open.addEventListener("click", () => {
-    const link = linkWith(partner, conversation.made.prompt);
-    open.href = link.href;
-    copyPrompt(conversation, done, opened(partner, link.filled));
-  });
   const actions = element("div", "work-actions");
-  actions.append(copy, open);
+  actions.append(...openLinks(() => conversation.made.prompt, (event, words) => copyPrompt(conversation, done, words)), copy);
   return [...part, box, actions, done];
 }
 
@@ -1302,7 +1307,6 @@ $("hand-off").addEventListener("click", () => {
 // Shows a prompt to read, change and take to an AI. One already written from the summary
 // needs no tidying.
 function openHand(prompt, tidyToo = false) {
-  $("hand-open").href = PARTNERS.find((one) => one.id === choices.partner).href;
   $("hand-text").value = prompt;
   handAgreed.checked = false;
   $("hand-done").hidden = true;
@@ -1333,22 +1337,18 @@ handTidy.addEventListener("click", async () => {
   done.textContent = answer.problem ?? `${usesClaude() && answer.by === "gemma" ? `${NOT_CLAUDE} ` : ""}Hemi's AI rewrote the top part. Read it before you use it: it can get things wrong.`;
 });
 
-for (const go of hand.querySelectorAll(".hand-go")) {
-  go.addEventListener("click", async (event) => {
-    if (!handAgreed.checked) return event.preventDefault();
-    const done = $("hand-done");
-    done.hidden = false;
-    const partner = PARTNERS.find((one) => one.id === choices.partner);
-    const link = linkWith(partner, $("hand-text").value);
-    if (go.tagName === "A") go.href = link.href;
-    try {
-      await navigator.clipboard.writeText($("hand-text").value);
-      done.textContent = go.tagName === "A" ? opened(partner, link.filled) : "Copied. Paste it into your AI.";
-    } catch {
-      done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
-    }
-  });
+async function takeAway(event, words) {
+  if (!handAgreed.checked) return event.preventDefault();
+  const done = $("hand-done");
+  done.hidden = false;
+  try {
+    await navigator.clipboard.writeText($("hand-text").value);
+    done.textContent = words;
+  } catch {
+    done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
+  }
 }
+$("hand-copy").addEventListener("click", (event) => takeAway(event, "Copied. Paste it into your AI."));
 
 // Saving a session that was not saved by itself (`keepFinished`), such as one where someone said stop.
 function drawSave() {
@@ -1442,7 +1442,7 @@ function drawKeeping() {
       ? `Then the words go ${reader}, for the summary, the prompt and a first version. If someone says stop, they do not.`
       : `The words go ${reader}, only when you press Sum up or Tidy.`);
   }
-  about.push("Opening Claude with your prompt puts it in the link, so Anthropic receives it and this browser's history keeps it.");
+  about.push("Opening Claude or ChatGPT with your prompt puts it in the link, so Anthropic or OpenAI receives it and this browser's history keeps it.");
   if (canKeep) about.push("When you talk, the names of your projects and a few words about each go along, so Hemi can tell which one you mean. You can see and delete what it knows about a project.");
   about.push("Hemi doesn't speak, so tell the people around you before you record them.");
   about.push(canKeep
@@ -1942,8 +1942,9 @@ function drawChoices() {
   // Hand off opens the AI chosen here.
   const partner = PARTNERS.find((one) => one.id === choices.partner);
   $("partner-name").textContent = partner.name;
-  $("hand-open").href = partner.href;
-  $("hand-open").textContent = `Copy and open ${partner.name}`;
+  $("hand-ais").replaceChildren(...openLinks(() => $("hand-text").value, takeAway));
+  for (const link of $("hand-ais").children) link.classList.add("hand-go");
+  drawHandOff();
 }
 function drawPartnerMenu() {
   $("partner-menu").replaceChildren(
