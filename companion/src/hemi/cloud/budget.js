@@ -10,17 +10,17 @@
 
 // A little under Cloudflare's 10,000, because the cost of a call is partly an estimate.
 export const DAY_CAP = 9000;
-// Thinking may use at most this much, so that it can never starve the transcript.
+// Everything a text model does, thinking about a session and writing for a person who asked,
+// may together use at most this much, so that it can never starve the transcript: at least
+// 6,000 of the day's neurons, about two hours of talk, stay for the words.
 export const THINK_CAP = 3000;
 // One visitor may use at most this much: about an hour of talk. A stranger with a script
 // cannot spend the whole day's allowance from one address.
 export const VISITOR_CAP = 3000;
 
-// Writing for a person who asked (a prompt from what they said) has its own share too.
-export const WRITE_CAP = 3000;
-
 const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", prompt: "write" };
-const CAPS = { think: THINK_CAP, write: WRITE_CAP };
+// "write" is writing for a person who asked, such as a prompt from what they said. It is
+// counted apart from thinking and shares thinking's cap.
 
 const day = (now) => new Date(now).toISOString().slice(0, 10);
 
@@ -36,14 +36,14 @@ async function today(store, now) {
 }
 
 // Charges `neurons` of work of this kind to this visitor. Answers false, and charges nothing,
-// when that would pass the day's cap, the cap for that kind of work or the visitor's cap.
+// when that would pass the day's cap, the cap that thinking and writing share or the visitor's cap.
 export async function spend(store, now, kind, neurons, visitor) {
   const group = GROUPS[kind];
   if (!group || !(neurons > 0) || !Number.isFinite(neurons)) return false;
   const spent = await today(store, now);
   const mine = (await store.get(`visitor:${visitor}`)) ?? 0;
   if (spent.words + spent.think + spent.write + neurons > DAY_CAP) return false;
-  if (CAPS[group] && spent[group] + neurons > CAPS[group]) return false;
+  if (group !== "words" && spent.think + spent.write + neurons > THINK_CAP) return false;
   if (mine + neurons > VISITOR_CAP) return false;
   spent[group] += neurons;
   await store.put("spent", spent);

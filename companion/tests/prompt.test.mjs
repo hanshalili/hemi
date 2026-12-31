@@ -3,7 +3,7 @@
 // Cloudflare is needed: the store and the model are pretend ones.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DAY_CAP, WRITE_CAP, spend, used } from "../src/hemi/cloud/budget.js";
+import { DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
 import { MODEL, worstCase } from "../src/hemi/cloud/gemma.js";
 import { ask, linesOf, prompt } from "../src/hemi/cloud/prompt.js";
 import { Library, alone, handOff, summary } from "../src/hemi/site/library.js";
@@ -32,12 +32,18 @@ function pretend({ allow = true, text = "I want an app that tracks snack turns."
   return { env, budget, calls, charges };
 }
 
-test("writing has its own share of the day and cannot starve the transcript", async () => {
+test("thinking and writing share one cap, and the transcript keeps the rest of the day", async () => {
   const counts = store();
-  assert.equal(await spend(counts, NOON, "prompt", WRITE_CAP, "a"), true);
-  assert.equal(await spend(counts, NOON, "prompt", 1, "b"), false);
-  assert.equal(await spend(counts, NOON, "words", 100, "b"), true);
-  assert.equal((await used(counts, NOON)).write, WRITE_CAP);
+  assert.equal(await spend(counts, NOON, "think-live", 1000, "a"), true);
+  assert.equal(await spend(counts, NOON, "prompt", THINK_CAP - 1000, "b"), true);
+  assert.equal(await spend(counts, NOON, "prompt", 1, "c"), false);
+  assert.equal(await spend(counts, NOON, "think-plan", 1, "c"), false);
+  // With both full, the words can still spend all of what is left: 6,000.
+  assert.equal(DAY_CAP - THINK_CAP, 6000);
+  for (const visitor of ["d", "e"]) assert.equal(await spend(counts, NOON, "words", 3000, visitor), true);
+  assert.equal(await spend(counts, NOON, "words", 1, "f"), false);
+  const now = await used(counts, NOON);
+  assert.deepEqual([now.words, now.think, now.write], [6000, 1000, THINK_CAP - 1000]);
 });
 
 test("counts kept before writing existed still add up", async () => {
