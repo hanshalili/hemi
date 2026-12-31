@@ -21,6 +21,7 @@ import {
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { tidied, tidy } from "./tidy.js";
 
 const $ = (id) => document.getElementById(id);
 const app = $("app");
@@ -517,6 +518,7 @@ function show(conversation) {
   $("title-tag").hidden = true;
   $("title-edit").hidden = true;
   $("bar-actions").hidden = false;
+  drawSave();
   showPreview("");
   drawSide();
   drawComposer();
@@ -571,7 +573,7 @@ function drawSide() {
     ? "No session has those words."
     : "Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.";
   // Say plainly when what is listed will be forgotten, and where to change that.
-  $("not-kept").hidden = !all.length || library.keeping || !canKeep;
+  $("not-kept").hidden = !all.some((conversation) => !conversation.kept) || library.keeping || !canKeep;
 }
 $("search").addEventListener("input", drawSide);
 
@@ -642,10 +644,10 @@ function hear(message) {
   } else if (ownVoice(message.text)) {
     return;
   }
-  if (!live || message.conversation !== liveKey) {
-    live = startConversation(new Date(message.at));
-    liveKey = message.conversation;
-  }
+  // Like a recorder: everything from one press of the button to the next is one session,
+  // however long the pauses for thought in between.
+  if (!live) live = startConversation(new Date(message.at));
+  liveKey = message.conversation;
   const turn = addLine(live, { at: message.at, speaker: message.speaker, text: message.text, utterance: message.id });
   if (message.guess) {
     unsure.add(turn);
@@ -808,7 +810,12 @@ $("copy").addEventListener("click", async () => {
 // nothing. The person copies the prompt and pastes it, after saying the speakers agreed.
 const hand = $("hand");
 const handAgreed = $("hand-agreed");
+const handTidy = $("hand-tidy");
+// Hemi's AI is on the website only: the program on a computer and the iPhone app have no server.
+const canTidy = (online && !window.hemiDemo) || window.hemiDemo?.canTidy === true;
+let tidying = false;
 function drawHandOff() {
+  handTidy.disabled = !handAgreed.checked || tidying;
   for (const go of hand.querySelectorAll(".hand-go")) {
     if (go.tagName === "A") go.setAttribute("aria-disabled", String(!handAgreed.checked));
     else go.disabled = !handAgreed.checked;
@@ -823,9 +830,31 @@ $("hand-off").addEventListener("click", () => {
   $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns)));
   handAgreed.checked = false;
   $("hand-done").hidden = true;
+  $("hand-tidy-row").hidden = !canTidy;
   drawHandOff();
   hand.showModal();
   $("hand-text").scrollTop = 0;
+});
+
+// The one thing here that sends words: only on this press, and the line beside it says where.
+handTidy.addEventListener("click", async () => {
+  const conversation = shown;
+  if (!conversation || tidying || !handAgreed.checked) return;
+  const done = $("hand-done");
+  tidying = true;
+  drawHandOff();
+  done.hidden = false;
+  done.textContent = busyWord();
+  const answer = await tidy(conversation);
+  tidying = false;
+  drawHandOff();
+  // The dialog may have been closed, or another session opened, while Hemi's AI was writing.
+  if (!hand.open || shown !== conversation) return;
+  if (answer.prompt) {
+    $("hand-text").value = tidied(answer.prompt, conversation, (at) => clock.format(at));
+    $("hand-text").scrollTop = 0;
+  }
+  done.textContent = answer.problem ?? "Hemi's AI rewrote the top part. Read it before you use it: it can get things wrong.";
 });
 
 for (const go of hand.querySelectorAll(".hand-go")) {
@@ -841,6 +870,28 @@ for (const go of hand.querySelectorAll(".hand-go")) {
     }
   });
 }
+
+// Saving one session afterwards, for someone who does not keep every session. Its words are
+// written to this browser's storage and nowhere else, until the person deletes it.
+function drawSave() {
+  const save = $("save");
+  const saved = Boolean(shown?.kept);
+  save.hidden = !canKeep || !shown;
+  save.disabled = saved;
+  save.textContent = saved ? "Saved" : "Save";
+  save.title = saved
+    ? "This session is saved on this device until you delete it"
+    : "Save this session on this device. If other people spoke, save it only if they are fine with that.";
+}
+$("save").addEventListener("click", () => {
+  if (!shown || shown.kept) return;
+  if (!shown.turns.length) return tell("There is nothing in this session to save yet.", true, true);
+  if (!library.keepOne(shown)) return tell("This browser did not let Hemi save it. Private windows often block that. Download it instead.");
+  drawSave();
+  drawSide();
+  drawKeeping();
+  tell("Saved on this device only. It stays until you delete it.", true, true);
+});
 
 $("download").addEventListener("click", () => {
   if (!shown) return;
@@ -894,6 +945,8 @@ function drawKeeping() {
     : library.keeping
       ? "Sound is never saved or sent. The words of new sessions are kept in this browser, on this device only, until you delete them."
       : "Sound and words stay on this device. The words are not kept, so closing this page forgets them.";
+  // A session saved by hand stays too.
+  if (canKeep && !library.keeping && library.kept.length) $("side-foot").textContent += " Sessions you saved stay on this device until you delete them.";
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
   if (canKeep && !$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
   $("agree-text").textContent = library.keeping
@@ -958,7 +1011,12 @@ function receive(message) {
     case "preview": showPreview(message.text); break;
     case "heard": hear(message); break;
     case "named": settleName(message); break;
-    case "ended": lastHeard = live ?? lastHeard; live = null; liveKey = null; drawSide(); break;
+    // A long silence ends a conversation for Hemi's ears. The session goes on until Stop.
+    case "ended":
+      liveKey = null;
+      if (app.dataset.state !== "listening") { lastHeard = live ?? lastHeard; live = null; }
+      drawSide();
+      break;
     case "notice": tell(message.text, true); break;
     case "build": setBuildState(message.state); break;
     case "offer": showOffer(message); break;

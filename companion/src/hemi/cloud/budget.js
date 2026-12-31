@@ -16,7 +16,11 @@ export const THINK_CAP = 3000;
 // cannot spend the whole day's allowance from one address.
 export const VISITOR_CAP = 3000;
 
-const GROUPS = { words: "words", "think-live": "think", "think-plan": "think" };
+// Writing for a person who asked (a prompt from what they said) has its own share too.
+export const WRITE_CAP = 3000;
+
+const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", prompt: "write" };
+const CAPS = { think: THINK_CAP, write: WRITE_CAP };
 
 const day = (now) => new Date(now).toISOString().slice(0, 10);
 
@@ -27,18 +31,19 @@ async function today(store, now) {
     await store.deleteAll();
     await store.put("day", day(now));
   }
-  return (await store.get("spent")) ?? { words: 0, think: 0 };
+  // A count kept by an earlier version of this file has no "write" yet.
+  return { words: 0, think: 0, write: 0, ...(await store.get("spent")) };
 }
 
 // Charges `neurons` of work of this kind to this visitor. Answers false, and charges nothing,
-// when that would pass the day's cap, the thinking cap or the visitor's cap.
+// when that would pass the day's cap, the cap for that kind of work or the visitor's cap.
 export async function spend(store, now, kind, neurons, visitor) {
   const group = GROUPS[kind];
   if (!group || !(neurons > 0) || !Number.isFinite(neurons)) return false;
   const spent = await today(store, now);
   const mine = (await store.get(`visitor:${visitor}`)) ?? 0;
-  if (spent.words + spent.think + neurons > DAY_CAP) return false;
-  if (group === "think" && spent.think + neurons > THINK_CAP) return false;
+  if (spent.words + spent.think + spent.write + neurons > DAY_CAP) return false;
+  if (CAPS[group] && spent[group] + neurons > CAPS[group]) return false;
   if (mine + neurons > VISITOR_CAP) return false;
   spent[group] += neurons;
   await store.put("spent", spent);
