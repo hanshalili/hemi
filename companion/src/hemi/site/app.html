@@ -278,7 +278,7 @@
 <dialog class="ask-everyone is-wide" id="hand" aria-labelledby="hand-title">
   <form method="dialog">
     <h2 id="hand-title">Hand off to your AI</h2>
-    <p>Hemi wrote this prompt from the conversation. Change anything, then open it in the AI you use. You choose which one under the typing box.</p>
+    <p>Hemi wrote this prompt from the conversation. Change anything, then open it in the AI you use.</p>
     <label class="visually-hidden" for="hand-text">The prompt</label>
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
     <p class="hand-note">Hemi sends nothing by itself. Once you open or paste these words in an AI, that AI's company receives them and keeps them under its own rules.</p>
@@ -287,7 +287,7 @@
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Close</button>
       <button class="button hand-go" id="hand-copy" type="button">Copy</button>
-      <a class="button button-main hand-go" id="hand-open" href="https://claude.ai/new" target="_blank" rel="noopener">Copy and open Claude</a>
+      <span class="hand-ais" id="hand-ais"></span>
     </div>
     <p class="hand-note" id="hand-done" role="status" hidden></p>
   </form>

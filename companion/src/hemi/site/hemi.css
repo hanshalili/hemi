@@ -518,6 +518,8 @@ button.turn-name:hover { background: var(--hover); }
   background: none; border: 1px solid var(--line); border-radius: 2rem;
   font-weight: 600;
 }
+.hand-ais { display: contents; }
+@media (max-width: 760px) { #hand-text { height: 9rem; } }
 .button-main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* Phones: the sidebar becomes a drawer */

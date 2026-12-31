@@ -320,7 +320,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#mode-menu >> text=Auto")
     page.mouse.click(700, 300)
     expect(page.locator("#mode-menu")).to_be_hidden()
-    # Which AI Hemi works with is a choice too, and Hand off opens that one.
+    # Which AI Hemi works with is a choice too, and prompts can go to that one as well.
     page.click("#partner-button")
     expect(page.locator("#partner-menu .menu-item b")).to_have_text(
         ["Claude", "Claude Code", "ChatGPT", "Codex", "Gemini", "Grok"]
@@ -329,7 +329,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     shot("1c-works-with")
     page.click("#partner-menu >> text=Gemini")
     expect(page.locator("#partner-button")).to_have_text("With Gemini")
-    assert page.get_attribute("#hand-open", "href") == "https://gemini.google.com/app"
+    offered = page.locator("#hand-ais a")
+    expect(offered).to_have_text(["Open in Claude", "Open in ChatGPT", "Open in Gemini"])
     page.keyboard.press("Escape")
     kept = page.evaluate("JSON.parse(localStorage.getItem('hemi.choices'))")
     assert (kept["model"], kept["effort"], kept["mode"]) == ("zeus", "high", "auto"), kept
@@ -453,21 +454,25 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-copy")
     expect(page.locator("#hand-done")).to_contain_text("Copied")
     assert page.evaluate("navigator.clipboard.readText()") == prompt
-    # Claude opens with the prompt in its box, and Gemini, which has no such link, without.
+    # Claude and ChatGPT open with the prompt in the box. Gemini has no such link.
     page.evaluate(
         "window.opened = []; document.addEventListener('click', (event) => {"
         " const link = event.target.closest('a[target=_blank]');"
         " if (link) { event.preventDefault(); opened.push(link.href); } }); 0"
     )
-    page.click("#hand-open")
-    partner = page.inner_text("#partner-name")
-    went = page.evaluate("opened.pop()")
-    if partner == "Claude":
-        assert went == "https://claude.ai/new?q=" + quote(prompt, safe="!'()*~"), went
-        expect(page.locator("#hand-done")).to_contain_text("with your prompt in its box")
-    else:
-        assert went == "https://gemini.google.com/app", went
-        expect(page.locator("#hand-done")).to_contain_text("Paste it into the chat")
+    words = quote(prompt, safe="!'()*~")
+    for ai, where, says in (
+        ("claude", "https://claude.ai/new?q=" + words, "Claude opens with your prompt in its box"),
+        ("chatgpt", "https://chatgpt.com/?prompt=" + words, "older prompt, clear it and paste"),
+        ("gemini", "https://gemini.google.com/app", "Paste it into Gemini"),
+    ):
+        link = page.locator(f"#hand-ais [data-ai={ai}]")
+        if link.count():
+            link.click()
+            assert page.evaluate("opened.pop()") == where, ai
+            expect(page.locator("#hand-done")).to_contain_text(says)
+            assert page.evaluate("navigator.clipboard.readText()") == prompt
+    assert page.locator("#hand-ais a").count() >= 2
     # Tidy is the one press that sends the words: to Hemi's AI, which writes a clear prompt.
     # The page says where they go, and puts what was really said under the model's words.
     expect(page.locator("#hand-tidy-row")).to_contain_text("Sends these words to Cloudflare")
@@ -688,6 +693,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand >> text=Close")
     # There was something to make, so a prompt and a first version follow without another press.
     expect(page.locator(".prompt-full")).to_contain_text("I want a snack rota app.")
+    page.evaluate("document.addEventListener('click', (e) => e.preventDefault(), { once: true })")
+    page.click("#sketch >> text=Open in ChatGPT")
+    went = page.get_attribute("#sketch [data-ai=chatgpt]", "href")
+    assert went.startswith("https://chatgpt.com/?prompt=I%20want%20a%20snack%20rota%20app."), went
+    expect(page.locator("#sketch")).to_contain_text("ChatGPT opens with your prompt in its box")
     made = page.frame_locator("#sketch .made-frame").frame_locator("iframe")
     made.locator("#more").click()
     expect(made.locator("#count")).to_have_text("1")
