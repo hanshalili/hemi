@@ -25,6 +25,8 @@ window.hemiDemo = {
   canKeep: true,
   canCloud: true,
   canTidy: true,
+  canTalk: true,
+  hold(on) { window.held = on; },
   canBetterEars: !/iPhone/.test(navigator.userAgent),
   betterEars() { return window.earsOn === true; },
   setBetterEars(on) { window.earsOn = on; },
@@ -94,6 +96,112 @@ def check_building(page: Page, address: str) -> None:
     page.click("text=Build it")
     page.wait_for_function("window.answered === true")
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+
+
+# A pretend voice: it says each sentence for a moment and writes down what it said.
+PRETEND_VOICE = """
+window.spoken = [];
+window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+Object.defineProperty(window, "speechSynthesis", { value: {
+  getVoices: () => [{ localService: true, default: true, lang: "en-US", name: "Pretend" }],
+  speak(line) {
+    window.spoken.push({ text: line.text, held: window.held });
+    this.now = setTimeout(() => line.onend(), 250);
+  },
+  cancel() { clearTimeout(this.now); },
+} });
+"""
+
+
+def check_talk(page: Page, address: str, shots: Path | None) -> None:
+    """Conversation: the person talks, Hemi asks its AI and answers out loud."""
+    problems: list[str] = []
+    page.on("pageerror", lambda error: problems.append(str(error)))
+    asked: list[dict[str, object]] = []
+    held_back: list[Route] = []
+    hold_next = [False]
+
+    def hemi_ai(route: Route) -> None:
+        asked.append(route.request.post_data_json)
+        if hold_next[0]:
+            hold_next[0] = False
+            held_back.append(route)
+            return
+        route.fulfill(json={"text": f"Answer {len(asked)}. That is all."})
+
+    page.route("**/api/talk", hemi_ai)
+    page.add_init_script(PRETEND_VOICE)
+    page.goto(address + "app.html")
+
+    # The first press says where the words go, without a box and without starting.
+    page.click("#talk-big")
+    expect(page.locator("#alert")).to_contain_text("goes as words to Cloudflare")
+    expect(page.locator("#status-text")).to_have_text("Not listening")
+    expect(page.locator("dialog[open]")).to_have_count(0)
+    assert not asked
+    page.click("#talk-big")
+    expect(page.locator("#status-text")).to_have_text("Listening")
+    expect(page.locator("dialog[open]")).to_have_count(0)
+    # Hemi says that it is listening, with its own ears closed, and the face stays.
+    page.wait_for_function('window.spoken[0]?.text === "Hemi\'s listening."')
+    expect(page.locator("#welcome")).to_be_visible()
+    page.wait_for_function("window.held === false")
+    if shots:
+        page.screenshot(path=str(shots / "7-talk-start.png"))
+    # Its own voice, if some still gets through, is not taken for the person.
+    page.evaluate("hear('t', 0, 'Hemis listening talk to me')")
+    assert not asked
+
+    page.evaluate("hear('t', 1, 'what should I cook tonight')")
+    expect(page.locator("#hearing-state")).to_have_text("Speaking")
+    expect(page.locator("#stream .turn")).to_have_count(2)
+    expect(page.locator("#stream .turn-name >> nth=0")).to_have_text("You")
+    expect(page.locator("#stream .turn-name >> nth=1")).to_have_text("Hemi")
+    assert asked[0]["said"] == "what should I cook tonight" and asked[0]["before"] == []
+    expect(page.locator("#hearing-state")).to_have_text("Listening")
+    page.wait_for_function("window.held === false")
+    said = page.evaluate("window.spoken")
+    assert [one["text"] for one in said[-2:]] == ["Answer 1.", "That is all."], said
+    assert all(one["held"] for one in said), said
+    if shots:
+        page.screenshot(path=str(shots / "7b-talk.png"))
+
+    # Someone who goes on talking gets one answer to all of it, with the talk so far beside it.
+    hold_next[0] = True
+    page.evaluate("hear('t', 2, 'I have eggs')")
+    page.wait_for_timeout(200)
+    page.evaluate("hear('t', 3, 'and some old bread')")
+    expect(page.locator("#stream .turn")).to_have_count(5)
+    assert asked[-1]["said"] == "I have eggs and some old bread", asked[-1]
+    assert asked[-1]["before"] == [
+        {"from": "you", "text": "what should I cook tonight"},
+        {"from": "hemi", "text": "Answer 1. That is all."},
+    ], asked[-1]
+
+    # Saying stop ends it and is not asked as a question. Nothing is kept unless saved.
+    expect(page.locator("#hearing-state")).to_have_text("Listening")
+    count = len(asked)
+    page.evaluate("hear('t', 4, 'stop')")
+    expect(page.locator("#status-text")).to_have_text("Not listening")
+    page.wait_for_timeout(300)
+    assert len(asked) == count
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    # The talk is a session like any other, and hands off in the person's own words.
+    page.click("#hand-off")
+    assert page.input_value("#hand-text").startswith("I thought out loud")
+    page.click("#hand >> text=Close")
+    # From now on one press starts it, and Stop in the middle of an answer silences Hemi.
+    page.click("#talk")
+    expect(page.locator("#status-text")).to_have_text("Listening")
+    page.wait_for_function("window.held === false")
+    page.evaluate("hear('u', 1, 'tell me a story')")
+    expect(page.locator("#hearing-state")).to_have_text("Speaking")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#hearing-stop")
+    words = page.evaluate("window.spoken.length")
+    page.wait_for_timeout(600)
+    assert page.evaluate("window.spoken.length") == words
+    assert not problems, problems
 
 
 def serve() -> http.server.ThreadingHTTPServer:
@@ -193,11 +301,6 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         project,
         model,
     )
-    # Conversation is honest that it is not here yet, without a message box.
-    page.click("#talk-big")
-    expect(page.locator("#alert")).to_be_hidden()
-    expect(page.locator("#welcome h1")).to_have_text("Conversation is coming soon.")
-    expect(page.locator("#welcome h1")).to_have_text("Ready when everyone is.")
     shot("1-hemi")
 
     # Chat brings out the typing box. Talking to Hemi is a layout: nothing is connected.
@@ -216,9 +319,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         == "chat-box"
     )
     expect(page.locator("#mic")).to_be_visible()
-    page.click("#talk")
-    expect(page.locator("#alert")).to_be_hidden()
-    expect(page.locator("#ask")).to_have_attribute("placeholder", "Conversation is coming soon.")
+    expect(page.locator("#talk")).to_be_visible()
     shot("1b-chat")
     page.press("#ask", "Escape")
     expect(page.locator("#orb")).to_be_visible()
@@ -638,6 +739,14 @@ def main() -> None:
                 check(page, address, shots / name if shots else None)
             context.close()
             print(f"{name}: all checks passed")
+        for name, size in {"desktop": (1280, 800), "iphone": (393, 852)}.items():
+            context = browser.new_context(viewport={"width": size[0], "height": size[1]})
+            context.add_init_script(STAND_IN)
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            check_talk(page, address, shots / name if shots else None)
+            context.close()
+            print(f"conversation, {name}: all checks passed")
         context = browser.new_context()
         context.add_init_script(ON_THE_MAC)
         page = context.new_page()

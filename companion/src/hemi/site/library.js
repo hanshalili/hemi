@@ -45,9 +45,9 @@ export function asText(conversation, tellDay, tellTime) {
 }
 
 // Whether one person did the talking, as far as Hemi can tell: it heard a single voice, or
-// could not tell any apart. Then the prompt speaks as that person, not about a group.
+// could not tell any apart. Hemi's own answers do not count. Then the prompt speaks as that person, not about a group.
 export function alone(conversation) {
-  return new Set(conversation.turns.map((turn) => turn.speaker).filter(Boolean)).size < 2;
+  return new Set(conversation.turns.map((turn) => turn.speaker).filter((name) => name && name !== "Hemi")).size < 2;
 }
 
 // A ready-made prompt for whichever AI the person uses, with the conversation inside it.

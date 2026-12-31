@@ -104,6 +104,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `projects.js` | The example projects in the sidebar, their icons and versions. |
 | `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
+| `talk.js` | Conversation: asks the server for an answer, says it with a voice on this device, and tells Hemi's own voice from the person's. |
 | `tidy.js` | Asks the server for a clear prompt when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
 
 ### Listening in the browser
@@ -126,6 +127,7 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Used only when someone switched on "Better words from the cloud". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
 | `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used only when someone presses "Tidy with Hemi's AI" in Hand off. |
+| `talk.js` | `/api/talk`: Hemi's short answer to what someone just said in Conversation. It has no tools: it can only answer. |
 | `gemma.js` | The one AI model the server asks to write (Gemma, an open model from Google that Cloudflare runs), and what a call to it costs. Routes ask through this file. |
 
 ### Who is talking, in the browser
@@ -147,6 +149,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | `test_identity.py` | The Python voice tracker, with a pretend voice model. |
 | `site_voices.test.mjs`, `test_site_voices.py` | The browser's copy of the voice tracker. The Python file runs the JavaScript one. |
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
+| `talk.test.mjs`, `test_talk.py` | Conversation: the route that answers, with a pretend model, and that Hemi does not take its own voice for the person's. The Python file runs the JavaScript one. |
 | `prompt.test.mjs`, `test_prompt.py` | The server's prompt route with a pretend model, the page's side of it, and saving one session afterwards. The Python file runs the JavaScript one. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |
 

@@ -21,6 +21,7 @@ import {
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { GREETING, Mouth, answerTo } from "./talk.js";
 import { tidied, tidy } from "./tidy.js";
 
 const $ = (id) => document.getElementById(id);
@@ -139,8 +140,10 @@ function morph(change, moving = true) {
 function setState(state) {
   // A soft chime says that listening has started, and a quieter one that it has stopped.
   const was = app.dataset.state;
-  if (state === "listening" && was !== "listening") chime("listen");
+  if (state === "listening" && was !== "listening") chime(talking ? "talk" : "listen");
   if (state === "idle" && was === "listening") chime("off");
+  if (state !== "listening" || was !== "listening") stopping = false;
+  if (state === "idle") { endTalk(); talking = false; }
   const listening = state === "listening";
   // On the opening screen the circle turns into the transcript box as soon as Hemi starts
   // getting ready, and back if listening stops before anything was heard.
@@ -186,22 +189,36 @@ const hearingWanted = (state) => state !== "idle";
 const SPOKEN = "Hey, Hemi's listening. Say stop if you'd rather not.";
 let spokeAt = 0;
 let saying = false;
+// Conversation mode: the person talks and Hemi answers out loud. `talking` is on from the
+// press until listening has ended; `doing` is what Hemi is busy with in between.
+const READY = $("welcome").querySelector("h1").textContent;
+let talking = false;
+let stopping = false; // Stop was pressed and Hemi is finishing the last sentence
+let doing = "listening"; // or "thinking", or "speaking"
+function talkWord(state) {
+  if (state !== "listening") return HEARING[state] ?? "";
+  return { listening: "Listening", thinking: thinkingWord, speaking: "Speaking" }[doing];
+}
 function drawHearing() {
   const state = app.dataset.state;
   const on = hearingWanted(state);
   $("hearing").hidden = !on;
   app.classList.toggle("is-hearing", on);
-  $("hearing-state").textContent = saying && state !== "idle" ? SPOKEN : (HEARING[state] ?? "");
+  $("hearing-state").textContent = talking ? talkWord(state) : saying && state !== "idle" ? SPOKEN : (HEARING[state] ?? "");
+  // In Conversation the face stays on screen until the first words, and says what to do.
+  $("welcome").querySelector("h1").textContent = !talking || !on ? READY
+    : state === "starting" ? HEARING_HINT.starting : "Talk to me.";
   $("hearing-stop").disabled = state !== "listening";
   // Until the first line is finished, the transcript window says what is going on.
-  const empty = on && !stream.classList.contains("has-turns");
+  const empty = on && !talking && !stream.classList.contains("has-turns");
   $("words-hint").hidden = !empty;
   $("words-hint").textContent = empty ? HEARING_HINT[state] : "";
 }
 $("hearing-stop").addEventListener("click", () => mic.click());
 
 function showPreview(text) {
-  if (!$("hearing").hidden) $("hearing-state").textContent = text ? "Hearing speech" : HEARING[app.dataset.state] ?? "";
+  if (text) hearingNow = Date.now();
+  if (!$("hearing").hidden && !talking) $("hearing-state").textContent = text ? "Hearing speech" : HEARING[app.dataset.state] ?? "";
   // Words Hemi is in the middle of hearing show in the transcript window, also before the
   // first finished line has opened a conversation.
   const here = text && (shown ? shown === live : !stream.classList.contains("has-turns") && app.dataset.state !== "idle");
@@ -639,15 +656,18 @@ function addLine(conversation, line) {
 function hear(message) {
   // Stop is looked for first: it must work even in the seconds after Hemi spoke.
   if (SAID_STOP.test(message.text.trim()) && app.dataset.state === "listening") {
+    stopping = true;
+    if (talking) endTalk();
     hemi.stop().catch(() => tell(noAnswer));
     tell("Someone said stop, so Hemi stopped listening.", true);
-  } else if (ownVoice(message.text)) {
+  } else if (talking ? mouth.isOwn(message.text, Date.parse(message.at)) : ownVoice(message.text)) {
     return;
   }
   // Like a recorder: everything from one press of the button to the next is one session,
   // however long the pauses for thought in between.
   if (!live) live = startConversation(new Date(message.at));
   liveKey = message.conversation;
+  if (talking) return talkHeard(message);
   const turn = addLine(live, { at: message.at, speaker: message.speaker, text: message.text, utterance: message.id });
   if (message.guess) {
     unsure.add(turn);
@@ -925,6 +945,7 @@ const keep = $("keep");
 // goes to Cloudflare while Hemi listens, so every line that says where things stay must change.
 const cloudSwitch = $("cloud");
 const usesCloud = () => canCloud && hemi.cloud();
+const TO_HEMIS_AI = " In Conversation, and when you press Tidy, the words go to Hemi's AI on Cloudflare, which keeps nothing.";
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
   cloudSwitch.setAttribute("aria-checked", String(usesCloud()));
@@ -933,6 +954,7 @@ function drawKeeping() {
       library.keeping
         ? "The words of new sessions are kept in this browser, on this device only, until you delete them."
         : "The words are not kept, so closing this page forgets them."}`;
+    if (canTalk) $("side-foot").textContent += TO_HEMIS_AI;
     if (!$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
     $("agree-text").textContent = library.keeping
       ? "Hemi will hear everyone in the room, send the sound to Cloudflare to be turned into words, and keep the words on this device. Cloudflare keeps nothing. Start only if each person knows all of that and said yes."
@@ -945,6 +967,8 @@ function drawKeeping() {
     : library.keeping
       ? "Sound is never saved or sent. The words of new sessions are kept in this browser, on this device only, until you delete them."
       : "Sound and words stay on this device. The words are not kept, so closing this page forgets them.";
+  // Both exceptions happen only on a press that says so.
+  if (canTalk) $("side-foot").textContent += TO_HEMIS_AI;
   // A session saved by hand stays too.
   if (canKeep && !library.keeping && library.kept.length) $("side-foot").textContent += " Sessions you saved stay on this device until you delete them.";
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
@@ -954,7 +978,9 @@ function drawKeeping() {
     : "Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.";
   $("dock-note").textContent = canBuild
     ? "What Hemi hears stays on this device."
-    : "What Hemi hears and what you type stay on this device.";
+    : canTalk
+      ? "What Hemi hears and what you type stay on this device, except in Conversation and Tidy."
+      : "What Hemi hears and what you type stay on this device.";
 }
 
 cloudSwitch.addEventListener("click", async () => {
@@ -1028,6 +1054,8 @@ function receive(message) {
 
 mic.addEventListener("click", () => {
   if (app.dataset.state === "listening") {
+    stopping = true;
+    endTalk();
     hemi.stop().catch(() => tell(noAnswer));
   } else {
     begin();
@@ -1055,9 +1083,12 @@ function startNow() {
   });
 }
 agree.addEventListener("close", () => {
+  const talk = talkAsked;
+  talkAsked = false;
   if (agree.returnValue !== "yes") return;
   agree.returnValue = "";
-  startNow();
+  if (talk) startTalk();
+  else startNow();
 });
 firstListen.addEventListener("close", () => {
   if (firstListen.returnValue !== "yes") return;
@@ -1100,6 +1131,112 @@ function ownVoice(text) {
 // Anyone nearby can end the listening by saying so. This is the one thing overheard speech
 // may do, because it only ever makes Hemi hear less.
 const SAID_STOP = /^(hey |ok |okay )?(hemi[,.]? )?(please )?stop( listening| recording| it)?( please)?( hemi)?[.!]*$/i;
+
+// Conversation: what the person says is asked of Hemi's AI, and the answer is said out loud.
+const canTalk = (online && !window.hemiDemo) || window.hemiDemo?.canTalk === true;
+const mouth = new Mouth(window.speechSynthesis, window.SpeechSynthesisUtterance);
+// Some browsers fetch their list of voices only when first asked.
+try { window.speechSynthesis?.getVoices(); } catch { /* no speech here: answers are shown */ }
+let asking = null; // the question on its way to Hemi's AI, so it can be dropped
+let unanswered = []; // what the person said since Hemi last answered
+let hearingNow = 0; // when words last appeared that are not yet a finished line
+let thinkingWord = "";
+const TALK_NOTE =
+  "In Conversation, what you say goes as words to Cloudflare, where Gemma, an open AI model from Google, answers. Nothing is kept there. Press the sound wave again to start.";
+
+function setDoing(what) {
+  doing = what;
+  if (what === "thinking") thinkingWord = busyWord();
+  drawHearing();
+}
+function beginTalk() {
+  if (!canTalk) return notConnected();
+  if (app.dataset.state !== "idle") return;
+  // Hans wants no box here, so the first press says where the words go and the second starts.
+  if (!choices.talked) {
+    choices.talked = true;
+    saveChoices(localStorage, choices);
+    return tell(TALK_NOTE, true);
+  }
+  // Sound going to the cloud, or words being kept, is asked about here as it is for Listen.
+  if (usesCloud() || library.keeping) {
+    talkAsked = true;
+    return agree.showModal();
+  }
+  startTalk();
+}
+let talkAsked = false;
+function startTalk() {
+  talking = true;
+  live = null;
+  unanswered = [];
+  doing = "listening";
+  tell("");
+  // A new talk starts on the face, not under the session that was open.
+  showRoom(chat);
+  setState("starting");
+  unlockChimes();
+  sayOutLoud(GREETING);
+  hemi.start().catch(() => {
+    setState("idle");
+    tell(noAnswer);
+  });
+}
+function endTalk() {
+  asking?.abort();
+  asking = null;
+  unanswered = [];
+  mouth.hush();
+  hemi.hold?.(false);
+}
+// Hemi's ears are closed while it speaks and for a moment after, until the room is quiet.
+async function sayOutLoud(text) {
+  hemi.hold?.(true);
+  const turn = mouth.say(text);
+  const mine = mouth.turn;
+  await turn;
+  if (mouth.turn !== mine) return;
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  if (mouth.turn === mine) hemi.hold?.(false);
+}
+function talkHeard(message) {
+  hearingNow = 0;
+  const before = live.turns.map((turn) => ({ from: turn.speaker === "Hemi" ? "hemi" : "you", text: turn.text }));
+  const named = message.known ? message.speaker : "You";
+  addLine(live, { at: message.at, speaker: named, text: message.text });
+  showPreview("");
+  changed(live);
+  // After Stop, the last sentence is still written down but no longer answered.
+  if (app.dataset.state !== "listening" || stopping) return;
+  answerLine(message.text, before);
+}
+async function answerLine(text, before) {
+  // Someone who goes on talking gets one answer to all of it, not one to each piece.
+  asking?.abort();
+  mouth.hush();
+  hemi.hold?.(false);
+  const mine = new AbortController();
+  asking = mine;
+  const earlier = before.slice(0, before.length - unanswered.length);
+  unanswered.push(text);
+  setDoing("thinking");
+  const answer = await answerTo(unanswered.join(" "), earlier, { signal: mine.signal });
+  // Never talk over someone in the middle of a sentence. Its finished line asks again; if
+  // none comes, it was only noise.
+  while (asking === mine && Date.now() - hearingNow < 2500) await new Promise((resolve) => setTimeout(resolve, 150));
+  if (asking !== mine || answer.dropped) return;
+  asking = null;
+  // A question that got no answer is not sent again with the next one.
+  unanswered = [];
+  if (answer.problem) tell(answer.text, true);
+  else {
+    addLine(live, { at: new Date().toISOString(), speaker: "Hemi", text: answer.text });
+    changed(live);
+  }
+  setDoing("speaking");
+  await sayOutLoud(answer.text);
+  if (talking && !asking) setDoing("listening");
+}
 
 // Typing: a note or pasted conversation to add, and on the Mac a conversation to build from
 
@@ -1152,7 +1289,8 @@ function drawComposer() {
   app.classList.toggle("is-home", !turns && !chatOpen && !hearing);
   // A conversation, or listening that has not heard a line yet, is shown as two windows:
   // the transcript and what Hemi works out, with a line between them.
-  const split = Boolean(shown) || (hearing && !turns);
+  // Not while talking with Hemi: then the talk itself has the whole width.
+  const split = !(talking && hearing) && (Boolean(shown) || (hearing && !turns));
   app.classList.toggle("is-split", split);
   $("divide").hidden = !split;
   $("pane-work").hidden = !split;
@@ -1571,10 +1709,9 @@ drawChoices();
 // The opening screen is one circle with three round buttons in it. Listen and Conversation
 // sit where the face's eyes are, as on the accessory, and Chat sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
-// Conversation mode is not connected. Hans asked for no message box, so the line under the
-// face says so for a moment and then goes back. With a conversation on screen that line is
+// Conversation needs Hemi's server, which the program on a computer and the iPhone app do not
+// have. Hans asked for no message box, so there the line under the face says so for a moment. With a conversation on screen that line is
 // hidden, and the typing box's own hint says it instead.
-const READY = $("welcome").querySelector("h1").textContent;
 let soonTimer;
 function notConnected() {
   const line = $("welcome").querySelector("h1");
@@ -1586,8 +1723,8 @@ function notConnected() {
     drawComposer();
   }, 2400);
 }
-$("talk-big").addEventListener("click", notConnected);
-$("talk").addEventListener("click", notConnected);
+$("talk-big").addEventListener("click", beginTalk);
+$("talk").addEventListener("click", beginTalk);
 
 // Chat turns the circle into the typing box, and putting the empty box away turns it back.
 // Both carry the same view-transition name, so the browser draws one shape changing into

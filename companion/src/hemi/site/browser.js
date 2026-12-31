@@ -8,6 +8,8 @@ let worker = null;
 let microphone = null;
 let audio = null;
 let wanted = false;
+// While Hemi speaks its ears are closed: they are given silence, so it never hears itself.
+let held = false;
 const asked = new Map();
 // What Hemi was doing, kept for this tab only. A phone that runs short of memory closes and
 // reloads the page without a word, and then this is still here: that is how Hemi notices.
@@ -188,6 +190,9 @@ export const transport = {
     }
   },
 
+  // Closes Hemi's ears while it speaks, and opens them again.
+  hold(on) { held = Boolean(on); },
+
   async start() {
     if (wanted) return;
     wanted = true;
@@ -206,6 +211,7 @@ export const transport = {
       const capture = new AudioWorkletNode(audio, "hemi-capture");
       const listener = hearing();
       capture.port.onmessage = ({ data }) => {
+        if (held) data.fill(0);
         if (wanted) listener.postMessage({ type: "audio", samples: data, at: Date.now() }, [data.buffer]);
       };
       audio.createMediaStreamSource(microphone).connect(capture);

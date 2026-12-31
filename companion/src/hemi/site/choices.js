@@ -42,7 +42,7 @@ export const PARTNERS = [
 ];
 
 const KEY = "hemi.choices";
-const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", pinned: [], told: false };
+const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", pinned: [], told: false, talked: false };
 const known = (list, id, otherwise) => (list.some((one) => one.id === id) ? id : otherwise);
 
 // The choices are settings, never words anyone said, so they may stay on the device.
@@ -61,6 +61,8 @@ export function readChoices(storage) {
     pinned: Array.isArray(kept.pinned) ? kept.pinned.filter((title) => typeof title === "string") : [],
     // Whether the first-time reminder to tell the people nearby has been shown.
     told: kept.told === true,
+    // Whether the person was told that in Conversation their words go to Hemi's AI.
+    talked: kept.talked === true,
   };
 }
 
