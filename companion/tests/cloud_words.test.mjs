@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DAY_CAP, THINK_CAP, VISITOR_CAP, correct, spend, used } from "../src/hemi/cloud/budget.js";
 import { fromHemi, visitorOf } from "../src/hemi/cloud/visitors.js";
+import { prompt } from "../src/hemi/cloud/prompt.js";
+import { sum } from "../src/hemi/cloud/sum.js";
 import { MAX_SECONDS, NEURONS_PER_MINUTE, RATE, wav, words } from "../src/hemi/cloud/words.js";
 
 function store() {
@@ -114,6 +116,18 @@ test("a call that fails is given back", async () => {
   const response = await words(sound(3), env, budget);
   assert.equal(response.status, 502);
   assert.equal(asked.corrected[0][2], 0);
+});
+
+test("when Cloudflare itself says the free allowance is gone, the page is told so", async () => {
+  const { asked, budget, env } = setting();
+  env.AI.run = async () => { throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons"); };
+  const response = await words(sound(3), env, budget);
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).problem, "used-up");
+  assert.equal(asked.corrected[0][2], 0);
+  const said = () => new Request("https://hemi.computer/api/x", { method: "POST", body: JSON.stringify({ turns: [{ who: "", text: "call the hall" }] }) });
+  assert.equal((await sum(said(), env, budget)).status, 429);
+  assert.equal((await prompt(said(), env, budget)).status, 429);
 });
 
 test("what is not a short piece of sound is refused before anything is charged", async () => {

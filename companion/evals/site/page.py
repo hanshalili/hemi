@@ -28,8 +28,10 @@ window.hemiDemo = {
   canBetterEars: !/iPhone/.test(navigator.userAgent),
   betterEars() { return window.earsOn === true; },
   setBetterEars(on) { window.earsOn = on; },
-  cloud() { return window.cloudOn === true; },
+  cloud() { return window.cloudOn !== false; },
   setCloud(on) { window.cloudOn = on; },
+  records: true,
+  download: 160,
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
   async start() { window.hemiSay({ type: "state", state: "listening" }); },
   async stop() { window.hemiSay({ type: "state", state: "idle" }); },
@@ -373,6 +375,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.evaluate("window.spoken = []; speechSynthesis.speak = (line) => spoken.push(line.text); 0")
     page.click("#mic")
     expect(page.locator("#first-listen")).to_contain_text("says out loud that it is listening")
+    expect(page.locator("#first-listen")).to_contain_text("goes to Cloudflare")
     page.click("#first-yes")
     page.wait_for_function("JSON.parse(localStorage.getItem('hemi.choices') ?? '{}').told")
     expect(page.locator("#hearing-state")).to_contain_text("Hemi's listening. Say stop")
@@ -470,7 +473,24 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hearing-stop")
     expect(page.locator("#status-text")).to_have_text("Not listening")
 
-    # Better ears are a choice for computers, off until made, and say when they take effect.
+    expect(page.locator("#ears-row")).to_be_hidden()
+    # Words come from the cloud, with a line beside the microphone that says so. A switch keeps
+    # sound on the device, and every line that says where sound goes follows it.
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#cloud-line")).to_contain_text("goes to Cloudflare")
+    expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
+    expect(page.locator("#side-foot")).not_to_contain_text("stay on this device")
+    page.click("#on-device")
+    expect(page.locator("#confirm-text")).to_contain_text("downloads its own speech model")
+    page.click("#confirm-no")
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "false")
+    page.click("#on-device")
+    page.click("#confirm-yes")
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#cloud-line")).to_be_hidden()
+    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
+    # Better ears are a choice for computers that write the words themselves. They are off until
+    # made, and say when they take effect.
     if page.evaluate("hemiDemo.canBetterEars"):
         expect(page.locator("#ears")).to_have_attribute("aria-checked", "false")
         expect(page.locator("#ears-note")).to_contain_text("660 MB")
@@ -482,27 +502,12 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         assert page.evaluate("window.earsOn === false")
     else:
         expect(page.locator("#ears-row")).to_be_hidden()
-    # Words from the cloud are a choice, off until it is made, and every line that says where
-    # sound goes follows it: the sidebar, the note under the box and the question to the group.
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
-    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
-    page.click("#cloud")
-    expect(page.locator("#confirm-text")).to_contain_text("sent to Cloudflare")
-    page.click("#confirm-no")
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
-    page.click("#cloud")
-    page.click("#confirm-yes")
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "true")
-    expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
-    expect(page.locator("#side-foot")).not_to_contain_text("stay on this device")
-    expect(page.locator("#dock-note")).to_contain_text("goes to Cloudflare")
-    page.click("#mic")
-    expect(page.locator("#agree-text")).to_contain_text("send the sound to Cloudflare")
-    page.click("#agree button[value=no]")
-    # When the cloud stops answering, the page says again that everything stays here.
+    page.click("#on-device")
+    expect(page.locator("#cloud-line")).to_be_visible()
+    # When the cloud's free day is used up, the page says again that everything stays here.
     page.evaluate("window.cloudOn = false; dispatchEvent(new CustomEvent('hemi-cloud'))")
     expect(page.locator("#side-foot")).to_contain_text("stay on this device")
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
 
     # Keeping is a choice, and it covers only conversations that start afterwards.
     page.click("#keep")
@@ -664,6 +669,111 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert not problems, problems
 
 
+RECORDS = """
+Object.assign(window.hemiDemo, {
+  records: true,
+  liveWords() { return window.noLiveWords !== true; },
+  async stop() { window.hemiSay({ type: "state", state: "writing" }); },
+  async rewrite(id) { window.rewriting = id; window.hemiSay({ type: "state", state: "writing" }); },
+  async discard(id) { (window.discarded ??= []).push(id); },
+});
+window.written = (id, ...turns) => {
+  const at = Date.now();
+  const lines = turns.map(([text, from, speaker], i) => ({
+    text, from, speaker: speaker ?? "", start: i ? 20 * i : 1, at: new Date(at + i).toISOString(),
+  }));
+  window.hemiSay({ type: "rewritten", recording: id, turns: lines });
+  window.hemiSay({ type: "state", state: "idle" });
+};
+"""
+
+
+def check_recording(page: Page, address: str, shots: Path | None) -> None:
+    """The live words are a preview. After Stop the words of the whole recording replace them."""
+
+    def shot(name: str) -> None:
+        if shots:
+            page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+            page.screenshot(path=str(shots / f"{name}.png"))
+
+    page.goto(address + "app.html")
+    text = page.locator("#stream .turn-text")
+    expect(page.locator("#side-foot")).to_contain_text("deletes its recording")
+    start(page, "#listen-big")
+    expect(page.locator("#app")).to_have_attribute("data-state", "listening")
+    page.evaluate("hemiSay({ type: 'recorded', seconds: 75.2 })")
+    page.wait_for_timeout(6200)  # until the spoken line has gone
+    expect(page.locator("#hearing-state")).to_have_text("Listening · 1:15")
+    page.evaluate("hear('r', 1, 'the bill spitting at')")
+    page.evaluate("hear('r', 2, 'Ask nor about it')")
+    page.evaluate("hear('r', 3, 'something private')")
+    page.evaluate("hear('r', 4, 'and a remainder')")
+    # The person fixes the second line and deletes the third while Hemi listens.
+    page.locator("#stream .turn >> nth=1").hover()
+    page.locator("#stream .turn >> nth=1").get_by_label("Fix this line").click()
+    page.fill(".turn-edit", "Ask Noor about it")
+    page.press(".turn-edit", "Enter")
+    page.locator("#stream .turn >> nth=2").hover()
+    page.locator("#stream .turn >> nth=2").get_by_label("Delete this line").click()
+    page.click("#confirm-yes")
+    page.click("#hearing-stop")
+    page.evaluate("hemiSay({ type: 'progress', done: 1, total: 4 })")
+    expect(page.locator("#hearing-state")).to_have_text("Writing it down · 25%")
+    expect(page.locator("#hearing-stop")).to_be_disabled()
+    shot("7-writing")
+    page.evaluate(
+        "written('one', [\"Hey, Hemi's listening. Say stop if you'd rather not. The bill splitting"
+        " app\", ['r-1']], ['Ask nor about it', ['r-2']], ['something private', ['r-3']],"
+        " ['And a reminder.', ['r-4']])"
+    )
+    expect(text).to_have_text(["The bill splitting app", "Ask Noor about it", "And a reminder."])
+    expect(page.locator("#title")).to_have_text("The bill splitting app")
+
+    # A session deleted while Hemi listens stays deleted.
+    start(page)
+    page.evaluate("hear('s', 1, 'delete all of this')")
+    page.click("#delete")
+    page.click("#confirm-yes")
+    page.click("#hearing-stop")
+    page.evaluate(
+        "hemiSay({ type: 'rewritten', recording: 'two', turns: [{ text: 'delete all of this',"
+        " from: ['s-1'], speaker: '', start: 1,"
+        " at: new Date(Date.now() - 60000).toISOString() }] })"
+    )
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    expect(page.locator("#conversations button")).to_have_count(1)
+
+    # With no live words the screen is a plain recorder. Someone can still say stop.
+    page.reload()
+    page.evaluate("window.noLiveWords = true")
+    start(page, "#listen-big")
+    expect(page.locator("#words-hint")).to_contain_text("after you press Stop")
+    page.evaluate("hemiSay({ type: 'aside', text: 'the snacks' })")
+    expect(page.locator("#app")).to_have_attribute("data-state", "listening")
+    page.evaluate("hemiSay({ type: 'aside', text: 'Stop.' })")
+    expect(page.locator("#app")).to_have_attribute("data-state", "writing")
+
+    # The words could not be written down. The recording waits, and a second try works.
+    unfinished = "{ type: 'unfinished', id: 'three', startedAt: Date.now(), seconds: 754,"
+    page.evaluate(f"hemiSay({unfinished} text: 'Hemi could not reach the cloud.' }})")
+    expect(page.locator("#left")).to_be_hidden()
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    expect(page.locator("#left")).to_contain_text("could not reach the cloud")
+    expect(page.locator("#left")).to_contain_text("12:34 long")
+    shot("8-left")
+    page.click("#left-write")
+    assert page.evaluate("window.rewriting") == "three"
+    expect(page.locator("#left")).to_be_hidden()
+    page.evaluate("written('three', ['A snack rota', [], 'Ana'], ['With swaps', [], 'Ben'])")
+    expect(text).to_have_text(["A snack rota", "With swaps"])
+    expect(page.locator("#stream .turn-name")).to_have_text(["Ana", "Ben"])
+    page.evaluate(f"hemiSay({unfinished} }})")
+    page.click("#left-delete")
+    page.click("#confirm-yes")
+    expect(page.locator("#left")).to_be_hidden()
+    assert page.evaluate("window.discarded") == ["three"]
+
+
 def main() -> None:
     chrome = sys.argv[1] if len(sys.argv) > 1 else None
     shots = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -687,6 +797,14 @@ def main() -> None:
                 check_phone(page, address, shots / name if shots else None)
             else:
                 check(page, address, shots / name if shots else None)
+            context.close()
+            print(f"{name}: all checks passed")
+        for name, size in {"recording": (1280, 800), "recording-phone": (393, 760)}.items():
+            context = browser.new_context(viewport={"width": size[0], "height": size[1]})
+            context.add_init_script(STAND_IN + RECORDS)
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            check_recording(page, address, shots / name if shots else None)
             context.close()
             print(f"{name}: all checks passed")
         context = browser.new_context()

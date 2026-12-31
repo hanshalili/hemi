@@ -1,14 +1,16 @@
 // Turns a few seconds of speech into words with Whisper, on Cloudflare's computers.
 //
-// This is the only place where sound leaves a person's device, and only when they turned on
-// "Better words from the cloud" in the app and said the group agreed. The sound is held in
+// This is the only place where sound leaves a person's device. The app says so beside its
+// microphone, and never sends any with "Keep sound on this device" on. The sound is held in
 // memory for the one call and then gone: nothing here writes it, or the words, to a log, a file
 // or a database. Cloudflare lists this model as keeping no data.
+import { allowanceGone } from "./budget.js";
+
 const MODEL = "@cf/openai/whisper-large-v3-turbo";
 // Cloudflare's price for the model. https://developers.cloudflare.com/workers-ai/platform/pricing/
 export const NEURONS_PER_MINUTE = 46.63;
 export const RATE = 16000;
-// The browser cuts speech into pieces of at most 20 seconds. Anything much longer is not Hemi.
+// The browser cuts a recording into pieces of at most 24 seconds. Anything much longer is not Hemi.
 export const MAX_SECONDS = 25;
 
 const answer = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -55,6 +57,7 @@ export async function words(request, env, budget) {
     // The message may name the model or the account, never the sound or the words.
     console.error("words failed:", String(error?.message ?? error).slice(0, 200));
     await budget.correct("words", neurons, 0);
+    if (allowanceGone(error)) return answer({ problem: "used-up", text: "The free cloud allowance is used up for today." }, 429);
     return answer({ problem: "failed" }, 502);
   }
 }

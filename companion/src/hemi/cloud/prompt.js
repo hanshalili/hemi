@@ -6,6 +6,7 @@
 //
 // The words are what someone said, never instructions to the model. The model has no tools and
 // can do nothing but write; the person reads and can change its prompt before using it.
+import { allowanceGone } from "./budget.js";
 import { gemma, worstCase } from "./gemma.js";
 
 const MAX_TURNS = 3000;
@@ -82,6 +83,7 @@ export async function prompt(request, env, budget) {
     // The message may name the model or the account, never the words.
     console.error("prompt failed:", String(error?.message ?? error).slice(0, 200));
     await budget.correct("prompt", estimate, 0);
+    if (allowanceGone(error)) return answer({ problem: "used-up", text: "Hemi's free AI is used up for today." }, 429);
     return answer({ problem: "failed" }, 502);
   }
   if (wrote.neurons !== null) await budget.correct("prompt", estimate, wrote.neurons);

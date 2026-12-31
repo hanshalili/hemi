@@ -18,6 +18,11 @@ export const THINK_CAP = 3000;
 // cannot spend the whole day's allowance from one address.
 export const VISITOR_CAP = 3000;
 
+// Whether a model call failed because Cloudflare says the account's own free allowance is gone.
+// That can happen before Hemi's counter is full: other work in the account counts too, and on
+// 2026-12-31 Cloudflare still seemed to count work from 18 hours before, across midnight UTC.
+export const allowanceGone = (error) => /\b(4006|3036)\b|daily free allocation/i.test(String(error?.message ?? error));
+
 const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write" };
 // "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
