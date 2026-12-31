@@ -51,6 +51,13 @@ if (!still) {
     wave.style.setProperty("--loud", heard < words.length ? String(0.3 + 0.5 * Math.abs(Math.sin(heard * 1.7))) : "0");
   });
   pin(document.querySelector("#features"));
+  // Hemi opens during the first of the seven steps and closes again during the last.
+  const inside = document.querySelector("#inside");
+  const smooth = (at) => { const to = Math.min(1, Math.max(0, at)); return to * to * (3 - 2 * to); };
+  pin(inside, (done) => {
+    const step = done * 7;
+    inside.style.setProperty("--apart", Math.min(smooth((step - 0.15) / 0.85), smooth((6.75 - step) / 0.75)).toFixed(3));
+  });
 
   // Hemi's eyes look toward the pointer.
   const face = document.querySelector(".scene-face .face");
