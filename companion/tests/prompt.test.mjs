@@ -58,7 +58,7 @@ test("the prompt route charges first, asks Gemma with thinking off, and corrects
   const { env, budget, calls, charges } = pretend();
   const response = await prompt(post(SAID), env, budget);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { prompt: "I want an app that tracks snack turns." });
+  assert.deepEqual(await response.json(), { prompt: "I want an app that tracks snack turns.", by: "gemma" });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].model, MODEL);
@@ -112,9 +112,9 @@ test("the page sends only the words and who said them, and falls back in plain w
   let sent;
   const ok = await tidy(conversation(["", ""]), async (address, options) => {
     sent = { address, body: JSON.parse(options.body) };
-    return Response.json({ prompt: " I want snacks. " });
+    return Response.json({ prompt: " I want snacks. ", by: "gemma" });
   });
-  assert.deepEqual(ok, { prompt: "I want snacks." });
+  assert.deepEqual(ok, { prompt: "I want snacks.", by: "gemma" });
   assert.equal(sent.address, "/api/prompt");
   assert.deepEqual(sent.body, { turns: [{ who: "", text: "line 0" }, { who: "", text: "line 1" }] });
   const full = await tidy(conversation([""]), async () => Response.json({ problem: "used-up" }, { status: 429 }));

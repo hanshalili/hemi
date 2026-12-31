@@ -74,6 +74,12 @@
         <span>Keep sound on this device</span>
       </button>
     </div>
+    <div class="keep" id="claude-row" hidden>
+      <button class="switch" id="claude" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Claude writes summaries</span>
+      </button>
+    </div>
     <div class="keep" id="ears-row" hidden>
       <button class="switch" id="ears" type="button" role="switch" aria-checked="false" aria-describedby="ears-note">
         <span class="switch-track" aria-hidden="true"><i></i></span>
@@ -225,6 +231,19 @@
   </form>
 </dialog>
 
+<dialog class="ask-everyone" id="ask-claude" aria-labelledby="ask-claude-title">
+  <form method="dialog" id="claude-form">
+    <h2 id="ask-claude-title">Use Claude in this browser</h2>
+    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser, and Claude then writes the summaries and prompts, paid from your credit. The words go to Anthropic when you press Sum up or Tidy.</p>
+    <input class="field" id="claude-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Owner's code">
+    <p id="claude-problem" role="alert"></p>
+    <div class="dialog-actions">
+      <button class="button" value="no" type="submit" formnovalidate>Cancel</button>
+      <button class="button button-main" value="yes" type="submit" id="claude-yes">Use Claude</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="ask-everyone" id="confirm" aria-labelledby="confirm-title">
   <form method="dialog">
     <h2 id="confirm-title"></h2>
@@ -244,7 +263,7 @@
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
     <p class="hand-note">Hemi sends nothing by itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>
     <label class="check"><input type="checkbox" id="hand-agreed"> <span>The people in this conversation agreed to that</span></label>
-    <p class="hand-note hand-tidy" id="hand-tidy-row" hidden><button class="button button-small" id="hand-tidy" type="button">Tidy with Hemi's AI</button> <span>Sends these words to Cloudflare, where Gemma, an open AI model from Google, rewrites them as a clear prompt. Nothing is kept there. Free, up to a daily limit.</span></p>
+    <p class="hand-note hand-tidy" id="hand-tidy-row" hidden><button class="button button-small" id="hand-tidy" type="button">Tidy with Hemi's AI</button> <span id="hand-tidy-note">Sends these words to Cloudflare, where Gemma, an open AI model from Google, rewrites them as a clear prompt. Nothing is kept there. Free, up to a daily limit.</span></p>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Close</button>
       <button class="button hand-go" id="hand-copy" type="button">Copy</button>

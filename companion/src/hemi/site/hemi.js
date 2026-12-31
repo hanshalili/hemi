@@ -21,6 +21,7 @@ import {
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
 import { tidied, tidy } from "./tidy.js";
 
@@ -541,9 +542,12 @@ function sumButton(conversation, label) {
   go.addEventListener("click", () => sumSession(conversation));
   return go;
 }
-const SUM_NOTE = "Summary, next steps and prompts. Sends these words to Cloudflare, where Gemma, an open AI model from Google, reads them. Nothing is kept there. Press it only if the people who spoke are fine with that.";
+const sumNote = () => `Summary, next steps and prompts. ${usesClaude()
+  ? "Sends these words through Cloudflare to Anthropic, where Claude reads them. If Claude cannot answer, Gemma on Cloudflare does."
+  : "Sends these words to Cloudflare, where Gemma, an open AI model from Google, reads them."} Nothing is kept there. Press it only if the people who spoke are fine with that.`;
+const NOT_CLAUDE = "Claude could not write this one, so Gemma did. The daily limit may be reached or the credit used up.";
 function sumOffer(conversation) {
-  return [sumButton(conversation, "Sum up"), element("p", "work-note", SUM_NOTE)];
+  return [sumButton(conversation, "Sum up"), element("p", "work-note", sumNote())];
 }
 async function sumSession(conversation) {
   if (summing) return;
@@ -564,6 +568,7 @@ async function sumSession(conversation) {
   changed(conversation);
   drawWork(!shown);
   drawBusy();
+  if (usesClaude() && answer.by === "gemma") tell(NOT_CLAUDE, true);
   if (answer.notes && conversation === shown) $("pane-work").scrollTop = 0;
 }
 function drawSummary(conversation) {
@@ -602,7 +607,7 @@ function drawSummary(conversation) {
   }
   const again = sumButton(conversation, "Sum up again");
   again.classList.remove("button-main");
-  rest.push(element("p", "work-note", "Hemi's AI wrote this and can get things wrong. The transcript is the record. Summing up again sends the words to Cloudflare again; nothing is kept there."), again);
+  rest.push(element("p", "work-note", "Hemi's AI wrote this and can get things wrong. The transcript is the record. Summing up again sends the words again; nothing is kept there."), again);
   $("sketch").replaceChildren(...rest);
 }
 // An empty conversation that was opened and left is not worth listing.
@@ -1084,7 +1089,7 @@ handTidy.addEventListener("click", async () => {
     $("hand-text").value = tidied(answer.prompt, conversation, (at) => clock.format(at));
     $("hand-text").scrollTop = 0;
   }
-  done.textContent = answer.problem ?? "Hemi's AI rewrote the top part. Read it before you use it: it can get things wrong.";
+  done.textContent = answer.problem ?? `${usesClaude() && answer.by === "gemma" ? `${NOT_CLAUDE} ` : ""}Hemi's AI rewrote the top part. Read it before you use it: it can get things wrong.`;
 });
 
 for (const go of hand.querySelectorAll(".hand-go")) {
@@ -1170,7 +1175,9 @@ const deviceSwitch = $("on-device");
 const usesCloud = () => canCloud && hemi.cloud();
 // Online, the sound is on this device until its words are written down.
 const UNTIL_WRITTEN = hemi.records ? "Hemi deletes its recording from this device once the words are written down, and you can play it here until you close the page. One it could not write down is deleted when you open Hemi a day later. " : "";
-const TO_HEMIS_AI = " When you press Sum up or Tidy, the words go to Hemi's AI on Cloudflare, which keeps nothing.";
+const toHemisAI = () => (usesClaude()
+  ? " When you press Sum up or Tidy, the words go through Cloudflare to Claude at Anthropic, and neither keeps them."
+  : " When you press Sum up or Tidy, the words go to Hemi's AI on Cloudflare, which keeps nothing.");
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
   deviceSwitch.setAttribute("aria-checked", String(!usesCloud()));
@@ -1186,7 +1193,7 @@ function drawKeeping() {
         ? "The words of new sessions are kept in this browser, on this device only, until you delete them."
         : "The words are not kept, so closing this page forgets them."}`;
     if (hemi.liveWords?.() === false) $("side-foot").textContent += " The shortest phrases go there while you talk, so that Hemi can hear someone say stop.";
-    if (canTidy) $("side-foot").textContent += TO_HEMIS_AI;
+    if (canTidy) $("side-foot").textContent += toHemisAI();
     if (!library.keeping && library.kept.length) $("side-foot").textContent += " Sessions you saved stay on this device until you delete them.";
     if (!$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
     $("agree-text").textContent = "Hemi will record everyone in the room, send the sound to Cloudflare to be turned into words, and keep the words on this device. Cloudflare keeps nothing. Start only if each person knows all of that and said yes.";
@@ -1198,7 +1205,7 @@ function drawKeeping() {
     : library.keeping
       ? `Sound is never sent. ${UNTIL_WRITTEN || "It is not saved either. "}The words of new sessions are kept in this browser, on this device only, until you delete them.`
       : `Sound and words stay on this device. ${UNTIL_WRITTEN}The words are not kept, so closing this page forgets them.`;
-  if (canTidy) $("side-foot").textContent += TO_HEMIS_AI;
+  if (canTidy) $("side-foot").textContent += toHemisAI();
   // A session saved by hand stays too.
   if (canKeep && !library.keeping && library.kept.length) $("side-foot").textContent += " Sessions you saved stay on this device until you delete them.";
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
@@ -1927,8 +1934,40 @@ narrow.addEventListener("change", () => setSide(!narrow.matches));
 $("open-side").addEventListener("click", () => setSide(app.dataset.side !== "open"));
 $("scrim").addEventListener("click", () => setSide(false));
 
-drawKeeping();
+// Claude for the owner. Only app?claude shows this, or a browser that already holds the code.
+const claudeSwitch = $("claude");
+const claudeCode = $("claude-code");
+const tidyNote = $("hand-tidy-note").textContent;
+function drawClaude() {
+  $("claude-row").hidden = !canTidy || !usesClaude();
+  claudeSwitch.setAttribute("aria-checked", String(usesClaude()));
+  $("hand-tidy-note").textContent = usesClaude()
+    ? "Sends these words through Cloudflare to Anthropic, where Claude rewrites them as a clear prompt. If Claude cannot answer, Gemma on Cloudflare does. Nothing is kept there."
+    : tidyNote;
+  drawKeeping();
+  drawWork();
+}
+claudeSwitch.addEventListener("click", () => {
+  forgetCode();
+  drawClaude();
+  tell("Gemma writes the summaries and prompts again. To use Claude, open the app with ?claude at the end of its address.", true);
+});
+$("claude-form").addEventListener("submit", async (event) => {
+  if (event.submitter?.value === "no") return;
+  event.preventDefault();
+  $("claude-yes").disabled = true;
+  const problem = await useCode(claudeCode.value);
+  $("claude-yes").disabled = false;
+  $("claude-problem").textContent = problem;
+  if (problem) return;
+  claudeCode.value = "";
+  $("ask-claude").close();
+  drawClaude();
+  tell("Claude writes your summaries and prompts in this browser from now on.", true);
+});
+
 show(null);
+drawClaude();
 
 // A link that ends in ?listen opens ready to listen, so a shortcut can lead straight here,
 // such as one on an iPhone's Action button. It asks for one press first, which is also what
@@ -1937,6 +1976,10 @@ show(null);
 if (location.hash === "#voices" && !voices.hidden) {
   history.replaceState(null, "", location.pathname);
   voices.click();
+}
+if (canTidy && new URLSearchParams(location.search).has("claude")) {
+  history.replaceState(null, "", location.pathname);
+  $("ask-claude").showModal();
 }
 if (new URLSearchParams(location.search).has("listen")) {
   history.replaceState(null, "", location.pathname);

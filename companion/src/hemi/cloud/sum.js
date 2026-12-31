@@ -2,15 +2,14 @@
 // points, the things to do and, when someone wants to make something, what that project is.
 //
 // The page asks only when the person presses "Sum up", beside a line that says the words go
-// to Cloudflare for it. The words are held for the one call: nothing here writes them to a
-// log, a file or a database.
+// to Cloudflare for it, and on to Anthropic when the owner uses Claude. The words are held for
+// the one call: nothing here writes them to a log, a file or a database.
 //
 // The model reports and this file decides. The model points at the numbers of the lines it
 // means; who said a step is taken from the line itself. What was said is never an instruction
 // to the model, and the model has no tools: a step is something the person reads, and nothing
 // here carries one out.
-import { allowanceGone } from "./budget.js";
-import { gemma, worstCase } from "./gemma.js";
+import { write } from "./writer.js";
 import { linesOf } from "./prompt.js";
 
 const MAX_BODY = 120_000; // characters in the whole request: about two hours of talk
@@ -69,8 +68,7 @@ export function notesFrom(text, lines) {
   };
 }
 
-// `budget` is the shared daily allowance (budget.js): spend() before the model is called,
-// correct() after it with what the call really cost.
+// writer.js chooses the model and charges the call to `budget` first.
 export async function sum(request, env, budget) {
   if (request.method !== "POST") return answer({ problem: "post-only" }, 405);
   let body;
@@ -84,20 +82,6 @@ export async function sum(request, env, budget) {
   const lines = linesOf(body);
   if (!lines) return answer({ problem: "not-speech" }, 400);
 
-  const messages = ask(lines);
-  const estimate = worstCase(messages, MAX_OUT);
-  if (!(await budget.spend("sum", estimate))) return answer({ problem: "used-up" }, 429);
-  let wrote;
-  try {
-    wrote = await gemma(env, messages, MAX_OUT);
-  } catch (error) {
-    // The message may name the model or the account, never the words.
-    console.error("sum failed:", String(error?.message ?? error).slice(0, 200));
-    await budget.correct("sum", estimate, 0);
-    if (allowanceGone(error)) return answer({ problem: "used-up" }, 429);
-    return answer({ problem: "failed" }, 502);
-  }
-  if (wrote.neurons !== null) await budget.correct("sum", estimate, wrote.neurons);
-  const notes = notesFrom(wrote.text, lines);
-  return notes ? answer({ notes }) : answer({ problem: "failed" }, 502);
+  const wrote = await write({ kind: "sum", messages: ask(lines), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines), request, env, budget });
+  return wrote.found ? answer({ notes: wrote.found, by: wrote.by }) : answer({ problem: wrote.problem }, wrote.status);
 }

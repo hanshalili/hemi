@@ -2,6 +2,7 @@
 // with Hemi's AI" in Hand off. This is the only thing in Hand off that sends words anywhere:
 // they go to Hemi's server on Cloudflare, where Gemma, an open model from Google, rewrites
 // them. Nothing is kept there. The page says so beside the button, and never asks by itself.
+import { ownerHeaders } from "./claude.js";
 import { nameOf } from "./library.js";
 
 const PROBLEMS = {
@@ -16,11 +17,11 @@ export async function tidy(conversation, ask = fetch) {
   try {
     const response = await ask("/api/prompt", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...ownerHeaders() },
       body: JSON.stringify({ turns }),
     });
     const body = await response.json().catch(() => ({}));
-    if (response.ok && typeof body.prompt === "string" && body.prompt.trim()) return { prompt: body.prompt.trim() };
+    if (response.ok && typeof body.prompt === "string" && body.prompt.trim()) return { prompt: body.prompt.trim(), by: body.by };
     return { problem: PROBLEMS[body.problem] ?? FAILED };
   } catch {
     return { problem: FAILED };
