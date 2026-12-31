@@ -316,6 +316,13 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
+    # Home's example day starts in the order it happened and sorts itself by urgency.
+    day = "[...document.querySelectorAll('.day li')].sort((a, b) => a.getBoundingClientRect().top"
+    day += " - b.getBoundingClientRect().top).map((card) => card.querySelector('time').textContent)"
+    assert page.evaluate(day) == ["8:05 AM", "11:30 AM", "4:10 PM", "7:45 PM"]
+    page.locator(".day").scroll_into_view_if_needed()
+    page.wait_for_timeout(2500)
+    assert page.evaluate(day) == ["4:10 PM", "11:30 AM", "7:45 PM", "8:05 AM"]
     page.evaluate("location.href = 'app.html'")
     page.wait_for_url("**/app.html")
     assert page.evaluate("document.documentElement.dataset.from") == "home"
