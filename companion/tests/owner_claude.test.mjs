@@ -47,7 +47,7 @@ test("the owner gets Claude, unlogged, and the day is charged what it really cos
   assert.equal(input.max_tokens, MAX_OUT);
   assert.ok(input.system && input.messages.every(({ role }) => role === "user"));
   assert.deepEqual(options, { gateway: { id: GATEWAY, collectLog: false, skipCache: true } });
-  assert.equal(store.get("money"), 1000 * 2 + 500 * 10);
+  assert.equal(store.get("money"), 1000 * 4 + 500 * 20);
   assert.equal((await (await prompt(said(CODE), env, budget)).json()).by, "claude");
 });
 
