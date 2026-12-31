@@ -27,7 +27,7 @@
 </head>
 <body>
 <header class="topbar">
-  <button class="topbar-logo" id="open-side" type="button" aria-label="Menu" aria-controls="side"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></button>
+  <button class="topbar-logo" id="open-side" type="button" aria-label="Settings" title="Settings" aria-controls="side"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></button>
   <nav class="topbar-links" id="site-links" aria-label="Hemi">
     <a href="./">Home</a>
     <a href="app" aria-current="page">App</a>
@@ -35,28 +35,8 @@
 </header>
 <div class="app" id="app" data-state="idle">
 
-  <aside class="side" id="side" aria-label="Hemi">
-    <div class="side-top">
-      <button class="side-action brand" id="clear" type="button">
-        <span>Hemi</span>
-      </button>
-    </div>
-
-    <nav class="side-group side-grow" aria-label="Sessions">
-      <h2><span id="conversations-title">Sessions</span>
-        <button class="icon-button mini" id="new" type="button" aria-label="New session" title="New session">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
-      </h2>
-      <label class="visually-hidden" for="search">Search sessions</label>
-      <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
-      <ol class="conversations" id="conversations"></ol>
-      <p class="side-empty" id="no-conversations">Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.</p>
-      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. Open one and press Save to keep it, or use the switch below to keep every new one.</p>
-      <h2 class="side-sub">Example sessions</h2>
-      <ol class="conversations projects" id="projects"></ol>
-    </nav>
-
+  <aside class="side" id="side" aria-label="Settings">
+    <h2 class="side-title">Settings</h2>
     <button class="side-action side-small" id="voices" type="button" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20a7 7 0 0114 0M12 12a4 4 0 100-8 4 4 0 000 8z"/></svg>
       <span>Voices</span>
@@ -72,6 +52,12 @@
       <button class="switch" id="on-device" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
         <span>Keep sound on this device</span>
+      </button>
+    </div>
+    <div class="keep" id="sums-row" hidden>
+      <button class="switch" id="sums-up" type="button" role="switch" aria-checked="true" aria-describedby="side-foot">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Sum up after Stop</span>
       </button>
     </div>
     <div class="keep" id="claude-row" hidden>
@@ -93,15 +79,17 @@
 
   <main class="main" id="top">
     <header class="bar">
+      <button class="icon-button" id="back" type="button" aria-label="Back to all sessions" title="Back">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
       <div class="bar-title" id="bar-title">
         <button class="title" id="title" type="button"></button>
-        <small class="tag" id="title-tag" hidden></small>
         <label class="visually-hidden" for="title-edit">The name of this conversation</label>
         <input class="title-edit" id="title-edit" type="text" maxlength="120" hidden>
       </div>
-      <div class="bar-actions" id="bar-actions" hidden>
+      <div class="bar-actions" id="bar-actions">
         <button class="button button-small" id="save" type="button" hidden>Save</button>
-        <button class="button button-small" id="hand-off" type="button" title="Turn this conversation into a prompt for the AI you use">Hand off</button>
+        <button class="button button-main button-small" id="hand-off" type="button" title="Send this session to the AI you use">Send to</button>
         <button class="icon-button" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
         </button>
@@ -119,10 +107,17 @@
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
         <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-        <h1 aria-live="polite">Ready when everyone is.</h1>
+        <h1 id="ready" aria-live="polite">Ready when you are.</h1>
       </div>
+      <nav class="sessions" id="sessions" aria-label="Sessions">
+        <h2 id="sessions-title" hidden>Sessions</h2>
+        <label class="visually-hidden" for="search">Search sessions</label>
+        <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
+        <ol class="conversations" id="conversations"></ol>
+        <p class="side-empty" id="no-match" hidden>No session has those words.</p>
+        <p class="side-empty" id="not-kept" hidden>Closing this page forgets what is not saved. Open a session and press Save, or keep every new one in Settings.</p>
+      </nav>
       <div class="turns-home" id="turns-home"></div>
-      <p class="pane-hint" id="words-hint" hidden></p>
       <p class="preview" id="preview" hidden></p>
     </section>
     <i class="divide" id="divide" hidden></i>
@@ -143,57 +138,25 @@
         <p>Listen to what Hemi heard. It is gone when you close this page or start again.</p>
         <audio id="playback-sound" controls></audio>
       </div>
-      <div class="orb" id="orb">
-        <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false" aria-label="Listen" title="Listen">
-          <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><rect class="mic-body" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
-          <svg class="orb-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+      <div class="hearing" id="hearing">
+        <button class="record" id="record" type="button" aria-pressed="false" aria-label="Start listening" title="Start listening"><i></i></button>
+        <button class="icon-button mark" id="mark" type="button" aria-label="Mark this moment" title="Mark this moment" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4 7 19.1l1.1-5.5L4 9.8l5.6-.7z"/></svg>
         </button>
-        <button class="orb-button orb-talk" id="talk-big" type="button" aria-label="Conversation" title="Conversation">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
-        </button>
-        <button class="orb-button orb-chat" id="chat-big" type="button" aria-label="Chat" title="Chat">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-4l-3.5 3v-3H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM9 9.3h6M9 12h3.5"/></svg>
-        </button>
-      </div>
-      <div class="hearing" id="hearing" hidden>
-        <button class="record" id="hearing-stop" type="button" aria-label="Stop listening" title="Stop listening"><i></i></button>
         <p class="hearing-state" id="hearing-state" role="status"></p>
       </div>
-      <form class="composer" id="composer">
+      <form class="composer" id="composer" hidden>
         <label class="visually-hidden" for="ask">A conversation to build from</label>
         <textarea id="ask" rows="2" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
         <div class="composer-row">
-          <button class="icon-button" id="plus" type="button" aria-label="New conversation" title="New conversation">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          </button>
           <span class="busy" id="busy" role="status" hidden></span>
           <button class="send" id="send" type="submit" aria-label="Build from this conversation" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
           </button>
-          <button class="mic" id="mic" type="button" aria-pressed="false" aria-label="Start listening" title="Start listening">
-            <svg class="mic-start" viewBox="0 0 24 24" aria-hidden="true"><rect class="mic-body" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
-            <svg class="mic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
-            <span id="mic-label">Stop</span>
-          </button>
-          <button class="icon-button talk" id="talk" type="button" aria-label="Conversation mode" title="Conversation mode">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
-          </button>
         </div>
       </form>
-      <div class="dock-row" id="dock-row">
-        <button class="pick" id="project-button" type="button"><span id="project-name">Session</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
-        <span class="dock-ai" id="dock-ai" hidden>Hemi is AI and can make mistakes.</span>
-        <span class="dock-gap"></span>
-        <button class="pick" id="model-button" type="button"><span id="model-name"></span> <small id="effort-name"></small></button>
-        <button class="pick" id="partner-button" type="button"><small>With</small> <span id="partner-name"></span></button>
-        <button class="pick" id="mode-button" type="button"><span id="mode-name"></span></button>
-        <div class="menu" id="project-menu" hidden></div>
-        <div class="menu menu-right" id="model-menu" hidden></div>
-        <div class="menu menu-right" id="partner-menu" hidden></div>
-        <div class="menu menu-right" id="mode-menu" hidden></div>
-      </div>
       <p class="cloud-line" id="cloud-line" hidden>Sound goes to Cloudflare to be written down, and isn't stored there.</p>
-      <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
+      <p class="dock-note local-only">What Hemi hears stays on this device. A typed conversation goes to Claude to be built. <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
 </div>
@@ -234,7 +197,7 @@
 <dialog class="ask-everyone" id="ask-claude" aria-labelledby="ask-claude-title">
   <form method="dialog" id="claude-form">
     <h2 id="ask-claude-title">Use Claude in this browser</h2>
-    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser, and Claude then writes the summaries and prompts, paid from your credit. The words go to Anthropic when you press Sum up or Tidy.</p>
+    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser, and Claude then writes the summaries and prompts, paid from your credit. The words go to Anthropic when a session is summed up or you press Tidy.</p>
     <input class="field" id="claude-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Owner's code">
     <p id="claude-problem" role="alert"></p>
     <div class="dialog-actions">
@@ -257,8 +220,9 @@
 
 <dialog class="ask-everyone is-wide" id="hand" aria-labelledby="hand-title">
   <form method="dialog">
-    <h2 id="hand-title">Hand off to your AI</h2>
-    <p>Hemi wrote this prompt from the conversation. Change anything, then paste it into the AI you use. You choose which one under the typing box.</p>
+    <h2 id="hand-title">Send to your AI</h2>
+    <div class="chips" id="hand-partners" role="group" aria-label="Which AI"></div>
+    <p>Hemi wrote this prompt from the session. Change anything, then paste it into the AI you picked.</p>
     <label class="visually-hidden" for="hand-text">The prompt</label>
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
     <p class="hand-note">Hemi sends nothing by itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>

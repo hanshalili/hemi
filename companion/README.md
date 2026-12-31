@@ -10,17 +10,19 @@ New to the code? [The code map](docs/code-map.md) says what every file is for, [
 
 ## Hemi online
 
-Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press **Listen** and allow the microphone. There is nothing to install.
+Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press the red **Record** button and allow the microphone. There is nothing to install.
 
 Online, the browser records the whole session on the device. When you press Stop, the sound goes to Cloudflare, where the Whisper speech model writes it down and nothing is kept, and the recording is deleted. There is no speech model to download. While you talk, only phrases under three seconds are sent, so that Hemi can hear someone say "stop". It is free up to a daily limit shared by everyone; after that Hemi downloads its own speech model and writes the words on the device until the next day. It cannot build apps yet.
 
-To send no sound at all, switch on "Keep sound on this device" in the app's sidebar. Hemi then downloads a speech model once (about 160 MB, or 70 MB on a phone), shows words while people talk, and makes about twice as many mistakes (see `docs/architecture.md`).
+To send no sound at all, switch on "Keep sound on this device" in Settings. Hemi then downloads a speech model once (about 160 MB, or 70 MB on a phone), shows words while people talk, and makes about twice as many mistakes (see `docs/architecture.md`).
 
-Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Turn on **Keep conversations on this device** to find them again after closing the page; they are saved in that browser only, and turning it off deletes them. Tell people before you start that Hemi keeps what is said.
+When something matters while you talk, press the star. After Stop, Hemi puts a star on that line and sums the talk up into key points and next steps, each with a ready-made prompt. Turn off **Sum up after Stop** in Settings to press a button for it instead.
 
-**Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
+Every session is listed on the first screen. Open one to rename it, fix a line, say who spoke, copy it or download it. Closing the page forgets a session unless you press **Save** on it, or turn on **Keep sessions on this device** in Settings. Saved sessions are in that browser only. Tell people before you start that Hemi keeps what is said.
 
-Hemi's face at the top left opens and closes the sidebar, and **Home** and **App** stay at the top right. **Hemi** at the top of the sidebar is the chat, and **Projects** under it show how what Hemi builds will be listed: an icon for the kind of project, and a version number that goes up by itself with each change. They are examples for now, and nothing is connected to them yet.
+**Send to** turns a session into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the session have agreed to that.
+
+Hemi's face at the top left opens and closes Settings, and **Home** and **App** stay at the top right.
 
 To start from an iPhone's Action button: in the Shortcuts app make a shortcut with **Open URLs** set to `https://hemi.computer/app?listen`, then choose it under Settings, Action Button, Shortcut. Pressing the button opens Hemi ready to listen; one more press starts it. Hemi makes its sound and says out loud that it is listening, and anyone can say stop.
 

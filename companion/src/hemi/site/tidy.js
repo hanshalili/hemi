@@ -1,5 +1,5 @@
 // Asks Hemi's AI to turn what was said into a clear prompt, when the person presses "Tidy
-// with Hemi's AI" in Hand off. This is the only thing in Hand off that sends words anywhere:
+// with Hemi's AI" in Send to. This is the only thing in Send to that sends words anywhere:
 // they go to Hemi's server on Cloudflare, where Gemma, an open model from Google, rewrites
 // them. Nothing is kept there. The page says so beside the button, and never asks by itself.
 import { ownerHeaders } from "./claude.js";

@@ -33,7 +33,8 @@ const answer = (body, status = 200) => Response.json(body, { status, headers: { 
 
 const flat = (text, most) => String(text ?? "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
 
-// The lines as the page sent them, cleaned: [{ who, text }]. An empty "who" is a voice Hemi
+// The lines as the page sent them, cleaned: [{ who, text }], with
+// `starred` on a line the person marked. An empty "who" is a voice Hemi
 // could not name. Returns null when the request is not lines of speech.
 export function linesOf(body) {
   if (!body || !Array.isArray(body.turns) || !body.turns.length || body.turns.length > MAX_TURNS) return null;
@@ -42,7 +43,7 @@ export function linesOf(body) {
     if (!turn || typeof turn.text !== "string") return null;
     const text = flat(turn.text, MAX_LINE);
     if (!text) continue;
-    lines.push({ who: flat(typeof turn.who === "string" ? turn.who : "", 40).replace(/:/g, " ").trim(), text });
+    lines.push({ who: flat(typeof turn.who === "string" ? turn.who : "", 40).replace(/:/g, " ").trim(), text, ...(turn.starred === true ? { starred: true } : {}) });
   }
   return lines.length ? lines : null;
 }

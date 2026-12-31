@@ -14,7 +14,7 @@ Hemi is at **version 1.4.0**. [See every version and what changed](companion/CHA
 | --- | --- |
 | **Listening** | Hemi records a talk and writes it down, in the browser or on a Mac. In the browser the sound goes to Cloudflare for its words and is not stored there; a switch keeps it on the device. |
 | **Who is talking** | An early version. A person who agrees gives a 20-second voice sample, and Hemi puts their name on what they say. When it is not sure, it says so and does not guess. |
-| **Hand off** | Hemi writes a ready-made prompt from the conversation. You copy it into Claude, ChatGPT, Gemini or another AI. |
+| **Send to your AI** | Hemi writes a ready-made prompt from the conversation. You copy it into Claude, ChatGPT, Gemini or another AI. |
 | **Build from a typed conversation** | On a Mac, Hemi follows the ideas in a typed conversation, waits until the plan settles, then builds a one-page app and patches in later ideas. |
 
 Still to come: building straight from what Hemi hears, accounts, memory, and a small accessory for the back of a phone.

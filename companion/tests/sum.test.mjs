@@ -90,6 +90,19 @@ test("each step and the project have a prompt that carries what was really said"
   assert.match(full.problem, /used up for today/);
 });
 
+test("a marked line reaches the model as one, and the transcript shows it", async () => {
+  const talk = conversation();
+  talk.turns[1].starred = true;
+  let sent;
+  await sumUp(talk, async (_, options) => { sent = options.body; return Response.json({ notes: WROTE }); });
+  const { env, budget, calls } = pretend();
+  assert.equal((await sum(post(sent), env, budget)).status, 200);
+  const [system, user] = calls[0].messages;
+  assert.match(system.content, /★/);
+  assert.match(user.content, /\n1 \| Ana: [^\n]*\n2 ★ \| Someone: we need/);
+  assert.match(asText(talk, time, time), /★ \[12:00\] Someone/);
+});
+
 test("a saved session keeps its summary", () => {
   const kept = new Map();
   const disk = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value), removeItem: (key) => void kept.delete(key) };
@@ -97,6 +110,8 @@ test("a saved session keeps its summary", () => {
   const talk = library.start(new Date("2026-12-31T00:00:00Z"));
   talk.turns.push(...conversation().turns);
   talk.notes = readNotes(WROTE);
+  talk.turns[0].starred = true;
   assert.equal(library.keepOne(talk), true);
   assert.equal(new Library(disk).conversations[0].notes.summary, "You are planning an event.");
+  assert.deepEqual(new Library(disk).conversations[0].turns.map((turn) => turn.starred), [true, undefined]);
 });

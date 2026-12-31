@@ -55,6 +55,18 @@ export class Recording {
     this.hold();
   }
 
+  // The person pressed the star: this moment matters. Kept with the recording, in seconds from
+  // its start, so that a reload before the words are written down does not lose it.
+  mark() {
+    (this.talk.marks ??= []).push(this.seconds);
+    this.store((db) => {
+      const work = db.transaction("talks", "readwrite");
+      work.objectStore("talks").put(this.talk);
+      return settled(work);
+    }).catch(() => {});
+    return this.talk.marks.length;
+  }
+
   get id() { return this.talk.id; }
   get seconds() { return this.length / RATE; }
 

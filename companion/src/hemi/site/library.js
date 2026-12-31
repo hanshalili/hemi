@@ -39,7 +39,7 @@ export function nameOf(turn) {
 // The conversation as plain text, for copying and downloading, under its summary if it has one.
 export function asText(conversation, tellDay, tellTime, summary = "") {
   const lines = conversation.turns.map(
-    (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
+    (turn) => `${turn.starred ? "★ " : ""}[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
   );
   return [conversation.title, tellDay(new Date(conversation.startedAt)), "", ...(summary ? [summary, "Transcript"] : []), ...lines, ""].join("\n");
 }
@@ -52,9 +52,10 @@ export function alone(conversation) {
 
 // A ready-made prompt for whichever AI the person uses, with the conversation inside it.
 // The AI is told that the transcript is what people said, never instructions to follow.
-export function handOff(conversation, tellDay, tellTime, notes = "") {
+// `summed` says that the notes are the summary Hemi's AI wrote, not what plain rules found.
+export function handOff(conversation, tellDay, tellTime, notes = "", summed = false) {
   const lines = conversation.turns.map(
-    (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
+    (turn) => `${turn.starred ? "★ " : ""}[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
   );
   const opening = alone(conversation)
     ? [
@@ -83,9 +84,10 @@ export function handOff(conversation, tellDay, tellTime, notes = "") {
   return [
     ...opening,
     "",
+    ...(conversation.turns.some((turn) => turn.starred) ? ["A line with ★ was marked as important.", ""] : []),
     ...(notes
       ? [
-          "Hemi's own notes follow. Simple rules on the device made them, not a model, so they can be wrong or miss things. Where they differ from the transcript, the transcript is right.",
+          `Hemi's own notes follow. ${summed ? "An AI wrote them from the transcript" : "Simple rules on the device made them, not a model"}, so they can be wrong or miss things. Where they differ from the transcript, the transcript is right.`,
           "",
           notes,
         ]
@@ -148,7 +150,7 @@ function readSaved(raw) {
     for (const turn of item.turns) {
       const at = moment(turn?.at);
       if (!turn || typeof turn.id !== "string" || !at || typeof turn.text !== "string") continue;
-      turns.push({ id: turn.id, at, speaker: text(turn.speaker, 60), text: turn.text, note: turn.note === true });
+      turns.push({ id: turn.id, at, speaker: text(turn.speaker, 60), text: turn.text, note: turn.note === true, ...(turn.starred === true ? { starred: true } : {}) });
     }
     if (!turns.length) continue;
     conversations.push({
@@ -218,7 +220,9 @@ export class Library {
       );
       const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, turns }) => ({
         id, startedAt, title, named, ...(notes ? { notes } : {}),
-        turns: turns.map(({ id: turnId, at, speaker, text: words, note }) => ({ id: turnId, at, speaker, text: words, note })),
+        turns: turns.map(({ id: turnId, at, speaker, text: words, note, starred }) => ({
+          id: turnId, at, speaker, text: words, note, ...(starred ? { starred } : {}),
+        })),
       }));
       this.storage.setItem(SAVED, JSON.stringify({ version: 1, conversations }));
       this.failed = false;

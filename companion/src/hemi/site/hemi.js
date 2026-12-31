@@ -4,21 +4,8 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
-import { KINDS, NOT_CONNECTED, PROJECTS, currentVersion, kindOf, tintOf } from "./projects.js";
 import { chime, unlockChimes } from "./chime.js";
-import {
-  EFFORTS,
-  EFFORT_NOTE,
-  MODELS,
-  MODES,
-  MODE_NOTE,
-  NOT_CONNECTED_YET,
-  PARTNERS,
-  PARTNER_NOTE,
-  nameOfChoice,
-  readChoices,
-  saveChoices,
-} from "./choices.js";
+import { PARTNERS, nameOfChoice, readChoices, saveChoices } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
 import { forgetCode, useCode, usesClaude } from "./claude.js";
@@ -31,7 +18,7 @@ const stream = $("stream");
 const home = $("turns-home");
 const preview = $("preview");
 const alertBox = $("alert");
-const mic = $("mic");
+const mic = $("record"); // starts and stops
 const agree = $("agree");
 
 const key = document.querySelector('meta[name="hemi-key"]').content;
@@ -64,13 +51,6 @@ const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transpo
 // The links at the top lead to the page that introduces Hemi. On the Mac there is no such
 // page, so they are hidden there.
 $("site-links").hidden = !online || Boolean(window.hemiDemo);
-// After a pick in the sidebar on a phone, the sidebar slides away again.
-const narrow = window.matchMedia("(max-width: 760px)");
-function tuck() {
-  if (!narrow.matches) return;
-  app.dataset.side = "closed";
-  $("open-side").setAttribute("aria-expanded", "false");
-}
 const noAnswer = online
   ? "Hemi did not respond. Reload the page and try again."
   : "Hemi did not answer. Is it still open in Terminal?";
@@ -86,11 +66,11 @@ const library = new Library(hemi.canKeep ? ownStorage() : null);
 const canKeep = hemi.canKeep === true && library.available;
 const canBuild = hemi.canBuild !== false;
 const canCloud = hemi.canCloud === true;
+const choices = readChoices(localStorage);
 
 const title = $("title");
 const titleEdit = $("title-edit");
-let shown = null; // the conversation on screen, or null while a room is
-let room = null; // Hemi's own chat or a project, while one is on screen
+let shown = null; // the session on screen, or null on the opening screen
 let live = null; // the conversation that what Hemi hears goes into
 let liveKey = null;
 const lists = new Map(); // conversation id -> the list that shows it
@@ -124,7 +104,7 @@ function drawBusy() {
   }, 2200);
 }
 
-// One shape changing into another: the circle, the typing box and the transcript box share
+// One shape changing into another: Hemi's face and the line between the two windows share
 // a view-transition name, so the browser draws the change. Without that feature, with
 // reduced motion, or when nothing changes shape, the change is immediate.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -144,33 +124,26 @@ function setState(state) {
   if (state === "listening" && was !== "listening") chime("listen");
   if (state !== "listening" && was === "listening") chime("off");
   const listening = state === "listening";
-  // On the opening screen the circle turns into the transcript box as soon as Hemi starts
-  // getting ready, and back if listening stops before anything was heard.
   // The state itself changes at once; only the drawing waits for the change of shape, and
   // it reads the state as it is by then, so two quick changes cannot land out of order.
   app.dataset.state = state;
   stayAwake();
-  morph(drawComposer, hearingWanted(state) !== !$("hearing").hidden);
+  morph(drawScreen, hearingWanted(state) !== app.classList.contains("is-hearing"));
   $("status-text").textContent =
     { idle: "Not listening", starting: "Waking up", listening: "Listening", writing: "Writing it down" }[state];
   const does = listening ? "Stop listening" : state === "starting" ? "Hemi is getting ready" : state === "writing" ? "Hemi is writing it down" : "Start listening";
   mic.setAttribute("aria-label", does);
   mic.title = does;
   mic.setAttribute("aria-pressed", String(listening));
-  $("listen-big").setAttribute("aria-pressed", String(listening));
-  const busy = state === "starting" || state === "writing";
-  $("listen-big").disabled = busy;
-  $("listen-big").setAttribute("aria-label", listening ? "Stop listening" : "Listen");
-  $("listen-big").title = listening ? "Stop listening" : "Listen";
   drawBusy();
-  mic.disabled = busy;
+  mic.disabled = state === "starting" || state === "writing";
   if (state === "listening") recorded = 0;
   if (state !== "writing") progress = null;
   drawLeft();
   if (state !== "listening") showPreview("");
   if (state === "listening") tell("");
   if (state === "listening") heardVoices = [];
-  if (state === "idle") { lastHeard = live ?? lastHeard; live = null; drawSide(); if (shown) drawWork(); }
+  if (state === "idle") { lastHeard = live ?? lastHeard; live = null; drawSide(); if (shown) drawWork(); sumIfPromised(); }
 }
 
 // A phone that dims and locks its screen closes the microphone, which would cut a long
@@ -209,16 +182,18 @@ function tell(text, notice = false, brief = false) {
 const HEARING = { starting: "Getting ready", listening: "Listening", writing: "Writing it down" };
 const HEARING_HINT = {
   starting: "Hemi is getting ready. The first time, it downloads its speech model, which can take a minute.",
-  listening: "Start talking and the words appear here.",
+  listening: "Start talking and the words appear.",
   writing: "Hemi is going back over the whole recording to write it down properly.",
 };
 // Where live words are off, the screen is a plain recorder until Stop.
 const NO_LIVE_WORDS = "Talk for as long as you like. The words appear after you press Stop.";
 let recorded = 0; // seconds recorded so far in this session
+let markedUntil = 0; // for how long the screen says that a moment was marked
 let progress = null; // { done, total } while a recording is written down
 const length = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function hearingState() {
   const state = app.dataset.state;
+  if (state === "listening" && Date.now() < markedUntil) return "Marked";
   if (state === "listening" && recorded) return `${HEARING.listening} · ${length(recorded)}`;
   if (state === "writing" && progress?.total > 1) return `${HEARING.writing} · ${Math.floor((100 * progress.done) / progress.total)}%`;
   return HEARING[state] ?? "";
@@ -227,26 +202,35 @@ const hearingWanted = (state) => state !== "idle";
 const SPOKEN = "Hey, Hemi's listening. Say stop if you'd rather not.";
 let spokeAt = 0;
 let saying = false;
+const READY = $("ready").textContent;
 function drawHearing() {
   const state = app.dataset.state;
   const on = hearingWanted(state);
-  $("hearing").hidden = !on;
   app.classList.toggle("is-hearing", on);
-  $("hearing-state").textContent = saying && state !== "idle" ? SPOKEN : hearingState();
-  $("hearing-stop").disabled = state !== "listening";
-  // Until the first line is finished, the transcript window says what is going on.
-  const empty = on && !stream.classList.contains("has-turns");
-  $("words-hint").hidden = !empty;
-  $("words-hint").textContent = !empty ? "" : state === "listening" && hemi.liveWords?.() === false ? NO_LIVE_WORDS
+  // The record button is there to start with and for as long as Hemi listens. With a session
+  // open, going back to the list is the way to the next recording.
+  $("hearing").hidden = !on && shown;
+  $("hearing-state").textContent = !on ? "Record" : saying ? SPOKEN : hearingState();
+  $("mark").hidden = !hemi.mark || state !== "listening";
+  $("mark").classList.toggle("is-on", Date.now() < markedUntil);
+  // Until there are words, the line under the face says what is going on.
+  $("ready").textContent = !on ? READY : state === "listening" && hemi.liveWords?.() === false ? NO_LIVE_WORDS
     : state === "starting" && hemi.records ? "Hemi is opening the microphone. Start talking after the sound." : HEARING_HINT[state];
 }
-$("hearing-stop").addEventListener("click", () => mic.click());
+// One press says that what is being said now matters. The line it falls on gets a star once the
+// words are written down, and the summary gives that line more weight.
+$("mark").addEventListener("click", () => {
+  if (!hemi.mark()) return;
+  markedUntil = Date.now() + 1500;
+  drawHearing();
+  setTimeout(drawHearing, 1600);
+});
 
 function showPreview(text) {
-  if (!$("hearing").hidden) $("hearing-state").textContent = text ? "Hearing speech" : hearingState();
+  if (app.dataset.state !== "idle") $("hearing-state").textContent = text ? "Hearing speech" : hearingState();
   // Words Hemi is in the middle of hearing show in the transcript window, also before the
   // first finished line has opened a conversation.
-  const here = text && (shown ? shown === live : !stream.classList.contains("has-turns") && app.dataset.state !== "idle");
+  const here = text && (shown ? shown === live : app.dataset.state !== "idle");
   preview.textContent = here ? `${text} …` : "";
   preview.hidden = !here;
   if (here) stayAtBottom(true);
@@ -312,105 +296,6 @@ function changed(conversation) {
   drawSide();
 }
 
-// Rooms: the chat with Hemi itself, and one for each project. They are a layout for now, hold
-// example content and what the visitor types into them, and are never kept.
-function makeRoom(title, tag, note) {
-  const list = element("ol", "turns");
-  if (note) list.append(element("li", "example-note", note));
-  return { title, tag, list };
-}
-const chat = makeRoom("Hemi", "Preview", "");
-const projects = PROJECTS.map((project) => {
-  const made = makeRoom(project.title, `Version ${currentVersion(project)}`,
-    "Example session. Nothing builds here yet, so this shows how one will look. The people and the session are made up.");
-  made.kind = kindOf(`${project.title} ${project.about}`);
-  made.status = project.status;
-  const about = hemiCard(made.list, "", "Hemi");
-  about.append(element("p", "turn-text", `${KINDS[made.kind].name}. ${project.about}`), versionList(project));
-  for (const turn of project.turns) sayInRoom(made, turn);
-  return made;
-});
-
-// Every version of a project, newest first. Hemi numbers them itself: the first build is
-// version 1 and each patch is the next one. Earlier ones stay, so there is a way back.
-function versionList(project) {
-  const versions = element("ul", "versions");
-  const newest = currentVersion(project);
-  project.versions.forEach((what, index) => {
-    const number = index + 1;
-    const item = element("li", number === newest ? "is-current" : "");
-    item.append(element("b", "", `v${number}`), element("span", "", what));
-    if (number !== newest) {
-      const back = element("button", "link", "Go back to this");
-      back.type = "button";
-      back.addEventListener("click", previewOnly);
-      item.append(back);
-    }
-    versions.prepend(item);
-  });
-  return versions;
-}
-
-function previewOnly() {
-  tell("This is an example. Building is not connected yet.", true, true);
-}
-
-function sayInRoom(to, turn) {
-  if (turn.from === "you") {
-    const item = element("li", "turn");
-    const who = element("div", "turn-who");
-    who.append(element("span", "", "You"));
-    item.append(element("div", "turn-badge", "Y"), who, element("p", "turn-text", turn.text));
-    to.list.append(item);
-    return;
-  }
-  const card = hemiCard(to.list, "", "Hemi");
-  card.append(element("p", "turn-text", turn.text));
-  if (turn.list) card.append(list(turn.list));
-  if (turn.steps) {
-    const steps = element("ul", "steps");
-    for (const [state, text] of turn.steps) {
-      const step = element("li", state);
-      step.append(element("b", "", { done: "✓", doing: "✱", todo: "○" }[state]), element("span", "", text));
-      steps.append(step);
-    }
-    card.append(steps);
-  }
-  if (turn.choices) {
-    const actions = element("div", "card-actions");
-    for (const choice of turn.choices) {
-      const button = element("button", "button", choice);
-      button.type = "button";
-      button.addEventListener("click", previewOnly);
-      actions.append(button);
-    }
-    card.append(actions);
-  }
-}
-
-function showRoom(to) {
-  leave();
-  shown = null;
-  room = to;
-  home.replaceChildren(to.list);
-  drawWork(true);
-  stream.classList.toggle("has-turns", to.list.children.length > 0);
-  title.textContent = to.title;
-  title.disabled = true;
-  title.removeAttribute("title");
-  $("title-tag").textContent = to.tag;
-  $("title-tag").hidden = false;
-  // The chat with Hemi needs no title of its own: the name is in the top bar.
-  document.querySelector(".bar").hidden = to === chat;
-  $("title-edit").hidden = true;
-  $("bar-actions").hidden = true;
-  showPreview("");
-  drawSide();
-  drawComposer();
-  stream.scrollTop = stream.scrollHeight;
-  pinned = true;
-}
-
 // The voices of the session that just ended that Hemi can tell apart but has no name for,
 // as browser.js reports them, and the session they belong to.
 let heardVoices = [];
@@ -448,15 +333,18 @@ function ideaRow(idea) {
   row.append(element("small", "chip", STANDING[idea.standing]), go, element("small", "idea-who", who));
   return row;
 }
-function drawWork(away = false) {
-  const on = !away && Boolean(shown);
-  if (!on) {
-    $("work").replaceChildren(element("p", "pane-hint", "What Hemi works out from the session appears here."));
+function drawWork() {
+  if (!shown) return;
+  // Once Hemi's AI has summed the session up, that takes the place of what the rules found.
+  if (canTidy && shown.notes) return drawSummary(shown);
+  // Where there is an AI to sum up, what plain rules guess would only be in the way.
+  if (canTidy) {
+    $("work").replaceChildren(...peopleToRemember(), ...(shown === live || !shown.turns.length
+      ? [element("p", "pane-hint", "The summary goes here after you press Stop.")]
+      : sumOffer(shown)));
     $("sketch").replaceChildren();
     return;
   }
-  // Once Hemi's AI has summed the session up, that takes the place of what the rules found.
-  if (canTidy && shown.notes) return drawSummary(shown);
   const notes = workOut(shown.turns);
   const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
   const waiting = notes.ideas.filter((idea) => idea.standing === "open");
@@ -478,8 +366,6 @@ function drawWork(away = false) {
     work.push(element("h2", "", "No answer yet"), list);
   }
   if (notes.ideas.length) work.push(element("p", "work-state", notes.settled ? "It sounds settled." : shown === live ? "Still being worked out." : ""));
-  // First the summary, once listening has stopped: it is what most people come back for.
-  if (canTidy && shown !== live && shown.turns.length) work.unshift(...sumOffer(shown));
   work.unshift(...peopleToRemember());
   $("work").replaceChildren(...work);
 
@@ -493,7 +379,7 @@ function drawWork(away = false) {
   );
   if (rows.children.length) card.append(rows);
   const partner = nameOfChoice(PARTNERS, choices.partner);
-  const pass = element("button", "button button-main", `Hand off to ${partner}`);
+  const pass = element("button", "button button-main", `Send to ${partner}`);
   pass.type = "button";
   pass.addEventListener("click", () => $("hand-off").click());
   $("sketch").replaceChildren(
@@ -502,7 +388,7 @@ function drawWork(away = false) {
     element("p", "work-note", "A sketch from what was said, not a working app. Solid rows are ideas someone backed; dashed rows are still open. Your AI builds the real one."),
     element("h2", "", "Prompt"),
     element("pre", "prompt-peek", shown.turns.length ? handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(notes)).slice(0, 420) : "The prompt is written from the transcript once there are words."),
-    element("p", "work-note", `Hemi writes this for the AI you use. Nothing is sent: Hand off shows all of it, and you copy it to ${partner} once the people who spoke agree.`),
+    element("p", "work-note", `Hemi writes this for the AI you use. Nothing is sent: Send to shows all of it, and you copy it to ${partner} once the people who spoke agree.`),
     pass,
   );
 }
@@ -549,6 +435,24 @@ const NOT_CLAUDE = "Claude could not write this one, so Gemma did. The daily lim
 function sumOffer(conversation) {
   return [sumButton(conversation, "Sum up"), element("p", "work-note", sumNote())];
 }
+
+// Summing up without another press, after a recording that the cloud wrote down. The page says
+// so before listening starts, so it happens only if it was on then, and only with the AI that
+// was named then. Sound kept on this device is never followed by words that leave by themselves.
+const sumsUp = () => canTidy && hemi.records === true && usesCloud() && choices.sumsUp;
+let promised = null; // what was said when this recording began: { claude }, or null
+let due = null; // the session to sum up as soon as listening is over
+const FEW_WORDS = 12; // less than this is not worth a summary
+function sumIfPromised() {
+  const conversation = due;
+  const told = promised;
+  due = null;
+  promised = null;
+  if (!conversation || !told || !sumsUp() || told.claude !== usesClaude()) return;
+  if (conversation.turns.reduce((count, turn) => count + wordsOf(turn.text).length, 0) < FEW_WORDS) return;
+  sumSession(conversation);
+}
+
 async function sumSession(conversation) {
   if (summing) return;
   summing = conversation;
@@ -566,7 +470,7 @@ async function sumSession(conversation) {
     }
   } else if (conversation === shown) tell(answer.problem);
   changed(conversation);
-  drawWork(!shown);
+  drawWork();
   drawBusy();
   if (usesClaude() && answer.by === "gemma") tell(NOT_CLAUDE, true);
   if (answer.notes && conversation === shown) $("pane-work").scrollTop = 0;
@@ -634,29 +538,51 @@ function listFor(conversation) {
   return list;
 }
 
+// Opens a session, or with null goes back to the opening screen.
 function show(conversation) {
-  if (!conversation) return showRoom(chat);
   if (conversation !== shown) leave();
+  const moves = !conversation !== !shown;
   shown = conversation;
-  room = null;
-  home.replaceChildren(listFor(conversation));
-  stream.classList.add("has-turns");
-  drawWork();
-  title.textContent = conversation.title;
-  title.disabled = false;
-  title.title = "Rename this session";
+  title.textContent = shown?.title ?? "";
   title.hidden = false;
-  document.querySelector(".bar").hidden = false;
-  $("title-tag").hidden = true;
-  $("title-edit").hidden = true;
-  $("bar-actions").hidden = false;
+  titleEdit.hidden = true;
+  drawWork();
   drawSave();
-  showPreview("");
   drawSide();
-  drawComposer();
-  stream.scrollTop = stream.scrollHeight;
-  pinned = true;
+  // Hemi's face turns into the line between the two windows, and back.
+  morph(drawScreen, moves);
+  showPreview("");
 }
+
+// Draws what is on screen from what is open and whether Hemi is listening: the opening screen
+// with its list, Hemi listening, or one session as two windows with a line between them.
+function drawScreen() {
+  const hearing = hearingWanted(app.dataset.state);
+  const open = Boolean(shown);
+  const list = open ? listFor(shown) : null;
+  if (home.firstChild !== list) {
+    home.replaceChildren(...(list ? [list] : []));
+    // A session is read from its start. While Hemi listens the newest line matters.
+    stream.scrollTop = shown && shown === live && app.dataset.state === "listening" ? stream.scrollHeight : 0;
+    $("pane-work").scrollTop = 0;
+    pinned = true;
+  }
+  stream.classList.toggle("has-turns", open);
+  app.classList.toggle("is-home", !open && !hearing);
+  app.classList.toggle("is-split", open);
+  $("divide").hidden = !open;
+  $("pane-work").hidden = !open;
+  document.querySelector(".bar").hidden = !open;
+  $("back").hidden = hearing;
+  $("sessions").hidden = open || hearing;
+  // Typing a conversation to build from is for the program on a computer only.
+  $("composer").hidden = !canBuild || hearing;
+  drawHearing();
+}
+$("back").addEventListener("click", () => {
+  tell("");
+  show(null);
+});
 
 function drawSide() {
   const query = $("search").value;
@@ -670,40 +596,15 @@ function drawSide() {
     const when = began.toDateString() === today ? clock.format(began) : shortDay.format(began);
     const title = element("span", "", conversation.title);
     if (conversation === live) title.prepend(element("i", "live-dot"));
-    button.append(title, element("small", "", when));
-    if (conversation === shown) button.setAttribute("aria-current", "true");
-    button.addEventListener("click", () => {
-      show(conversation);
-      tuck();
-    });
-    const item = element("li");
-    item.append(button);
-    return item;
-  }));
-  $("clear").toggleAttribute("aria-current", room === chat);
-  $("project-name").textContent = projects.includes(room) ? room.title : shown ? shown.title : "Session";
-  $("projects").replaceChildren(...projects.map((project) => {
-    const button = element("button");
-    button.type = "button";
-    button.title = `${KINDS[project.kind].name}, ${project.status.toLowerCase()}`;
-    const sign = icon(KINDS[project.kind].icon);
-    sign.style.color = tintOf(project.title);
-    button.append(sign, element("span", "", project.title));
-    if (project === room) button.setAttribute("aria-current", "true");
-    button.addEventListener("click", () => {
-      showRoom(project);
-      tuck();
-    });
+    button.append(title, element("small", "", canKeep && !conversation.kept ? `Not saved · ${when}` : when));
+    button.addEventListener("click", () => show(conversation));
     const item = element("li");
     item.append(button);
     return item;
   }));
   $("search").hidden = all.length < 4 && !query;
-  const none = $("no-conversations");
-  none.hidden = found.length > 0;
-  none.textContent = all.length
-    ? "No session has those words."
-    : "Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.";
+  $("sessions-title").hidden = !all.length;
+  $("no-match").hidden = found.length > 0 || !all.length;
   // Say plainly when what is listed will be forgotten, and where to change that.
   $("not-kept").hidden = !all.some((conversation) => !conversation.kept) || library.keeping || !canKeep;
 }
@@ -726,6 +627,8 @@ function nameTurn(item, turn) {
   }
   label.textContent = name;
   label.classList.toggle("is-guess", unsure.has(turn) && !turn.renamed);
+  item.classList.toggle("is-starred", turn.starred === true);
+  item.querySelector(".turn-star").setAttribute("aria-pressed", String(turn.starred === true));
   item.querySelector(".turn-badge").textContent = turn.speaker ? turn.speaker.slice(0, 1).toUpperCase() : turn.note ? "✎" : "?";
 }
 
@@ -742,9 +645,17 @@ function drawTurn(conversation, turn) {
   time.dateTime = turn.at;
   const words = element("p", "turn-text", turn.text);
   const tools = element("span", "turn-tools");
+  const star = tool("Mark this line", "M12 4l2.4 5.1 5.6.7-4.1 3.8 1.1 5.5L12 16.4 7 19.1l1.1-5.5L4 9.8l5.6-.7z", () => {
+    if (turn.starred) delete turn.starred;
+    else turn.starred = true;
+    nameTurn(item, turn);
+    changed(conversation);
+  });
+  star.classList.add("turn-star");
   tools.append(
     tool("Fix this line", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", () => fixLine(conversation, turn, item)),
     tool("Delete this line", "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13", () => deleteLine(conversation, turn, item)),
+    star,
   );
   who.append(name, time, tools);
   item.append(element("div", "turn-badge"), who, words);
@@ -770,6 +681,8 @@ function addLine(conversation, line) {
 
 function stopIfAsked(text) {
   if (!SAID_STOP.test(text.trim()) || app.dataset.state !== "listening") return false;
+  // Someone would rather not. The words still wait for the owner, who can press Sum up.
+  promised = null;
   hemi.stop().catch(() => tell(noAnswer));
   tell("Someone said stop, so Hemi stopped listening.", true);
   return true;
@@ -806,6 +719,8 @@ function rewrite(message) {
   const before = new Map(conversation?.turns.filter((turn) => turn.utterance).map((turn) => [turn.utterance, turn]));
   const heardLive = new Set(conversation?.heard);
   const lines = [];
+  // Which line each piece of the recording became, for the stars: [{ start, turn }].
+  const places = [];
   for (const line of message.turns) {
     if (Date.parse(line.at) < forgottenUntil) continue;
     const text = line.start < 12 ? withoutOwnVoice(line.text) : line.text;
@@ -813,12 +728,24 @@ function rewrite(message) {
     const from = line.from.map((id) => before.get(id)).filter(Boolean);
     const touched = from.some((turn) => turn.fixed) || line.from.some((id) => heardLive.has(id) && !before.has(id));
     // A line the person fixed or deleted: their version of that moment stays as it is.
-    if (touched) { lines.push(...from); continue; }
+    if (touched) {
+      lines.push(...from);
+      places.push({ start: line.start, turn: from.at(-1) });
+      continue;
+    }
     const renamed = from.find((turn) => turn.renamed);
     lines.push({
       id: crypto.randomUUID(), at: line.at, speaker: renamed?.speaker ?? from.find((turn) => turn.speaker)?.speaker ?? line.speaker,
       text, note: false, utterance: line.from[0], ...(renamed ? { renamed: true } : {}),
+      ...(from.some((turn) => turn.starred) ? { starred: true } : {}),
     });
+    places.push({ start: line.start, turn: lines.at(-1) });
+  }
+  // People press just after they hear the thing that matters, so a star goes to the line that
+  // was being said a moment before. A line the person deleted takes its star with it.
+  for (const seconds of message.stars ?? []) {
+    const place = places.findLast(({ start }) => start <= seconds - 1) ?? places[0];
+    if (place?.turn) place.turn.starred = true;
   }
   if (!lines.length) {
     if (!conversation?.turns.length) tell("Hemi did not hear anyone speak in that recording.", true);
@@ -834,6 +761,7 @@ function rewrite(message) {
   if (!to.named) to.title = titleFrom(to.turns[0].text);
   lists.delete(to.id);
   live = to;
+  due = to;
   if (!shown || to === shown) show(to);
   changed(to);
 }
@@ -1056,9 +984,30 @@ handAgreed.addEventListener("change", drawHandOff);
 
 $("hand-off").addEventListener("click", () => {
   if (!shown) return;
-  if (!shown.turns.length) return tell("There is nothing in this session to hand off yet.", true, true);
-  openHand(handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns))), canTidy);
+  if (!shown.turns.length) return tell("There is nothing in this session to send yet.", true, true);
+  const { notes } = shown;
+  openHand(handOff(shown, (at) => day.format(at), (at) => clock.format(at), notes ? notesText(notes) : notesAsText(workOut(shown.turns)), Boolean(notes)), canTidy);
 });
+// Which AI the prompt goes to. A direct connection to one of them would go here too.
+function drawPartners() {
+  $("hand-partners").replaceChildren(...PARTNERS.map((one) => {
+    const pick = element("button", "chip", one.name);
+    pick.type = "button";
+    pick.title = one.about;
+    pick.setAttribute("aria-pressed", String(one.id === choices.partner));
+    pick.addEventListener("click", () => {
+      choices.partner = one.id;
+      saveChoices(localStorage, choices);
+      drawPartners();
+      if (shown) drawWork();
+    });
+    return pick;
+  }));
+  const partner = PARTNERS.find((one) => one.id === choices.partner);
+  $("hand-open").href = partner.href;
+  $("hand-open").textContent = `Copy and open ${partner.name}`;
+}
+drawPartners();
 // Shows a prompt to read, change and take to an AI. One already written from the summary
 // needs no tidying.
 function openHand(prompt, tidyToo = false) {
@@ -1169,23 +1118,32 @@ function forgetConversation(conversation) {
 
 const keep = $("keep");
 // Hans chose words from the cloud as the usual way: nothing to download, far fewer mistakes. A
-// line beside the microphone says that sound goes to Cloudflare. A switch in the sidebar keeps
+// line under the record button says that sound goes to Cloudflare. A switch in Settings keeps
 // it here instead, so every line that says where things stay must follow it.
 const deviceSwitch = $("on-device");
 const usesCloud = () => canCloud && hemi.cloud();
 // Online, the sound is on this device until its words are written down.
 const UNTIL_WRITTEN = hemi.records ? "Hemi deletes its recording from this device once the words are written down, and you can play it here until you close the page. One it could not write down is deleted when you open Hemi a day later. " : "";
-const toHemisAI = () => (usesClaude()
-  ? " When you press Sum up or Tidy, the words go through Cloudflare to Claude at Anthropic, and neither keeps them."
-  : " When you press Sum up or Tidy, the words go to Hemi's AI on Cloudflare, which keeps nothing.");
+const toHemisAI = () => `${sumsUp() ? " To be summed up, or when you press Tidy," : " When you press Sum up or Tidy,"} the words go ${usesClaude()
+  ? "through Cloudflare to Claude at Anthropic, and neither keeps them."
+  : "to Hemi's AI on Cloudflare, which keeps nothing."}`;
+// What happens to the sound, for the lines people read before listening starts.
+const afterStop = () => (!sumsUp() ? "writes the words down and stores nothing"
+  : usesClaude() ? "writes the words down, and Claude at Anthropic sums them up. Neither stores anything"
+    : "writes the words down, sums them up and stores nothing");
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
   deviceSwitch.setAttribute("aria-checked", String(!usesCloud()));
   $("cloud-line").hidden = !usesCloud();
+  $("cloud-line").textContent = !sumsUp() ? "Sound goes to Cloudflare to be written down, and isn't stored there."
+    : usesClaude() ? "Sound goes to Cloudflare to be written down, then the words go to Claude at Anthropic to be summed up. Neither stores them."
+      : "Sound goes to Cloudflare to be written down and summed up, and isn't stored there.";
+  $("sums-row").hidden = !canTidy || !usesCloud();
+  $("sums-up").setAttribute("aria-checked", String(choices.sumsUp));
   // The larger speech model only matters where this device writes the words.
   if (hemi.canBetterEars) $("ears-row").hidden = usesCloud();
   $("first-listen-text").textContent = `Hemi starts with a sound and says out loud that it is listening. It records on this device${
-    usesCloud() ? ". The sound goes to Cloudflare, which writes the words down and stores nothing" : ", writes the words down when you press Stop"
+    usesCloud() ? `. The sound goes to Cloudflare, which ${afterStop()}` : ", writes the words down when you press Stop"
   }, and then the recording is deleted. Let the people with you know that, and stop if anyone would rather not. Anyone can also say "stop".`;
   if (usesCloud()) {
     $("side-foot").textContent = `When you press Stop, the recording goes to Cloudflare, which turns it into words with Whisper and keeps nothing. ${UNTIL_WRITTEN}${
@@ -1196,8 +1154,7 @@ function drawKeeping() {
     if (canTidy) $("side-foot").textContent += toHemisAI();
     if (!library.keeping && library.kept.length) $("side-foot").textContent += " Sessions you saved stay on this device until you delete them.";
     if (!$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
-    $("agree-text").textContent = "Hemi will record everyone in the room, send the sound to Cloudflare to be turned into words, and keep the words on this device. Cloudflare keeps nothing. Start only if each person knows all of that and said yes.";
-    $("dock-note").textContent = canTidy ? "What you type stays on this device until you press Sum up or Tidy." : "What you type stays on this device.";
+    $("agree-text").textContent = `Hemi will record everyone in the room and keep the words on this device. The sound goes to Cloudflare, which ${afterStop()}. Start only if each person knows all of that and said yes.`;
     return;
   }
   $("side-foot").textContent = !canKeep
@@ -1213,11 +1170,6 @@ function drawKeeping() {
   $("agree-text").textContent = library.keeping
     ? "Hemi will record everyone in the room and keep the words on this device. Start only if each person knows both and said yes."
     : "Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.";
-  $("dock-note").textContent = canBuild
-    ? "What Hemi hears stays on this device."
-    : canTidy
-      ? "What Hemi hears and what you type stay on this device until you press Sum up or Tidy."
-      : "What Hemi hears and what you type stay on this device.";
 }
 
 deviceSwitch.addEventListener("click", async () => {
@@ -1239,6 +1191,13 @@ deviceSwitch.addEventListener("click", async () => {
 });
 // The cloud stopped answering or its free day ran out, and Hemi went back to this device.
 addEventListener("hemi-cloud", drawKeeping);
+
+$("sums-up").addEventListener("click", () => {
+  if (app.dataset.state !== "idle") return tell("Stop listening first, then change this.");
+  choices.sumsUp = !choices.sumsUp;
+  saveChoices(localStorage, choices);
+  drawKeeping();
+});
 
 keep.addEventListener("click", async () => {
   // The people being recorded now were told one thing about it. It holds until Stop.
@@ -1287,7 +1246,7 @@ function receive(message) {
     case "recorded":
       recorded = message.seconds;
       // The ring round the button swells with the sound, so people see that they are heard.
-      $("hearing-stop").style.setProperty("--level", Math.min(1, Math.sqrt((message.level ?? 0) * 3)).toFixed(2));
+      mic.style.setProperty("--level", Math.min(1, Math.sqrt((message.level ?? 0) * 3)).toFixed(2));
       drawHearing();
       break;
     case "playable": offerPlayback(message.file); break;
@@ -1295,6 +1254,7 @@ function receive(message) {
     case "rewritten": rewrite(message); break;
     case "unfinished":
       left = message;
+      promised = null;
       if (live) sessions.set(message.id, live);
       drawLeft();
       break;
@@ -1330,7 +1290,12 @@ function begin(pressed = true) {
 }
 async function startNow() {
   offerPlayback(null);
+  // A line that came in after Stop belongs to the last recording, never to this one.
+  live = null;
+  liveKey = null;
   setState("starting");
+  promised = sumsUp() ? { claude: usesClaude() } : null;
+  markedUntil = 0;
   unlockChimes();
   await announce();
   hemi.start().catch(() => {
@@ -1396,7 +1361,7 @@ function ownVoice(text) {
 // may do, because it only ever makes Hemi hear less.
 const SAID_STOP = /^(hey |ok |okay )?(hemi[,.]? )?(please )?stop( listening| recording| it)?( please)?( hemi)?[.!]*$/i;
 
-// Typing: a note or pasted conversation to add, and on the Mac a conversation to build from
+// Typing, where the Hemi program runs on this computer: a conversation to build from.
 
 const ask = $("ask");
 const send = $("send");
@@ -1417,56 +1382,10 @@ let buildHome = null; // the conversation Hemi's build replies go under
 let working = null;
 
 function refreshSend() {
-  send.disabled = (sending() === "build" && buildState !== "idle") || !ask.value.trim();
-}
-
-// What sending does depends on what is on screen. On the Mac, typed words are a conversation
-// to build from. Online there is no building: in a conversation they are added to it, and in
-// Hemi's chat or a project they get the answer that nothing is connected yet.
-function sending() {
-  if (room && room !== chat) return "preview";
-  if (canBuild) return "build";
-  return shown ? "note" : "preview";
-}
-
-// Whether Chat was pressed on the opening screen, which turns the circle into the typing box.
-let chatOpen = false;
-function drawComposer() {
-  const how = sending();
-  ask.placeholder = {
-    build: "Type a conversation to build, like  Ana: what if it split the bill?",
-    note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: room === chat ? "Message Hemi" : "Ask for a change. A preview: it is not connected yet.",
-  }[how];
-  // Once there is something on screen to answer, the box is one slim line that says Reply,
-  // with a small reminder under it in place of the project menu.
-  const turns = stream.classList.contains("has-turns");
-  const slim = how !== "build" && turns;
-  // On the opening screen the typing box stays away until Chat is pressed.
-  const hearing = app.dataset.state !== "idle";
-  app.classList.toggle("is-home", !turns && !chatOpen && !hearing);
-  // A conversation, or listening that has not heard a line yet, is shown as two windows:
-  // the transcript and what Hemi works out, with a line between them.
-  const split = Boolean(shown) || (hearing && !turns);
-  app.classList.toggle("is-split", split);
-  $("divide").hidden = !split;
-  $("pane-work").hidden = !split;
-  drawHearing();
-  // Chat was pressed and nothing has been said yet: the box stands where the circle was.
-  app.classList.toggle("is-fresh", !turns && chatOpen);
-  $("composer").classList.toggle("is-slim", slim);
-  $("project-button").hidden = slim;
-  $("dock-ai").hidden = !slim;
-  ask.rows = slim ? 1 : 2;
-  if (slim) ask.placeholder = "Reply";
-  const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
-  ask.labels[0].textContent = label;
-  send.setAttribute("aria-label", label);
-  refreshSend();
+  send.disabled = buildState !== "idle" || !ask.value.trim();
 }
 
 if (!canBuild) {
-  $("example").hidden = true;
   document.body.classList.add("is-online");
 }
 $("keep-row").hidden = !canKeep;
@@ -1497,8 +1416,7 @@ function fitAsk() {
 }
 ask.addEventListener("input", fitAsk);
 ask.addEventListener("keydown", (event) => {
-  const plain = sending() !== "build" && !event.shiftKey && !event.isComposing;
-  if (event.key === "Enter" && (event.metaKey || event.ctrlKey || plain)) {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
     event.preventDefault();
     $("composer").requestSubmit();
   }
@@ -1626,19 +1544,7 @@ function showVersion(version) {
 $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   if (send.disabled) return;
-  const how = sending();
-  if (how === "build") return agreeBuild.showModal();
-  if (how === "note") {
-    addTyped(ask.value, shown);
-  } else {
-    sayInRoom(room, { from: "you", text: ask.value.trim() });
-    sayInRoom(room, { from: "hemi", text: NOT_CONNECTED });
-    stream.classList.add("has-turns");
-    stream.scrollTop = stream.scrollHeight;
-    drawComposer();
-  }
-  ask.value = "";
-  fitAsk();
+  agreeBuild.showModal();
 });
 
 agreeBuild.addEventListener("close", () => {
@@ -1657,262 +1563,12 @@ agreeBuild.addEventListener("close", () => {
   });
 });
 
-$("clear").addEventListener("click", () => {
-  chatOpen = false;
-  showRoom(chat);
-  tell("");
-  tuck();
-});
-
-function newConversation() {
-  // What Hemi hears next goes into this new conversation's successor, not the one before.
-  live = null;
-  startConversation(new Date());
-  tuck();
-  ask.focus();
-}
-$("new").addEventListener("click", newConversation);
-$("plus").addEventListener("click", newConversation);
-
-// The menus under the typing box: the project, the model with its effort, and how freely
-// Hemi may act. They are a layout for now: nothing is connected, and each menu says so.
-const choices = readChoices(localStorage);
-const closers = [];
-function closeMenus() {
-  for (const close of closers) close();
-}
-function makeMenu(button, panel, draw) {
-  button.setAttribute("aria-haspopup", "true");
-  button.setAttribute("aria-expanded", "false");
-  closers.push(() => {
-    panel.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-  });
-  button.addEventListener("click", () => {
-    const opening = panel.hidden;
-    closeMenus();
-    if (!opening) return;
-    draw();
-    panel.hidden = false;
-    button.setAttribute("aria-expanded", "true");
-    panel.querySelector("input, button")?.focus();
-  });
-}
-document.addEventListener("click", (event) => {
-  // A menu redraws itself when something in it is picked, so ask where the click went, not
-  // where the pressed button is now.
-  if (!event.composedPath().includes($("dock-row"))) closeMenus();
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeMenus();
-});
-const TICK = "M5 12.5l4.5 4.5L19 7.5";
-function menuItem(name, about, chosen, act) {
-  const button = element("button", "menu-item");
-  button.type = "button";
-  const words = element("span", "menu-words");
-  words.append(element("b", "", name));
-  if (about) words.append(element("small", "", about));
-  button.append(words);
-  if (chosen) {
-    button.append(icon(TICK));
-    button.setAttribute("aria-current", "true");
-  }
-  button.addEventListener("click", act);
-  return button;
-}
-function choose(what, id, redraw) {
-  choices[what] = id;
-  saveChoices(localStorage, choices);
-  drawChoices();
-  redraw();
-}
-function drawChoices() {
-  $("model-name").textContent = nameOfChoice(MODELS, choices.model);
-  $("effort-name").textContent = nameOfChoice(EFFORTS, choices.effort);
-  $("mode-name").textContent = nameOfChoice(MODES, choices.mode);
-  // Hand off opens the AI chosen here.
-  const partner = PARTNERS.find((one) => one.id === choices.partner);
-  $("partner-name").textContent = partner.name;
-  $("hand-open").href = partner.href;
-  $("hand-open").textContent = `Copy and open ${partner.name}`;
-}
-function drawPartnerMenu() {
-  $("partner-menu").replaceChildren(
-    element("p", "menu-title", "Hemi works with"),
-    ...PARTNERS.map((one) => menuItem(one.name, one.about, one.id === choices.partner, () => choose("partner", one.id, drawPartnerMenu))),
-    element("p", "menu-note", PARTNER_NOTE),
-  );
-}
-
-let effortOpen = false;
-function drawModelMenu() {
-  const panel = $("model-menu");
-  const effort = element("button", "menu-item menu-more");
-  effort.type = "button";
-  effort.setAttribute("aria-expanded", String(effortOpen));
-  effort.append(element("b", "", "Effort"), element("small", "", nameOfChoice(EFFORTS, choices.effort)), icon(effortOpen ? "M7 14l5-5 5 5" : "M7 10l5 5 5-5"));
-  effort.addEventListener("click", () => {
-    effortOpen = !effortOpen;
-    drawModelMenu();
-  });
-  const levels = element("div", "menu-levels");
-  levels.hidden = !effortOpen;
-  levels.append(element("p", "menu-note", EFFORT_NOTE), ...EFFORTS.map((level) => {
-    const item = menuItem(level.name, "", level.id === choices.effort, () => choose("effort", level.id, drawModelMenu));
-    if (level.tag) item.querySelector(".menu-words").append(element("small", "tag", level.tag));
-    return item;
-  }));
-  panel.replaceChildren(
-    element("p", "menu-note", NOT_CONNECTED_YET),
-    ...MODELS.map((model) => menuItem(model.name, model.about, model.id === choices.model, () => choose("model", model.id, drawModelMenu))),
-    element("hr"), effort, levels,
-  );
-}
-function drawModeMenu() {
-  $("mode-menu").replaceChildren(
-    element("p", "menu-title", "How Hemi acts"),
-    ...MODES.map((mode) => menuItem(mode.name, mode.about, mode.id === choices.mode, () => choose("mode", mode.id, drawModeMenu))),
-    element("p", "menu-note", `${MODE_NOTE} ${NOT_CONNECTED_YET}`),
-  );
-}
-
-// Projects: a search box, the pinned ones, the rest, and a way to start one. The projects
-// are examples until building is connected, and the menu says so on each.
-let projectSearch = "";
-function drawProjectMenu() {
-  const panel = $("project-menu");
-  const search = element("input", "field search");
-  search.type = "search";
-  search.placeholder = "Search sessions";
-  search.setAttribute("aria-label", "Search sessions");
-  search.value = projectSearch;
-  const rows = element("div", "menu-rows");
-  const fill = () => {
-    const wanted = projectSearch.trim().toLowerCase();
-    const found = projects.filter((project) => project.title.toLowerCase().includes(wanted));
-    // Real sessions come first; the made-up ones follow, each marked as an example.
-    const real = [...library.conversations]
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-      .filter((conversation) => conversation.title.toLowerCase().includes(wanted))
-      .map((conversation) => {
-        const open = element("button", "menu-item");
-        open.type = "button";
-        open.append(icon("M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"), element("b", "", conversation.title));
-        if (conversation === shown) open.setAttribute("aria-current", "true");
-        open.addEventListener("click", () => {
-          closeMenus();
-          show(conversation);
-        });
-        return open;
-      });
-    const row = (project) => {
-      const line = element("div", "menu-line");
-      const open = element("button", "menu-item");
-      open.type = "button";
-      const sign = icon(KINDS[project.kind].icon);
-      sign.style.color = tintOf(project.title);
-      open.append(sign, element("b", "", project.title), element("small", "tag", "Example"));
-      if (project === room) open.setAttribute("aria-current", "true");
-      open.addEventListener("click", () => {
-        closeMenus();
-        showRoom(project);
-      });
-      const pinned = choices.pinned.includes(project.title);
-      const pin = element("button", "icon-button mini");
-      pin.type = "button";
-      pin.setAttribute("aria-label", pinned ? `Unpin ${project.title}` : `Pin ${project.title}`);
-      pin.setAttribute("aria-pressed", String(pinned));
-      pin.title = pinned ? "Unpin" : "Pin";
-      pin.append(icon("M9 4h6l-1 6 3 3H7l3-3zM12 13v7"));
-      pin.addEventListener("click", () => {
-        choices.pinned = pinned ? choices.pinned.filter((title) => title !== project.title) : [...choices.pinned, project.title];
-        saveChoices(localStorage, choices);
-        fill();
-      });
-      line.append(open, pin);
-      return line;
-    };
-    const pinned = found.filter((project) => choices.pinned.includes(project.title));
-    const rest = found.filter((project) => !choices.pinned.includes(project.title));
-    rows.replaceChildren(...real);
-    if (real.length && found.length) rows.append(element("hr"));
-    if (pinned.length) rows.append(element("p", "menu-title", "Pinned"), ...pinned.map(row));
-    if (pinned.length && rest.length) rows.append(element("hr"));
-    rows.append(...rest.map(row));
-    if (!found.length && !real.length) rows.append(element("p", "menu-note", "No session has that name."));
-  };
-  search.addEventListener("input", () => {
-    projectSearch = search.value;
-    fill();
-  });
-  fill();
-  const fresh = element("button", "menu-item");
-  fresh.type = "button";
-  fresh.append(icon("M12 5v14M5 12h14"), element("b", "", "New session"));
-  fresh.addEventListener("click", () => {
-    closeMenus();
-    showRoom(chat);
-    tell("A session starts when Hemi listens. Press the microphone, and Hemi says out loud that it has started.", true);
-  });
-  panel.replaceChildren(search, rows, element("hr"), fresh);
-}
-makeMenu($("project-button"), $("project-menu"), drawProjectMenu);
-makeMenu($("model-button"), $("model-menu"), drawModelMenu);
-makeMenu($("partner-button"), $("partner-menu"), drawPartnerMenu);
-makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
-drawChoices();
-
-// The opening screen is one circle with three round buttons in it. Listen and Conversation
-// sit where the face's eyes are, as on the accessory, and Chat sits under them.
-$("listen-big").addEventListener("click", () => mic.click());
-// Conversation mode is not connected. Hans asked for no message box, so the line under the
-// face says so for a moment and then goes back. With a conversation on screen that line is
-// hidden, and the typing box's own hint says it instead.
-const READY = $("welcome").querySelector("h1").textContent;
-let soonTimer;
-function notConnected() {
-  const line = $("welcome").querySelector("h1");
-  line.textContent = "Conversation is coming soon.";
-  ask.placeholder = "Conversation is coming soon.";
-  clearTimeout(soonTimer);
-  soonTimer = setTimeout(() => {
-    line.textContent = READY;
-    drawComposer();
-  }, 2400);
-}
-$("talk-big").addEventListener("click", notConnected);
-$("talk").addEventListener("click", notConnected);
-
-// Chat turns the circle into the typing box, and putting the empty box away turns it back.
-// Both carry the same view-transition name, so the browser draws one shape changing into
-// the other. Without that feature, or with reduced motion, the change is immediate.
-function openChat(open) {
-  if (chatOpen === open) return;
-  morph(() => {
-    chatOpen = open;
-    drawComposer();
-    if (open) ask.focus();
-  });
-}
-$("chat-big").addEventListener("click", () => openChat(true));
-function putAway() {
-  if (app.classList.contains("is-fresh") && !ask.value) openChat(false);
-}
-ask.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") putAway();
-});
-// A press on the empty space around the box does the same, for phones.
-$("top").addEventListener("pointerdown", (event) => {
-  if (!event.target.closest(".dock")) putAway();
-});
-
 // The voices Hemi knows, online only. Everything behind this entry is in voices.js, which is
 // loaded when it is first pressed.
 const voices = $("voices");
 voices.hidden = !(online && !window.hemiDemo) && !window.hemiDemo?.voices;
 async function openVoices(speaker) {
-  tuck();
+  setSide(false);
   try {
     const open = window.hemiDemo?.voices ?? (await import("./voices.js")).open;
     await open(speaker);
@@ -1923,14 +1579,12 @@ async function openVoices(speaker) {
 }
 voices.addEventListener("click", () => openVoices());
 
-// The face in the top bar opens and closes the sidebar. On a wide screen the sidebar starts
-// open beside the chat. On a phone it starts closed and slides over the chat.
+// The face in the top bar opens and closes the settings, which slide in from the side.
 function setSide(open) {
   app.dataset.side = open ? "open" : "closed";
   $("open-side").setAttribute("aria-expanded", String(open));
 }
-setSide(!narrow.matches);
-narrow.addEventListener("change", () => setSide(!narrow.matches));
+setSide(false);
 $("open-side").addEventListener("click", () => setSide(app.dataset.side !== "open"));
 $("scrim").addEventListener("click", () => setSide(false));
 

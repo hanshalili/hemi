@@ -214,10 +214,10 @@ function hearing() {
     }
     if (data.type === "rewritten") {
       stage(null);
-      receive(data);
+      const one = recording;
+      receive({ ...data, stars: one?.id === data.recording ? one.talk.marks ?? [] : [] });
       receive({ type: "state", state: "idle" });
       // The page has the words now, so the stored sound goes.
-      const one = recording;
       if (one?.id === data.recording) offerToPlay(one).finally(() => drop(one));
       return;
     }
@@ -330,6 +330,9 @@ export const transport = {
     receive({ type: "state", state: "writing" });
     finish();
   },
+
+  // Marks this moment of the recording. Answers how many there are now, or 0 if none is running.
+  mark: () => (wanted && recording ? recording.mark() : 0),
 
   async discard(id) {
     if (recording?.id === id) drop(recording);

@@ -1,4 +1,5 @@
-/* Layout: a fixed sidebar, one centred column of turns, and the composer docked below it.
+/* Layout: one centred column with the record button docked below it, and settings that slide
+   in from the side.
    The colours and type are the Hemi dashboard's: one dark theme, greys and the system font.
    Red is used only to say "listening". */
 :root {
@@ -51,7 +52,7 @@ button { cursor: pointer; }
 /* Frame */
 .app { display: flex; height: 100%; }
 [data-page="app"] body { padding-top: var(--topbar); }
-/* On a computer the sidebar slides away, so what is beside it glides to the middle of the
+/* On a computer the settings slide away, so what is beside them glides to the middle of the
    window, and back when it opens. Hidden, it cannot be reached by keyboard either. */
 @media (min-width: 761px) {
   .side { transition: margin-left 0.32s cubic-bezier(0.3, 0, 0.1, 1), visibility 0s; }
@@ -66,22 +67,15 @@ button { cursor: pointer; }
   border-right: 1px solid var(--line);
   overflow-y: auto;
 }
-.side-top { display: flex; align-items: center; justify-content: space-between; }
-.brand {
-  display: flex; align-items: center; gap: 0.6rem;
-  padding: 0.25rem 0.5rem;
-  color: inherit; text-decoration: none;
-  font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em;
-  border-radius: 0.5rem;
-}
+.side-title { padding: 0.25rem 0.6rem; font-size: 1.2rem; letter-spacing: -0.01em; }
 .icon-button {
   display: grid; place-items: center;
   width: 2.25rem; height: 2.25rem;
   background: none; border: 0; border-radius: 0.5rem;
 }
 .icon-button:hover, .side-action:hover { background: var(--hover); }
-svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.icon-button svg, .side-action svg, .mic svg { width: 1.25rem; height: 1.25rem; }
+svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.icon-button svg, .side-action svg { width: 1.25rem; height: 1.25rem; }
 
 .side-action {
   display: flex; align-items: center; gap: 0.6rem;
@@ -89,39 +83,25 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   background: none; border: 0; border-radius: 0.6rem;
   text-align: left; font-weight: 600;
 }
-.side-group { display: flex; flex-direction: column; gap: 0.35rem; }
-.side-grow { flex: 1; }
-.side-group h2 {
-  padding: 0 0.6rem;
-  font-size: 0.78rem; font-weight: 600; color: var(--soft);
-}
 .conversations button {
   display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
   width: 100%;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.6rem;
-  font-size: 0.92rem;
+  padding: 0.85rem 0.75rem;
+  border-radius: 0.8rem;
 }
-.tag {
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--line); border-radius: 1rem;
-  font-size: 0.7rem; font-weight: 600; color: var(--soft);
-  white-space: nowrap;
-}
-.side-group h2 { display: flex; align-items: center; gap: 0.5rem; min-height: 1.75rem; }
-.icon-button.mini { width: 1.75rem; height: 1.75rem; margin-left: auto; }
-.icon-button.mini svg { width: 1rem; height: 1rem; }
-.side-action .face { width: 1.75rem; height: 1.75rem; }
-.side-action[aria-current] { background: var(--raised); }
+/* The list of sessions, under the face on the opening screen. */
+.sessions { max-width: 34rem !important; padding: 1.5rem 0 1rem; }
+.sessions[hidden] { display: none; }
+.sessions h2 { padding: 0 0.75rem 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--soft); }
+.sessions li + li { border-top: 1px solid var(--line); }
+.sessions .side-empty { padding: 0.6rem 0.75rem 0; }
 .conversations button { background: none; border: 0; text-align: left; }
 .conversations button:hover { background: var(--hover); }
-.conversations button[aria-current] { background: var(--raised); }
 .live-dot {
   display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem;
   border-radius: 50%; background: var(--live);
 }
 .search { margin: 0.15rem 0 0.25rem; font-size: 0.9rem; }
-.conversations { overflow-y: auto; }
 .keep { padding: 0 0.1rem; }
 .switch {
   display: flex; align-items: center; gap: 0.6rem;
@@ -144,7 +124,6 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 @media (prefers-reduced-motion: reduce) { .switch-track i { transition: none; } }
 .conversations span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversations small { color: var(--soft); flex: none; font-variant-numeric: tabular-nums; }
-.side-sub { margin-top: 1rem; }
 .side-empty, .side-foot { padding: 0 0.6rem; font-size: 0.82rem; color: var(--soft); }
 .scrim { display: none; }
 
@@ -172,16 +151,6 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .bar-actions { display: flex; gap: 0.15rem; }
 .bar-actions .icon-button { color: var(--soft); }
 .bar-actions .icon-button:hover { color: var(--ink); }
-@keyframes pulse { 50% { opacity: 0.3; } }
-/* Whether Hemi is listening shows on the microphone button itself: it turns red, says Stop,
-   and a ring pulses around it. */
-@keyframes mic-ring { from { box-shadow: 0 0 0 0 rgb(226 155 155 / 0.6); } to { box-shadow: 0 0 0 0.7rem rgb(226 155 155 / 0); } }
-@media (prefers-reduced-motion: no-preference) {
-  [data-state="listening"] .mic { animation: mic-ring 1.6s ease-out infinite; }
-}
-[data-state="listening"] .mic { outline: 2px solid var(--live); outline-offset: 3px; }
-
-
 /* What Hemi heard */
 .stream {
   flex: 1; min-height: 0; overflow-y: auto;
@@ -190,7 +159,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 }
 .stream > * { width: 100%; max-width: var(--column); margin-inline: auto; }
 .welcome {
-  flex: 1;
+  flex: none;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.75rem;
   /* The face sits at the height bar.css gives it, the same as on Home. The top bar and this
      list's own padding are already above it. */
@@ -198,66 +167,16 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   text-align: center;
 }
 .welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
-/* On a computer the face is larger. It is centred in the space beside the sidebar, and in
-   the whole window once the sidebar is hidden. */
+/* On a computer the face is larger. It is centred in the space beside the settings, and in
+   the whole window once they are closed. */
 @media (min-width: 761px) {
   .welcome .center-face { width: min(11rem, 24svh); height: min(11rem, 24svh); }
   .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
 }
 .welcome h1 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
-/* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
-   Listen and Conversation sit where the eyes are and Chat under them, an upside-down
-   triangle. Sizes follow the circle, so it is the same picture on a phone and a wide screen. */
-.orb {
-  --orb: min(50vw, 12rem, 26svh);
-  position: relative; flex: none;
-  width: var(--orb); height: var(--orb);
-  background: var(--head);
-  border: 1px solid var(--eye); border-radius: 50%;
-}
-.orb-button {
-  position: absolute; translate: -50% -50%;
-  width: calc(var(--orb) * 0.3); height: calc(var(--orb) * 0.3);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
-  padding: 0;
-  background: var(--raised); color: var(--ink);
-  border: 1px solid var(--line); border-radius: 50%;
-  font-size: clamp(0.6rem, calc(var(--orb) * 0.036), 0.78rem); font-weight: 600;
-  transition: background 0.15s ease, scale 0.15s ease;
-}
-.orb-button:hover { background: var(--hover); }
-.orb-button:active { scale: 0.96; }
-.orb-button:disabled { opacity: 0.5; cursor: progress; }
-.orb-button svg { width: calc(var(--orb) * 0.12); height: calc(var(--orb) * 0.12); }
-.orb-listen { left: 29%; top: 37%; }
-.orb-talk { left: 71%; top: 37%; }
-.orb-chat { left: 50%; top: 71%; }
-.orb-stop { display: none; }
-.orb-stop rect { fill: currentColor; }
-/* The microphone's body is solid, so the symbol reads at a glance at any size. */
-.mic-body { fill: currentColor; }
-[data-state="listening"] .orb-listen { background: var(--live); color: var(--side); border-color: var(--live); outline: 2px solid var(--live); outline-offset: 3px; }
-[data-state="listening"] .orb-start { display: none; }
-[data-state="listening"] .orb-stop { display: block; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-state="listening"] .orb-listen { animation: mic-ring 1.6s ease-out infinite; }
-}
-@media (prefers-reduced-motion: reduce) { .orb-button { transition: none; } }
-/* Until Chat is pressed there is no typing box: under the circle is the project, and lower
-   still the model and how Hemi acts. */
-.is-home .composer, .is-home .dock-ai, .is-home .dock-gap { display: none; }
-.is-home .dock-row { flex-wrap: wrap; justify-content: center; row-gap: 0.4rem; padding-bottom: 0.5rem; }
-.is-home #project-button { flex-basis: 100%; justify-content: center; }
-.is-home #project-button:hover, .is-home #project-button[aria-expanded="true"] { background: none; text-decoration: underline; }
-.is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
-.is-home .dock-note { display: none; }
 .cloud-line { text-align: center; font-size: 0.8rem; color: var(--soft); }
-/* Chat pressed, nothing said yet: the typing box stands in the middle, where the circle
-   was, and takes the circle's view-transition name so one turns into the other. */
-.orb, .composer, .hearing { view-transition-name: chat-box; }
-#app:not(.is-home) .orb, .is-hearing .orb { display: none; }
-/* The record button the circle turns into while Hemi listens: a white ring round a red
-   rounded square, pressed to stop. What Hemi is doing is written under it. */
+/* The record button: a white ring round a red circle, like a phone's recorder. While Hemi
+   listens the circle is a rounded square, pressed to stop. What Hemi is doing is under it. */
 .hearing { display: grid; justify-items: center; gap: 0.45rem; padding-bottom: 0.3rem; }
 .hearing[hidden] { display: none; }
 .record {
@@ -266,19 +185,30 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   background: none; border: 0.22rem solid var(--eye); border-radius: 50%;
   transition: scale 0.15s ease;
 }
-.record i { width: 44%; height: 44%; border-radius: 26%; background: #eb5545; transition: border-radius 0.25s ease, scale 0.25s ease; }
-.record:hover i { scale: 1.06; }
+.record i { width: 82%; height: 82%; border-radius: 50%; background: #eb5545; transition: width 0.25s ease, height 0.25s ease, border-radius 0.25s ease, scale 0.25s ease; }
+.is-hearing .record i { width: 44%; height: 44%; border-radius: 26%; }
+.record:hover i { scale: 1.04; }
 /* A soft glow for as long as Hemi listens. */
-.record:not(:disabled) { animation: glow 2.4s ease-in-out infinite; }
+.is-hearing .record:not(:disabled) { animation: glow 2.4s ease-in-out infinite; }
 @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(235 85 69 / 0); } 50% { box-shadow: 0 0 1.6rem 0.2rem rgb(235 85 69 / 0.45); } }
-@media (prefers-reduced-motion: reduce) { .record:not(:disabled) { animation: none; box-shadow: 0 0 1.2rem 0.1rem rgb(235 85 69 / 0.4); } }
+@media (prefers-reduced-motion: reduce) { .is-hearing .record:not(:disabled) { animation: none; box-shadow: 0 0 1.2rem 0.1rem rgb(235 85 69 / 0.4); } }
 .record:active { scale: 0.95; }
 .record:disabled { border-color: var(--soft); cursor: progress; }
 .record:disabled i { background: var(--soft); border-radius: 50%; scale: 0.7; }
+/* A star beside the record button marks the moment being talked about. */
+.hearing { position: relative; }
+.icon-button.mark { position: absolute; left: calc(50% + 3.6rem); top: 0.95rem; width: 2.85rem; height: 2.85rem; border-radius: 50%; }
+.icon-button.mark svg { width: 1.5rem; height: 1.5rem; }
+.mark:active { scale: 0.9; }
+.mark.is-on svg path, .turn.is-starred .turn-star svg path { fill: currentColor; }
+.turn.is-starred .turn-tools { opacity: 1; }
+.turn.is-starred .turn-tool:not(.turn-star) { opacity: 0; }
+.turn.is-starred:hover .turn-tool, .turn.is-starred:focus-within .turn-tool { opacity: 1; }
+@media (hover: none) { .turn.is-starred .turn-tool:not(.turn-star) { opacity: 1; } }
+.turn.is-starred .turn-star { color: var(--ink); }
 .hearing-state { font-size: 0.9rem; font-weight: 600; color: var(--soft); min-height: 1.3em; }
 @media (prefers-reduced-motion: reduce) { .record, .record i { transition: none; } }
-.is-hearing .cloud-line, .is-hearing .composer, .is-hearing .dock-row, .is-hearing .dock-note, .is-hearing .orb { display: none; }
-.dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
+.is-hearing .cloud-line, .is-hearing .dock-note, .is-split .cloud-line { display: none; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
 .turn { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.2rem 0.75rem; }
@@ -358,66 +288,7 @@ button.turn-name:hover { background: var(--hover); }
 }
 .send:hover { opacity: 0.86; }
 .send:disabled { display: none; }
-.send:disabled + .mic { margin-left: auto; }
 .send svg { width: 1.15rem; height: 1.15rem; }
-/* Once there is something to answer, the box is one slim line. */
-.composer.is-slim { flex-direction: row; align-items: center; gap: 0.35rem; padding: 0.3rem 0.6rem; }
-.composer.is-slim .composer-row { display: contents; }
-.composer.is-slim #plus { order: 0; }
-.composer.is-slim textarea { order: 1; flex: 1; min-height: 0; padding: 0.45rem 0.2rem; }
-.composer.is-slim .busy { order: 2; }
-.composer.is-slim .send { order: 3; margin-left: 0; }
-.composer.is-slim .mic { order: 4; margin-left: 0; }
-.composer.is-slim .talk { order: 5; }
-
-/* Under the box: the project menu at the left, the model and the mode at the right. */
-.dock-row { position: relative; display: flex; align-items: center; gap: 0.25rem; padding: 0 0.35rem; min-height: 2rem; }
-.dock-gap { flex: 1; }
-.dock-ai { padding: 0 0.35rem; font-size: 0.82rem; color: var(--soft); min-width: 0; }
-.pick {
-  flex: none;
-  display: inline-flex; align-items: center; gap: 0.35rem;
-  padding: 0.3rem 0.55rem;
-  background: none; border: 0; border-radius: 0.6rem;
-  font-size: 0.92rem; color: var(--ink);
-}
-.pick[hidden] { display: none; }
-.pick:hover, .pick[aria-expanded="true"] { background: var(--hover); }
-.pick small { font-size: inherit; color: var(--soft); }
-.pick svg { width: 1rem; height: 1rem; color: var(--soft); }
-.menu {
-  position: absolute; left: 0; bottom: calc(100% + 0.4rem); z-index: 5;
-  width: min(22rem, calc(100vw - 2rem)); max-height: min(75vh, 36rem); overflow-y: auto;
-  display: flex; flex-direction: column; gap: 0.15rem;
-  padding: 0.5rem;
-  background: var(--raised);
-  border: 1px solid var(--line); border-radius: 1rem;
-  box-shadow: 0 10px 32px rgb(0 0 0 / 0.5);
-}
-.menu[hidden], .menu-levels[hidden] { display: none; }
-.menu-right { left: auto; right: 0; }
-.menu hr { width: 100%; margin: 0.3rem 0; border: 0; border-top: 1px solid var(--line); }
-.menu-title, .menu-note { padding: 0.3rem 0.6rem; font-size: 0.85rem; color: var(--soft); }
-.menu-rows, .menu-levels { display: flex; flex-direction: column; gap: 0.15rem; }
-.menu-line { display: flex; align-items: center; gap: 0.15rem; }
-.menu-line .menu-item { flex: 1; min-width: 0; }
-.menu-item {
-  display: flex; align-items: center; gap: 0.6rem;
-  width: 100%; padding: 0.45rem 0.6rem;
-  background: none; border: 0; border-radius: 0.6rem;
-  text-align: left; color: var(--ink);
-}
-.menu-item:hover { background: var(--hover); }
-.menu-item b { font-weight: 500; }
-.menu-item svg { flex: none; width: 1.15rem; height: 1.15rem; color: var(--soft); }
-.menu-item[aria-current] > svg:last-child { color: var(--ink); }
-.menu-words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
-.menu-words b { flex: none; }
-.menu-words small:not(.tag) { flex-basis: 100%; font-size: 0.85rem; color: var(--soft); }
-.menu-more b { flex: 1; }
-.menu-more small { color: var(--soft); }
-.menu .search { margin: 0 0 0.3rem; }
-.menu .icon-button[aria-pressed="true"] svg { color: var(--ink); }
 .link { padding: 0; background: none; border: 0; color: var(--ink); text-decoration: underline; font-size: inherit; }
 
 /* What Hemi says back */
@@ -437,24 +308,6 @@ button.turn-name:hover { background: var(--hover); }
 .card a { color: var(--ink); }
 .card summary { cursor: pointer; color: var(--soft); font-size: 0.92rem; }
 .card details ul { margin-top: 0.5rem; font-size: 0.92rem; }
-/* The listening button is a plain sound-wave symbol in the typing box. While Hemi listens it
-   becomes a red Stop button with a ring, so nobody can miss that it is on. */
-.mic {
-  flex: none;
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
-  min-width: 2.25rem; height: 2.25rem; padding: 0;
-  background: none; color: var(--ink);
-  border: 0; border-radius: 2rem;
-  font-weight: 700;
-}
-.mic:hover { background: var(--hover); }
-.mic:disabled { opacity: 0.5; cursor: progress; }
-.mic span, .mic-stop { display: none; }
-.mic-stop rect { fill: currentColor; }
-[data-state="listening"] .mic { padding: 0 0.9rem 0 0.7rem; background: var(--live); color: var(--side); }
-[data-state="listening"] .mic:hover { opacity: 0.86; }
-[data-state="listening"] .mic-start { display: none; }
-[data-state="listening"] .mic-stop, [data-state="listening"] .mic span { display: block; }
 .dock-note { text-align: center; font-size: 0.78rem; color: var(--soft); }
 .alert {
   padding: 0.6rem 0.9rem;
@@ -500,7 +353,7 @@ button.turn-name:hover { background: var(--hover); }
 }
 .button-main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
-/* Phones: the sidebar becomes a drawer */
+/* Phones: the settings become a drawer */
 @media (max-width: 760px) {
   .app[data-side="closed"] .side { display: flex; }
   .side {
@@ -518,53 +371,28 @@ button.turn-name:hover { background: var(--hover); }
 /* The online version cannot build yet */
 .is-online .local-only { display: none; }
 
-/* Talking to Hemi, and its Hemlings: a layout with example content until models are connected */
-.example-note {
-  padding: 0.6rem 0.9rem;
-  border: 1px dashed var(--line); border-radius: 0.9rem;
-  font-size: 0.88rem; color: var(--soft);
-}
-.steps { list-style: none !important; padding-left: 0 !important; }
-.steps li { display: flex; gap: 0.6rem; }
-.steps .todo { color: var(--soft); }
-.steps b { width: 1rem; flex: none; text-align: center; }
-.title:disabled { cursor: default; color: inherit; }
-.title:disabled:hover { background: none; }
-
 /* Handing a conversation to the person's own AI */
 .button-small { padding: 0.3rem 0.8rem; font-size: 0.85rem; white-space: nowrap; }
 .bar-actions { align-items: center; }
 .ask-everyone.is-wide { width: min(44rem, calc(100% - 2rem)); }
 .hand-text { min-height: 12rem; max-height: 45vh; resize: vertical; font-size: 0.9rem; line-height: 1.45; }
 .hand-note { font-size: 0.85rem; }
+#hand-partners { margin-bottom: 0.8rem; }
+#hand-partners .chip { padding: 0.35rem 0.8rem; font-size: 0.88rem; }
+#hand-partners .chip[aria-pressed="true"] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
 a.button { color: inherit; text-decoration: none; }
 .hand-go[aria-disabled="true"], .hand-go:disabled { opacity: 0.4; pointer-events: none; }
-@media (max-width: 760px) { #hand-off { padding: 0.3rem 0.6rem; } }
+@media (max-width: 760px) { #hand-off { padding: 0.3rem 0.8rem; } }
 
 /* The entry to the voices Hemi knows. What it opens lives in voices.js. */
 .side-small { font-size: 0.88rem; padding: 0.45rem 0.6rem; }
 
-/* On a phone the page is laid out like a chat app: the face and one line in the middle, and
-   the typing box with the microphone at the bottom. The top bar is in bar.css. */
+/* On a phone the title has a row of its own under the buttons, so it can be read. */
 @media (max-width: 760px) {
-  .dock-note, #effort-name { display: none; }
-  .dock-ai { font-size: 0.75rem; }
-  .bar { padding: 0.5rem 0.9rem; }
+  .bar { flex-wrap: wrap; gap: 0 0.75rem; padding: 0.25rem 0.75rem 0.4rem; }
+  .bar-title { order: 1; flex-basis: 100%; }
+  .bar-actions { margin-left: auto; }
 }
-
-/* Projects in the sidebar: an icon for the kind of project, its name and its version */
-.projects button { align-items: center; gap: 0.6rem; justify-content: flex-start; }
-.projects svg { width: 1.15rem; height: 1.15rem; flex: none; color: var(--soft); }
-.projects span { flex: 1; }
-.versions { list-style: none !important; padding-left: 0 !important; gap: 0.5rem !important; }
-.versions li { display: flex; align-items: baseline; gap: 0.6rem; }
-.versions b { flex: none; min-width: 2.2rem; font-variant-numeric: tabular-nums; }
-.versions span { flex: 1; }
-.versions .is-current b { color: var(--live); }
-.versions .link { flex: none; font-size: 0.85rem; color: var(--soft); }
-.brand.side-action { flex: 1; font-size: 1.2rem; padding-left: 0.6rem; }
-.brand.side-action[aria-current] { background: none; }
-.brand.side-action:hover { background: var(--hover); }
 
 /* Two windows: the transcript, and what Hemi works out, with a line between them. On a
    computer they stand side by side; on a phone the transcript is above. The line carries
@@ -612,7 +440,7 @@ button.idea-text:hover { text-decoration: underline; }
   mask-image: linear-gradient(#000 60%, transparent);
 }
 
-/* Hand off: the one button that sends words, with what it does beside it. */
+/* Send to: the one button that sends words, with what it does beside it. */
 .hand-tidy { display: flex; align-items: flex-start; gap: 0.7rem; margin-top: 0.8rem; }
 .hand-tidy[hidden] { display: none; }
 .hand-tidy .button { flex: none; }

@@ -231,16 +231,14 @@ def main() -> None:
             page.click("#cloud")
             page.click("#confirm-yes")
         if DEVICE and not OLDER:
-            if PHONE:
-                page.click("#open-side")
+            page.click("#open-side")
             page.click("#on-device")
             page.click("#confirm-yes")
             expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
-            if PHONE:
-                page.click("#scrim", position={"x": 390, "y": 400})
+            page.click("#open-side")
 
         began = time.monotonic()
-        page.locator("#listen-big:visible, #mic:visible").first.click()
+        page.locator("#listen-big:visible, #mic:visible, #record:visible").first.click()
         if OLDER and not DEVICE:
             page.click("#agree-yes")
         else:
@@ -265,7 +263,7 @@ def main() -> None:
                 print("Live:", wrong(said, " ".join(live)))
             if not OLDER:
                 assert not [one for one in posted if one > 4], "sound was sent before Stop"
-            page.locator("#hearing-stop:visible").click()
+            page.locator("#hearing-stop:visible, #record:visible").click()
         stopped = time.monotonic()
         if OFFLINE:
             expect(page.locator("#left")).to_contain_text("could not reach", timeout=120_000)

@@ -1,7 +1,7 @@
 // The summary of a session: what mattered, what to do next, and a ready prompt for each step
 // or for starting the project. Hemi's AI writes the summary, on Hemi's server at Cloudflare
-// (Gemma, an open model from Google), only when the person presses "Sum up". The prompts are
-// put together here, on the device, from that summary and the words that were really said.
+// (Gemma, an open model from Google; Claude for the owner), when the person presses "Sum up"
+// or by itself after a recording the cloud wrote down (see hemi.js). The prompts are put together here, on the device, from that summary and the words that were really said.
 import { ownerHeaders } from "./claude.js";
 import { nameOf, readNotes } from "./library.js";
 
@@ -13,7 +13,9 @@ const FAILED = "Hemi's AI did not answer. Your session is still here. Try again 
 
 // Answers { notes } or { problem } with words to show the person.
 export async function sumUp(conversation, ask = fetch) {
-  const turns = conversation.turns.map((turn) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text }));
+  const turns = conversation.turns.map((turn) => ({
+    who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text, ...(turn.starred ? { starred: true } : {}),
+  }));
   try {
     const response = await ask("/api/sum", {
       method: "POST",

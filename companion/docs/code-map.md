@@ -88,7 +88,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | File | What it does |
 | --- | --- |
 | `index.html`, `intro.css`, `intro.js` | **Home**, the front page that introduces Hemi and the accessory. |
-| `app.html`, `hemi.css`, `hemi.js` | **App**, where Hemi listens and shows conversations. `hemi.js` draws the page and is the largest file here. |
+| `app.html`, `hemi.css`, `hemi.js` | **App**, a recorder: one button, the list of sessions, and each session with its words, summary and Send to. `hemi.js` draws the page and is the largest file here. |
 | `bar.css`, `bar.js` | The top bar both pages share, and the fast switch between them. |
 | `accessory.html` | A small page that sends old links on to Home. |
 | `hemi.svg`, `hemi-icon.png`, `hemi-touch.png` | The logo, as a tab icon and a phone home-screen icon. |
@@ -99,21 +99,20 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `library.js` | The conversations the page knows, the choice to keep them in this browser, and the Hand off prompt. |
+| `library.js` | The conversations the page knows, the choice to keep them in this browser, and the prompt that Send to makes. |
 | `notes.js` | What Hemi works out while it listens: ideas, who raised them and open questions, found with plain rules. |
-| `projects.js` | The example projects in the sidebar, their icons and versions. |
-| `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
+| `choices.js` | The choices the page remembers: which AI to send to, and whether to sum up after Stop. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
 | `claude.js` | The owner's switch that lets Claude write summaries and prompts. Shown only at `app?claude`. |
-| `sum.js` | Asks the server for a summary when "Sum up" is pressed, and builds the ready prompt for each next step and for starting the project. |
-| `tidy.js` | Asks the server for a clear prompt when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
+| `sum.js` | Asks the server for a summary, after Stop or when "Sum up" is pressed, and builds the ready prompt for each next step and for starting the project. |
+| `tidy.js` | Asks the server for a clear prompt when "Tidy with Hemi's AI" is pressed in Send to, and puts the words that were really said under it. |
 
 ### Listening in the browser
 
 | File | What it does |
 | --- | --- |
 | `browser.js` | Opens the microphone, records, and passes sound to the worker below. Used only online. |
-| `recording.js` | Keeps the sound of a session on this device until its words are written down, then deletes it. |
+| `recording.js` | Keeps the sound of a session, and the moments marked in it, on this device until its words are written down, then deletes it. |
 | `cutting.js` | Decides where to cut a finished recording: at the quietest moments and where the voice changes, with long silences left out. |
 | `capture.js` | Runs on the browser's sound thread and hands sound on in small pieces. |
 | `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. After Stop it sends the recording to the server below for its words. With "Keep sound on this device" on, it writes the words itself, and shows some while people talk. |
@@ -129,7 +128,7 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
-| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used only when someone presses "Tidy with Hemi's AI" in Hand off. |
+| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used only when someone presses "Tidy with Hemi's AI" in Send to. |
 | `sum.js` | `/api/sum`: reads a session and answers with a summary, key points, next steps and the project in it, if there is one. Used only when someone presses "Sum up". |
 | `writer.js` | Chooses who writes a summary or a prompt: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
 | `claude.js` | `/api/owner`, the check of the owner's code, and the call to Claude through Cloudflare, with what it costs. |

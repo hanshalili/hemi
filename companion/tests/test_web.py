@@ -228,7 +228,6 @@ def test_the_page_carries_its_key_and_loads_nothing_from_elsewhere(served: Site)
         "/bar.js",
         "/hemi.js",
         "/library.js",
-        "/projects.js",
         "/choices.js",
         "/notes.js",
         "/chime.js",

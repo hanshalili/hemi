@@ -1,7 +1,7 @@
 /* The bar across the top of every page: Hemi's face at the left, Home and App at the right.
    Home and the app both load this file and use the same markup, so the bar is the same
    pixels on both and stays put while the page under it changes. In the app the face lies
-   on its side, where its two eyes read as the lines of a menu, and it opens the sidebar. */
+   on its side, where its two eyes read as the lines of a menu, and it opens the settings. */
 :root {
   --topbar: 3.25rem;
   /* One background for every page, so going between them changes no colour. */
@@ -62,7 +62,7 @@
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.14s; }
 ::view-transition-group(center-face) { animation-duration: 0.2s; }
 ::view-transition-old(center-face), ::view-transition-new(center-face) { animation-duration: 0.2s; }
-/* Inside the app the circle turns into the typing box and back: a little slower, and each
+/* Inside the app Hemi's face turns into the line between two windows and back: a little slower, and each
    picture keeps its own shape while the frame changes size, so nothing looks squashed. */
 html.morphing::view-transition-group(chat-box), html.morphing::view-transition-group(center-face) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1); }
 html.morphing::view-transition-old(chat-box), html.morphing::view-transition-new(chat-box) { animation-duration: 0.3s; height: 100%; object-fit: contain; }
