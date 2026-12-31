@@ -1,7 +1,8 @@
 // Asks Hemi's AI to turn what was said into a clear prompt, when the person presses "Tidy
 // with Hemi's AI" in Hand off. This is the only thing in Hand off that sends words anywhere:
 // they go to Hemi's server on Cloudflare, where Gemma, an open model from Google, rewrites
-// them. Nothing is kept there. The page says so beside the button, and never asks by itself.
+// them. Cloudflare keeps nothing. For the owner Claude does it, and Anthropic keeps the words
+// for 30 days. The page says so beside the button, and never asks by itself.
 import { ownerHeaders } from "./claude.js";
 import { nameOf } from "./library.js";
 

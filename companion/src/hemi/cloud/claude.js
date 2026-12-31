@@ -4,13 +4,16 @@
 // hold. Because hemi.computer is public, two things stand between a stranger and that credit:
 // the owner's code, a secret on Cloudflare that never reaches the page's files, and a daily
 // limit in dollars (budget.js). The gateway named here carries a limit of its own as well.
-export const MODEL = "anthropic/claude-sonnet-5.6";
-export const GATEWAY = "hemi";
+export const MODEL = "anthropic/claude-opus-5.6";
+// Anthropic keeps what this model reads and writes for 30 days, whoever asks
+// (https://support.claude.com/articles/15425996-data-retention-practices-for-covered-models/), so
+// it has a gateway of its own. The gateway "hemi" uses only models that keep nothing.
+export const GATEWAY = "hemi-opus";
 // Dollars per token are the same as millionths of a dollar per million tokens, so these are
-// millionths of a dollar for one token: $2 in and $10 out per million, looked up 2026-12-31.
-// https://developers.cloudflare.com/ai/models/anthropic/claude-sonnet-5.6/
-const IN = 2;
-const OUT = 10;
+// millionths of a dollar for one token: $4 in and $20 out per million, looked up 2026-12-31.
+// https://developers.cloudflare.com/ai/models/anthropic/claude-opus-5.6/
+const IN = 4;
+const OUT = 20;
 // Claude thinks before it writes, and the thinking counts as writing.
 export const MAX_OUT = 4000;
 const LEAST_CODE = 12;

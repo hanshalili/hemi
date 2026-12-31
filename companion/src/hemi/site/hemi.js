@@ -543,8 +543,8 @@ function sumButton(conversation, label) {
   return go;
 }
 const sumNote = () => `Summary, next steps and prompts. ${usesClaude()
-  ? "Sends these words through Cloudflare to Anthropic, where Claude reads them. If Claude cannot answer, Gemma on Cloudflare does."
-  : "Sends these words to Cloudflare, where Gemma, an open AI model from Google, reads them."} Nothing is kept there. Press it only if the people who spoke are fine with that.`;
+  ? "Sends these words through Cloudflare to Anthropic, where Claude reads them. Anthropic keeps them for 30 days. If Claude cannot answer, Gemma on Cloudflare does, and keeps nothing."
+  : "Sends these words to Cloudflare, where Gemma, an open AI model from Google, reads them. Nothing is kept there."} Press it only if the people who spoke are fine with that.`;
 const NOT_CLAUDE = "Claude could not write this one, so Gemma did. The daily limit may be reached or the credit used up.";
 function sumOffer(conversation) {
   return [sumButton(conversation, "Sum up"), element("p", "work-note", sumNote())];
@@ -607,7 +607,7 @@ function drawSummary(conversation) {
   }
   const again = sumButton(conversation, "Sum up again");
   again.classList.remove("button-main");
-  rest.push(element("p", "work-note", "Hemi's AI wrote this and can get things wrong. The transcript is the record. Summing up again sends the words again; nothing is kept there."), again);
+  rest.push(element("p", "work-note", "Hemi's AI wrote this and can get things wrong. The transcript is the record. Summing up again sends the words again."), again);
   $("sketch").replaceChildren(...rest);
 }
 // An empty conversation that was opened and left is not worth listing.
@@ -1176,7 +1176,7 @@ const usesCloud = () => canCloud && hemi.cloud();
 // Online, the sound is on this device until its words are written down.
 const UNTIL_WRITTEN = hemi.records ? "Hemi deletes its recording from this device once the words are written down, and you can play it here until you close the page. One it could not write down is deleted when you open Hemi a day later. " : "";
 const toHemisAI = () => (usesClaude()
-  ? " When you press Sum up or Tidy, the words go through Cloudflare to Claude at Anthropic, and neither keeps them."
+  ? " When you press Sum up or Tidy, the words go through Cloudflare to Claude at Anthropic, which keeps them for 30 days."
   : " When you press Sum up or Tidy, the words go to Hemi's AI on Cloudflare, which keeps nothing.");
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
@@ -1942,7 +1942,7 @@ function drawClaude() {
   $("claude-row").hidden = !canTidy || !usesClaude();
   claudeSwitch.setAttribute("aria-checked", String(usesClaude()));
   $("hand-tidy-note").textContent = usesClaude()
-    ? "Sends these words through Cloudflare to Anthropic, where Claude rewrites them as a clear prompt. If Claude cannot answer, Gemma on Cloudflare does. Nothing is kept there."
+    ? "Sends these words through Cloudflare to Anthropic, where Claude rewrites them as a clear prompt. Anthropic keeps them for 30 days. If Claude cannot answer, Gemma on Cloudflare does, and keeps nothing."
     : tidyNote;
   drawKeeping();
   drawWork();

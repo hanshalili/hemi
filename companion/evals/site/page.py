@@ -704,8 +704,10 @@ def check_claude(page: Page, address: str) -> None:
         expect(page.locator("#claude-problem")).to_contain_text(problem)
     expect(page.locator("#ask-claude")).to_be_hidden()
     expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
-    expect(page.locator("#side-foot")).to_contain_text("Claude at Anthropic")
-    expect(page.locator("#hand-tidy-note")).to_contain_text("Anthropic")
+    expect(page.locator("#side-foot")).to_contain_text(
+        "Claude at Anthropic, which keeps them for 30 days"
+    )
+    expect(page.locator("#hand-tidy-note")).to_contain_text("keeps them for 30 days")
     page.reload()
     expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
     page.click("#claude")
