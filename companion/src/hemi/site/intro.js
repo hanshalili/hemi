@@ -1,4 +1,4 @@
-// "Your whole day, sorted": the example conversations start in the order they happened, and move
+// "Urgent things first": the example conversations start in the order they happened, and move
 // into order of urgency when the visitor reaches them. Without this script, or with reduced
 // motion, they are simply in their final order.
 const day = document.querySelector(".day");
