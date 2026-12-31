@@ -43,7 +43,7 @@
     </div>
 
     <nav class="side-group side-grow" aria-label="Sessions">
-      <h2><span id="conversations-title">Sessions</span>
+      <h2><button class="side-title" id="conversations-title" type="button" title="Back to the start screen">Sessions</button>
         <button class="icon-button mini" id="new" type="button" aria-label="New session" title="New session">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -120,6 +120,7 @@
         <p class="welcome-line" id="welcome-line" role="status"></p>
       </div>
       <div class="turns-home" id="turns-home"></div>
+      <p class="pane-hint" id="cleaned" hidden><span id="cleaned-text"></span> <button class="link" id="as-heard" type="button"></button></p>
       <p class="pane-hint" id="words-hint" hidden></p>
       <p class="preview" id="preview" hidden></p>
       <p class="speech" id="speech" aria-hidden="true" hidden><i></i><i></i><i></i></p>

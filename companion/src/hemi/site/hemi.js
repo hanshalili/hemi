@@ -454,6 +454,7 @@ function showRoom(to) {
   shown = null;
   room = to;
   home.replaceChildren(to.list);
+  $("cleaned").hidden = true;
   drawWork(true);
   stream.classList.toggle("has-turns", to.list.children.length > 0);
   title.textContent = to.title;
@@ -656,6 +657,7 @@ async function readSession(conversation) {
   }
   const { notes } = summed;
   Object.assign(conversation, { notes, made: { prompt: "", page: "" }, trouble: "", gemma: usesClaude() && summed.by === "gemma" });
+  drawCleaned(conversation, summed.clean());
   // The first words make a poor title. A name the person gave stays.
   if (!conversation.named && notes.title) {
     conversation.title = notes.title;
@@ -760,10 +762,16 @@ function drawSummary(conversation) {
   if (now === drawn) return;
   drawn = now;
   const at = (moment) => clock.format(moment);
+  const listed = (name, items) => {
+    if (!items.length) return [];
+    const points = element("ul", "points");
+    points.append(...items.map((item) => element("li", "", item)));
+    return [element("h2", "", name), points];
+  };
   const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary)];
   if (conversation.gemma) work.push(element("p", "work-note", NOT_CLAUDE));
-  work.push(element("h2", "", "Next steps"));
   if (notes.steps.length) {
+    work.push(element("h2", "", "Next steps"));
     const steps = element("ul", "ideas");
     steps.append(...notes.steps.map((step) => {
       const row = element("li", "idea step");
@@ -771,16 +779,12 @@ function drawSummary(conversation) {
       go.type = "button";
       go.setAttribute("aria-label", `Get a prompt for: ${step.text}`);
       go.addEventListener("click", () => openHand(stepPrompt(step, notes, conversation, at)));
-      row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", `From ${step.by}`)] : []), go);
+      row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", step.by)] : []), go);
       return row;
     }));
     work.push(steps);
-  } else work.push(element("p", "work-none", "Nothing to do came up."));
-  if (notes.points.length) {
-    const points = element("ul", "points");
-    points.append(...notes.points.map((point) => element("li", "", point)));
-    work.push(element("h2", "", "Key points"), points);
   }
+  work.push(...listed("Decided", notes.decided), ...listed("Still open", notes.open), ...listed("Also worth keeping", notes.points));
   $("work").replaceChildren(...work);
 
   const rest = [...promptPart(conversation), ...buildPart(conversation)];
@@ -792,6 +796,25 @@ function drawSummary(conversation) {
   $("sketch").replaceChildren(...rest);
   drawBusy();
 }
+// After the summary, the transcript reads without "um" and with clear mishearings put right.
+// What was heard is kept, and a link under the transcript shows it.
+function drawCleaned(conversation, turns = conversation.turns) {
+  for (const turn of turns) {
+    const words = lists.get(conversation.id)?.querySelector(`[data-turn="${turn.id}"] .turn-text`);
+    if (words) words.textContent = wordsShown(conversation, turn);
+  }
+  if (conversation !== shown) return;
+  const count = conversation.turns.filter((turn) => turn.heard).length;
+  $("cleaned").hidden = !count;
+  $("cleaned-text").textContent = conversation.asHeard ? "This is what Hemi heard." : `Hemi cleaned up ${count === 1 ? "1 line" : `${count} lines`}.`;
+  $("as-heard").textContent = conversation.asHeard ? "Show it cleaned up" : "Show what it heard";
+}
+const wordsShown = (conversation, turn) => (conversation.asHeard && turn.heard) || turn.text;
+$("as-heard").addEventListener("click", () => {
+  shown.asHeard = !shown.asHeard;
+  drawCleaned(shown);
+});
+
 // An empty conversation that was opened and left is not worth listing.
 function leave() {
   if (shown && !shown.turns.length && shown !== live && shown !== buildHome) {
@@ -826,6 +849,7 @@ function show(conversation) {
   shown = conversation;
   room = null;
   home.replaceChildren(listFor(conversation));
+  drawCleaned(conversation, []);
   stream.classList.add("has-turns");
   drawWork();
   title.textContent = conversation.title;
@@ -926,7 +950,7 @@ function drawTurn(conversation, turn) {
   name.addEventListener("click", () => askWho(conversation, turn));
   const time = element("time", "", clock.format(at));
   time.dateTime = turn.at;
-  const words = element("p", "turn-text", turn.text);
+  const words = element("p", "turn-text", wordsShown(conversation, turn));
   const tools = element("span", "turn-tools");
   tools.append(
     tool("Fix this line", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", () => fixLine(conversation, turn, item)),
@@ -1150,14 +1174,16 @@ function fixLine(conversation, turn, item) {
     if (save && fixed && fixed !== turn.text) {
       turn.text = fixed;
       turn.fixed = true;
+      delete turn.heard;
       if (conversation.turns[0] === turn && !conversation.named) {
         conversation.title = titleFrom(fixed);
         if (conversation === shown) $("title").textContent = conversation.title;
       }
       changed(conversation);
     }
-    words.textContent = turn.text;
+    words.textContent = wordsShown(conversation, turn);
     box.replaceWith(words);
+    drawCleaned(conversation, []);
   };
   box.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); finish(true); }
@@ -1802,24 +1828,23 @@ agreeBuild.addEventListener("close", () => {
   });
 });
 
-$("clear").addEventListener("click", () => {
+// Back to the start screen: the face and the circle with Listen, Conversation and Chat. A new
+// session begins only when one of those is pressed, so an empty one is never opened here.
+function goToStart() {
+  closeMenus();
+  tuck();
+  if (app.dataset.state !== "idle") {
+    if (live) show(live);
+    return tell(app.dataset.state === "writing"
+      ? "Hemi is still writing down what you said. One moment."
+      : "Hemi is still listening. Press the red button first.", true, true);
+  }
   chatOpen = false;
+  chat.list.replaceChildren();
   showRoom(chat);
   tell("");
-  tuck();
-});
-
-function newConversation() {
-  // What Hemi hears next goes into this new conversation's successor, not the one before.
-  live = null;
-  startConversation(new Date());
-  chatOpen = true;
-  drawComposer();
-  tuck();
-  ask.focus();
 }
-$("new").addEventListener("click", newConversation);
-$("plus").addEventListener("click", newConversation);
+for (const id of ["clear", "conversations-title", "new", "plus"]) $(id).addEventListener("click", goToStart);
 
 // The menus under the typing box: the project, the model with its effort, and how freely
 // Hemi may act. They are a layout for now: nothing is connected, and each menu says so.
@@ -1997,11 +2022,7 @@ function drawProjectMenu() {
   const fresh = element("button", "menu-item");
   fresh.type = "button";
   fresh.append(icon("M12 5v14M5 12h14"), element("b", "", "New session"));
-  fresh.addEventListener("click", () => {
-    closeMenus();
-    showRoom(chat);
-    tell("A session starts when Hemi listens. Press the microphone, and Hemi says out loud that it has started.", true);
-  });
+  fresh.addEventListener("click", goToStart);
   panel.replaceChildren(search, rows, element("hr"), fresh);
 }
 makeMenu($("project-button"), $("project-menu"), drawProjectMenu);

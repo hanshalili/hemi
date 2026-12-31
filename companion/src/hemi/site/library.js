@@ -125,6 +125,9 @@ export function readNotes(raw) {
   return {
     title: words(raw.title, 80),
     summary,
+    // Notes from an older Hemi have neither of these two.
+    decided: list(raw.decided).map((one) => words(one, 300)).filter(Boolean),
+    open: list(raw.open).map((one) => words(one, 300)).filter(Boolean),
     points: list(raw.points).map((point) => words(point, 300)).filter(Boolean),
     steps: list(raw.steps).map((step) => ({ text: words(step?.text, 300), by: words(step?.by, 60) })).filter((step) => step.text),
     project: name && goal ? { name, goal } : null,
@@ -151,7 +154,7 @@ function readSaved(raw) {
     for (const turn of item.turns) {
       const at = moment(turn?.at);
       if (!turn || typeof turn.id !== "string" || !at || typeof turn.text !== "string") continue;
-      turns.push({ id: turn.id, at, speaker: text(turn.speaker, 60), text: turn.text, note: turn.note === true });
+      turns.push({ id: turn.id, at, speaker: text(turn.speaker, 60), text: turn.text, note: turn.note === true, ...(typeof turn.heard === "string" ? { heard: turn.heard } : {}) });
     }
     if (!turns.length) continue;
     conversations.push({
@@ -217,7 +220,7 @@ export class Library {
       );
       const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, made, turns }) => ({
         id, startedAt, title, named, ...(notes ? { notes, made } : {}),
-        turns: turns.map(({ id: turnId, at, speaker, text: words, note }) => ({ id: turnId, at, speaker, text: words, note })),
+        turns: turns.map(({ id: turnId, at, speaker, text: words, note, heard }) => ({ id: turnId, at, speaker, text: words, note, ...(heard ? { heard } : {}) })),
       }));
       this.storage.setItem(SAVED, JSON.stringify({ version: 1, conversations }));
       this.failed = false;

@@ -109,6 +109,8 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   white-space: nowrap;
 }
 .side-group h2 { display: flex; align-items: center; gap: 0.5rem; min-height: 1.75rem; }
+.side-title { padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.side-title:hover { color: var(--ink); }
 .icon-button.mini { width: 1.75rem; height: 1.75rem; margin-left: auto; }
 .icon-button.mini svg { width: 1rem; height: 1rem; }
 .side-action .face { width: 1.75rem; height: 1.75rem; }

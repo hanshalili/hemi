@@ -105,7 +105,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
 | `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |
-| `sum.js` | Asks the server for a summary after Stop, and builds the ready prompt for each next step. |
+| `sum.js` | Asks the server for a summary after Stop, cleans up the transcript (no "um", misheard words put right, what was heard kept), and builds the ready prompt for each next step. |
 | `first-version.js` | Asks the server for a first version of what people described, and shows the page it wrote in a closed box that can reach nothing. |
 | `tidy.js` | Asks the server for a clear prompt, after the summary or when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
 
@@ -131,7 +131,7 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
 | `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used after the summary, and by "Tidy with Hemi's AI" in Hand off. |
-| `sum.js` | `/api/sum`: reads a session and answers with a summary, key points, next steps and the project in it, if there is one. Used after Stop. |
+| `sum.js` | `/api/sum`: reads a session and answers with a summary, next steps, what was decided, what is still open, the project in it, if there is one, and words that were misheard. Used after Stop. |
 | `build.js` | `/api/build`: writes a simple first version of that project as one web page. |
 | `writer.js` | Chooses who writes a summary, a prompt or a first version: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
 | `claude.js` | `/api/owner`, the check of the owner's code, and the call to Claude through Cloudflare, with what it costs. |
@@ -170,6 +170,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
 | `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
+| `evals/summaries/` | Five invented talks (`talks.json`) and `run.mjs`, which prints what to ask a model and checks its answers. |
 | `evals/triage/` | Example conversations for ranking what matters (`cases.jsonl`). |
 
 ## Other files in `companion/`

@@ -188,6 +188,17 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#clear")
     expect(page.locator("#project-button")).to_be_visible()
 
+    # "Sessions" and its plus bring back the start screen, and open no empty session.
+    for button in ("#conversations-title", "#new"):
+        page.locator("#projects button").first.click()
+        expect(page.locator("#orb")).to_be_hidden()
+        listed = page.locator("#conversations li").count()
+        page.click(button)
+        for one in ("#listen-big", "#talk-big", "#chat-big"):
+            expect(page.locator(one)).to_be_visible()
+        expect(page.locator("#split .pane-work")).to_be_hidden()
+        assert page.locator("#conversations li").count() == listed
+
     # On a computer the face is large. With the sidebar open, the face, the circle and the
     # row under it are centred in the space beside it, to the pixel, at several window
     # widths. With the sidebar hidden they are centred in the whole window.
