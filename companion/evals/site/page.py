@@ -475,7 +475,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             "turns": [
                 {"who": "", "text": "we keep forgetting whose turn it is to bring snacks"},
                 {"who": "Eli", "text": "So a snack rota app."},
-            ]
+            ],
+            "kind": "",
         }
     ], asked
     shot("3b-tidy")

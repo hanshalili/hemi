@@ -63,8 +63,12 @@ test("a used up day calls no model, and an answer that cannot be read is not sho
 test("odd shapes from the model are dropped, not passed on", () => {
   const lines = linesOf(SAID);
   const notes = notesFrom(JSON.stringify({ summary: "Fine.", points: "no", steps: [null, 4, { text: ["x"] }], project: { name: "Only a name" } }), lines);
-  assert.deepEqual(notes, { title: "", summary: "Fine.", decided: [], steps: [], open: [], points: [], project: null, fixes: [] });
+  assert.deepEqual(notes, { kind: "", title: "", summary: "Fine.", decided: [], steps: [], open: [], points: [], project: null, fixes: [] });
   assert.equal(notesFrom("null", lines), null);
+  // Steps as plain words still count, a kind Hemi does not know does not, and a wrong price goes.
+  const other = notesFrom(JSON.stringify({ kind: "poem", summary: "Fine.", steps: ["Call the vet"], points: ["It costs 3.80"] }), linesOf({ turns: [{ text: "It's three eighty" }] }));
+  assert.deepEqual([other.kind, other.steps, other.points], ["", [{ text: "Call the vet", by: "" }], []]);
+  assert.equal(notesFrom(JSON.stringify({ kind: "plan", summary: "Fine." }), lines).kind, "plan");
   assert.equal(readNotes({ points: ["x"] }), null);
 });
 
