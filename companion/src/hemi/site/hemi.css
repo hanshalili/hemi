@@ -218,86 +218,83 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   text-align: center;
 }
 .welcome .center-face { display: block; flex: none; width: var(--face-size); height: var(--face-size); }
-/* On a computer the face is larger. It is centred in the space beside the sidebar, and in
-   the whole window once the sidebar is hidden. */
-@media (min-width: 761px) {
-  .welcome .center-face { width: min(11rem, 24svh); height: min(11rem, 24svh); }
-  .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
-}
-.welcome-line { min-height: 2.2rem; font-size: clamp(1.1rem, 3vw, 1.4rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
-/* A length the browser can move smoothly from one size to another. */
-@property --orb { syntax: "<length>"; inherits: true; initial-value: 192px; }
-/* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
-   Listen and Conversation sit where the eyes are and Chat under them, an upside-down
-   triangle. Sizes follow the circle, so it is the same picture on a phone and a wide screen. */
+.welcome h1 { font-size: clamp(2rem, 4.6vw, 3rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 700; text-wrap: balance; }
+.welcome-line { max-width: 33rem; font-size: clamp(1.05rem, 1.6vw, 1.2rem); line-height: 1.5; text-wrap: balance; color: var(--soft); }
+/* The start screen is one group in the middle: the face, the question, one sentence and the
+   button, with nothing to look for further down. */
+:is(.is-home, .is-fresh) .main { justify-content: center; padding-bottom: 5svh; }
+:is(.is-home, .is-fresh) .split { flex: 0 1 auto; }
+:is(.is-home, .is-fresh) .stream { padding-bottom: 1.75rem; }
+:is(.is-home, .is-fresh) .welcome { padding-top: 0; gap: 0.85rem; }
+:is(.is-home, .is-fresh) .welcome .center-face { width: min(8.5rem, 20svh); height: min(8.5rem, 20svh); margin-bottom: 0.9rem; }
+:is(.is-home, .is-fresh) .dock { gap: 0.9rem; }
+/* Where the typing box will be: the button that starts a recording. On the start screen it is one
+   white pill. Under a session it stands beside a second, quieter one that adds a note. */
 .orb {
-  --orb: min(50vw, 12rem, 26svh);
+  --orb: min(40vw, 9rem, 19svh);
   position: relative; flex: none;
-  width: var(--orb); height: var(--orb);
-  background: var(--head);
-  border: 1px solid var(--eye); border-radius: 50%;
+  height: 3.6rem;
+  border: 0 solid var(--eye); border-radius: 1.8rem;
 }
+.dock > .orb { width: min(16.5rem, 100%); }
 .orb-button {
-  position: absolute; translate: -50% -50%;
-  width: calc(var(--orb) * 0.3); height: calc(var(--orb) * 0.3);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
-  padding: 0;
+  position: absolute; top: 50%; translate: -50% -50%;
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; padding: 0;
   background: var(--raised); color: var(--ink);
-  border: 1px solid var(--line); border-radius: 50%;
-  font-size: clamp(0.6rem, calc(var(--orb) * 0.036), 0.78rem); font-weight: 600;
+  border: 1px solid var(--line); border-radius: 1.8rem;
+  font-size: 1.1rem; font-weight: 650; white-space: nowrap;
   transition: background 0.15s ease, scale 0.15s ease;
 }
 .orb-button:hover { background: var(--hover); }
-.orb-button:active { scale: 0.96; }
+.orb-button:active { scale: 0.97; }
 .orb-button:disabled { opacity: 0.5; cursor: progress; }
-.orb-button svg { width: calc(var(--orb) * 0.12); height: calc(var(--orb) * 0.12); }
-.orb-listen { left: 29%; top: 37%; }
-.orb-talk { left: 71%; top: 37%; }
-.orb-chat { left: 50%; top: 71%; }
+.orb-button svg { flex: none; width: 1.35rem; height: 1.35rem; margin-right: 0.55rem; }
+.orb-listen { left: 50%; width: 100%; }
+.orb-chat { left: 80%; width: 40%; display: none; }
+.is-home .orb-listen, .is-example .orb-listen { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.is-home .orb-listen:hover, .is-example .orb-listen:hover { background: #dcdcdc; }
+.is-split .orb { height: 3.1rem; }
+.is-split:not(.is-hearing) .dock > .orb { width: min(20rem, 100%); }
+.is-split .orb-button { font-size: 0.98rem; }
+.is-split:not(.is-example, .is-hearing) .orb-listen { left: 29%; width: 58%; }
+.is-split:not(.is-example, .is-hearing) .orb-chat { display: flex; }
+.start-more { display: none; justify-content: center; gap: 0.6rem; }
+.is-home .start-more { display: flex; }
+.start-more .button { padding: 0.6rem 1.15rem; }
 /* The microphone's body is solid, so the symbol reads at a glance at any size. */
 .mic-body { fill: currentColor; }
-/* Until Chat is pressed there is no typing box: under the circle is the project, and lower
-   still the model and how Hemi acts. */
-.is-home .composer, .is-home .dock-ai, .is-home .dock-gap { display: none; }
-.is-home .dock-row { flex-wrap: wrap; justify-content: center; row-gap: 0.4rem; padding-bottom: 0.5rem; }
-.is-home #project-button { flex-basis: 100%; justify-content: center; }
-.is-home #project-button:hover, .is-home #project-button[aria-expanded="true"] { background: none; text-decoration: underline; }
-.is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
-.is-home .dock-note { display: none; }
+.is-home .composer, .is-home .dock-note { display: none; }
 .cloud-line { text-align: center; font-size: 0.8rem; color: var(--soft); }
 /* The circle and the typing box stand in the same place, and share a view-transition name so
    that one turns into the other. */
 .orb, .composer { view-transition-name: chat-box; }
-.orb, .is-orb .composer, .is-orb .dock-note, .is-orb:not(.is-home) .dock-row, .is-hearing .dock-row { display: none; }
+.orb, .is-orb .composer, .is-orb .dock-note, .is-orb .dock-row { display: none; }
 .is-orb .orb { display: block; }
-.dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .is-split .cloud-line { padding-bottom: 0.2rem; }
-/* The three buttons turn into one red record button, like an iPhone's, and back. It is the same
-   circle all along: its ring thickens, the microphone's button moves to the middle and grows
-   into a red disc, which becomes a rounded square once Hemi listens. Under a session the circle
-   is a little smaller, to leave room for the words. */
-.is-split .orb { --orb: min(40vw, 9.5rem, 20svh); }
-.is-hearing .orb { --orb: min(40vw, 9rem, 19svh); border-width: 0.3rem; background: transparent; }
-.is-hearing .orb-talk, .is-hearing .orb-chat { opacity: 0; scale: 0.4; pointer-events: none; }
-.is-hearing .orb-talk, .is-hearing .orb-chat { visibility: hidden; }
+/* The button turns into one red record button, like an iPhone's, and back. It is the same
+   element all along: the pill draws together into a red disc inside a ring, and the disc becomes
+   a rounded square once Hemi listens. */
+.is-hearing .dock > .orb { width: var(--orb); height: var(--orb); margin-bottom: 0.4rem; border-width: 0.3rem; border-radius: calc(var(--orb) / 2); }
+.is-hearing .orb-chat { display: none; }
 .is-hearing .orb-listen {
   left: 50%; top: 50%; width: calc(var(--orb) * 0.82); height: calc(var(--orb) * 0.82);
-  background: #eb5545; border-color: #eb5545;
+  background: #eb5545; border-color: #eb5545; border-radius: calc(var(--orb) / 2);
 }
 .is-hearing .orb-listen:disabled { opacity: 1; }
-.is-hearing .orb-listen svg { opacity: 0; scale: 0.4; }
+.is-hearing .orb-listen > * { opacity: 0; scale: 0.4; }
 /* The whole circle can be pressed, not only the square. */
 .is-hearing .orb-listen::after { content: ""; position: absolute; inset: -40%; border-radius: 50%; }
 .is-hearing[data-state="listening"] .orb-listen { width: calc(var(--orb) * 0.44); height: calc(var(--orb) * 0.44); border-radius: calc(var(--orb) * 0.1); }
 /* A soft glow for as long as Hemi listens, which swells with the sound. */
 .is-hearing[data-state="listening"] .orb { box-shadow: 0 0 calc(1rem + var(--level, 0) * 2.2rem) calc(var(--level, 0) * 0.5rem) rgb(235 85 69 / 0.5); }
 @media (prefers-reduced-motion: no-preference) {
-  .orb { transition: --orb 0.5s cubic-bezier(0.3, 0, 0.1, 1), border-width 0.4s ease, background 0.4s ease, box-shadow 0.35s ease-out; }
+  .orb { transition: width 0.5s cubic-bezier(0.3, 0, 0.1, 1), height 0.5s cubic-bezier(0.3, 0, 0.1, 1), border-radius 0.5s ease, border-width 0.4s ease, box-shadow 0.35s ease-out; }
   .orb-button {
     transition: left 0.5s cubic-bezier(0.3, 0, 0.1, 1), top 0.5s cubic-bezier(0.3, 0, 0.1, 1), width 0.5s cubic-bezier(0.3, 0, 0.1, 1),
       height 0.5s cubic-bezier(0.3, 0, 0.1, 1), border-radius 0.4s ease, background 0.35s ease, border-color 0.35s ease, opacity 0.3s ease, scale 0.35s ease, visibility 0.35s;
   }
-  .orb-button svg { transition: opacity 0.2s ease, scale 0.35s ease; }
+  .orb-button > * { transition: opacity 0.2s ease, scale 0.35s ease; }
 }
 /* Saving and handing off come after Stop. */
 .is-hearing #save, .is-hearing #hand-off { display: none; }
@@ -505,6 +502,13 @@ button.turn-name:hover { background: var(--hover); }
 .ask-everyone p { margin-top: 0.5rem; color: var(--soft); }
 .ask-everyone .field { margin-top: 0.9rem; }
 /* A long text scrolls between its heading and its button, which stay in sight. */
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0 0.4rem; padding: 0 0.5rem; }
+.setting b, .setting small { display: block; }
+.setting b { font-size: 0.95rem; font-weight: 600; }
+.setting small { color: var(--soft); font-size: 0.82rem; }
+#settings .switch, #settings .side-action { width: 100%; padding: 0.6rem 0.5rem; font-size: 0.95rem; }
+#settings .switch { flex-direction: row-reverse; justify-content: space-between; }
+#settings .side-foot { padding-inline: 0.5rem; margin-top: 0; font-size: 0.82rem; }
 #privacy[open] { display: flex; }
 #privacy { max-height: calc(100% - 2rem); overflow: hidden; }
 #privacy form { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -724,9 +728,16 @@ a.button-main, a.button-main:visited { color: var(--paper); }
   .is-orb .main > .split { grid-row: 3; }
   .is-orb .main > .dock { grid-column: 2; grid-row: 1 / -1; justify-content: center; padding: 0 1rem 0.5rem 0; }
   .app:not(.is-orb) .welcome .center-face, .dock-note { display: none; }
-  .is-orb .orb { --orb: min(11rem, 44svh); }
-  .is-orb .welcome { justify-content: center; padding-top: 0; gap: 0.6rem; }
-  .is-orb .welcome .center-face { width: 44svh; height: 44svh; }
+  .orb { --orb: min(11rem, 44svh); }
+  .is-home .main { grid-template-columns: minmax(0, 1fr) 16rem; padding-bottom: 0; }
+  .is-home .welcome { justify-content: center; gap: 0.4rem; }
+  .is-home .welcome .center-face { width: 26svh; height: 26svh; margin-bottom: 0.4rem; }
+  .is-home .start-more { flex-direction: column; }
+  /* Under a session the two buttons stand one above the other. */
+  .is-split:not(.is-example, .is-hearing) .orb { height: 6.6rem; }
+  .is-split:not(.is-example, .is-hearing) .orb-button { left: 50%; width: 100%; height: 3rem; }
+  .is-split:not(.is-example, .is-hearing) .orb-listen { top: 1.5rem; }
+  .is-split:not(.is-example, .is-hearing) .orb-chat { top: 5.1rem; }
   .now { min-height: 0; }
   .now-face { width: 34svh; height: 34svh; }
 }

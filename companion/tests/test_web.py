@@ -1,5 +1,6 @@
 import json
 import queue
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -18,6 +19,8 @@ from hemi.speakers import SpeakerTracker, SpeakerTurn, SpeechSegment, UnknownSpe
 from hemi.web import Feed, Listener, Site, Sound, site
 from hemi.web_builds import Builder
 from hemi.workshop import ClaudeError, Line, NotSignedIn
+
+SITE_FOLDER = Path(__file__).parents[1] / "src/hemi/site"
 
 START = datetime(2027, 1, 4, 12, tzinfo=UTC)
 
@@ -233,6 +236,16 @@ def test_the_page_carries_its_key_and_loads_nothing_from_elsewhere(served: Site)
         "/chime.js",
     )
     files = (*files, "/hemi.svg", "/hemi-icon.png")
+    # A page whose script asks for a file that is not served does nothing at all.
+    seen: set[str] = set()
+    waiting = {"hemi.js"}
+    while waiting:
+        name = waiting.pop()
+        seen.add(name)
+        script = (SITE_FOLDER / name).read_text(encoding="utf-8")
+        waiting |= set(re.findall(r'^(?:import|\}).* from "\./([\w-]+\.js)"', script, re.M)) - seen
+    assert len(seen) > 8
+    files = (*files, *(f"/{name}" for name in sorted(seen)))
     for path in (*files, "/hemi-touch.png"):
         assert ask(served, path).status == 200
 
