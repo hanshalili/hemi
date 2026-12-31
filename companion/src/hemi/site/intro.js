@@ -37,22 +37,6 @@ function pin(section, moved = () => {}) {
 
 if (!still) {
   const smooth = (at) => { const to = Math.min(1, Math.max(0, at)); return to * to * (3 - 2 * to); };
-  // The example is "said" word by word as the page scrolls, and the wave moves with it.
-  const talk = document.querySelector("#talk");
-  const said = talk.querySelector(".said");
-  const wave = talk.querySelector(".wave");
-  const words = said.textContent.split(" ").map((word) => {
-    const one = document.createElement("span");
-    one.textContent = word;
-    return one;
-  });
-  said.replaceChildren(...words.flatMap((word) => [word, " "]));
-  pin(talk, (done) => {
-    // The first few are there on arrival, and all of them a little before the summary comes.
-    const heard = 4 + Math.floor((done * 3 * words.length) / 0.8);
-    words.forEach((word, i) => word.classList.toggle("is-said", i < heard));
-    wave.style.setProperty("--loud", heard < words.length ? String(0.3 + 0.5 * Math.abs(Math.sin(heard * 1.7))) : "0");
-  });
   // The phone turns, lies down, lets go of Hemi and comes close, a little ahead of the words.
   // Each pair is a place in the five steps and the picture that belongs there.
   const features = document.querySelector("#features");
@@ -96,7 +80,28 @@ if (!still) {
   }
 }
 
-// While no "Open Hemi" button is in sight, the App link in the bar lights up instead. Nothing
+// The example plays once when it comes into sight: its words light up one after another, then the
+// summary and the prompt appear. Without this script, or with reduced motion, all of it is there.
+const talk = document.querySelector("#talk .trio");
+if (!still && "IntersectionObserver" in window) {
+  const said = talk.querySelector(".said");
+  const words = said.textContent.split(" ").map((word, at, all) => {
+    const one = document.createElement("span");
+    one.textContent = word;
+    one.style.setProperty("--at", (at / all.length).toFixed(3));
+    return one;
+  });
+  said.replaceChildren(...words.flatMap((word) => [word, " "]));
+  talk.classList.add("is-waiting");
+  new IntersectionObserver((seen, watcher) => {
+    if (!seen.some((entry) => entry.isIntersecting)) return;
+    watcher.disconnect();
+    talk.classList.add("is-playing");
+    talk.classList.remove("is-waiting");
+  }, { rootMargin: "0px 0px -35% 0px" }).observe(talk);
+}
+
+// While no "Start recording" button is in sight, the App link in the bar lights up instead. Nothing
 // floats over the page, so nothing can cover it.
 if ("IntersectionObserver" in window) {
   const app = document.querySelector('.topbar-links a[href="app"]');

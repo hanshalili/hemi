@@ -2074,6 +2074,11 @@ $("claude-form").addEventListener("submit", async (event) => {
 show(null);
 drawClaude();
 
+// Home's "Try an example" opens the example.
+if (location.hash === "#example") {
+  history.replaceState(null, "", location.pathname);
+  show(exampleTalk());
+}
 // The front page can also link straight to the voices Hemi knows, with app#voices.
 if (location.hash === "#voices" && !voices.hidden) {
   history.replaceState(null, "", location.pathname);

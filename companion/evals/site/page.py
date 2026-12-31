@@ -345,13 +345,31 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
-    # The pinned sections go through their steps while the page scrolls under them, the
-    # example is said word by word, and the link to the app lights up while no other button
-    # is in sight.
+    # The first screen says what works today, and a whole example, from talk to prompt, comes
+    # right after it. It plays once and then stays.
+    expect(page.locator("h1")).to_contain_text("clear next steps")
+    expect(page.locator("main .cta >> nth=0")).to_have_text("Start recording")
+    trio = page.locator("#talk .trio")
+    expect(trio).to_contain_class("is-waiting")
+    trio.scroll_into_view_if_needed()
+    expect(trio).to_contain_class("is-playing")
+    expect(trio.locator("> li")).to_have_count(3)
+    expect(trio.locator(".trio-prompt")).to_have_css("opacity", "1", timeout=6000)
+    # Whatever part of the accessory is on screen, a label says that it is a concept.
+    for part in ("concept", "features", "inside", "close", "details", "anywhere", "yours"):
+        page.evaluate(
+            "(id) => { document.documentElement.style.scrollBehavior = 'auto';"
+            " document.getElementById(id).scrollIntoView(); }",
+            part,
+        )
+        expect(page.locator(".concept-mark > span")).to_be_in_viewport(ratio=1)
+    page.evaluate("scrollTo(0, 0)")
+    # The pinned sections go through their steps while the page scrolls under them, and the
+    # link to the app lights up while no other button is in sight.
     page.add_style_tag(content="html { scroll-behavior: auto !important; }")
     to_app = page.locator('.topbar-links a[href="app"]')
     expect(to_app).not_to_contain_class("is-calling")
-    for name, steps in (("talk", 3), ("features", 5)):
+    for name, steps in (("features", 5),):
         for step in range(steps):
             page.evaluate(
                 "([name, along]) => { const it = document.getElementById(name);"
@@ -362,9 +380,6 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             expect(page.locator(f"#{name} .step.is-on")).to_have_count(1)
             expect(page.locator(f"#{name} .step-tabs")).to_be_in_viewport(ratio=1)
             expect(to_app).to_contain_class("is-calling")
-            if (name, step) == ("talk", 0):
-                said = page.locator("#talk .said span.is-said").count()
-                assert 0 < said < page.locator("#talk .said span").count(), said
     # The pictures that move with the scroll have loaded and are drawn over the still one.
     expect(page.locator("#features .film canvas")).to_be_visible()
     # Hemi is closed at the start of the exploded view, apart in the middle and closed at the end.
@@ -382,7 +397,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         assert abs(open_by - apart) < 0.02, (along, open_by)
     expect(page.locator("#inside .film canvas")).to_be_visible()
     page.click("#features .step-tabs >> text=Thin")
-    expect(page.locator("#features .step.is-on h2")).to_have_text("Only 3 mm thin")
+    expect(page.locator("#features .step.is-on h2")).to_have_text("3 mm thin is the goal")
     page.evaluate("scrollTo(0, 0)")
     # Home's example day starts in the order it happened and sorts itself by urgency.
     day = "[...document.querySelectorAll('.day li')].sort((a, b) => a.getBoundingClientRect().top"
@@ -391,6 +406,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.locator(".day").scroll_into_view_if_needed()
     page.wait_for_timeout(2500)
     assert page.evaluate(day) == ["4:10 PM", "11:30 AM", "7:45 PM", "8:05 AM"]
+    # The app opens on the example when Home's second button is pressed.
+    expect(page.locator("main .cta-quiet >> nth=0")).to_have_attribute("href", "app#example")
+    page.goto(address + "app.html#example")
+    expect(page.locator("#title-tag")).to_have_text("Example")
+    page.goto(address + "index.html")
     page.evaluate("location.href = 'app.html'")
     page.wait_for_url("**/app.html")
     assert page.evaluate("document.documentElement.dataset.from") == "home"

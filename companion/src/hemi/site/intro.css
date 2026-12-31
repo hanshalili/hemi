@@ -33,7 +33,10 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   letter-spacing: 0.01em; text-transform: uppercase; text-wrap: balance;
 }
 .say h1 { font-size: clamp(2rem, 4.6vw, 3.6rem); }
-#hello .say { max-width: 40rem; }
+#hello .say { max-width: 46rem; }
+/* The example below shows its heading before anyone scrolls. */
+#hello { min-height: 88svh; }
+#talk { padding-top: clamp(2.5rem, 6vh, 4rem); }
 .say p, .step p, .facts span { text-wrap: pretty; }
 .say p { font-size: 1.08rem; color: var(--secondary, #d1d1d1); max-width: 30rem; }
 .tag { color: var(--soft); }
@@ -48,6 +51,10 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 }
 .intro main .cta { color: var(--paper); }
 .cta:hover { background: #fff; }
+.ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.cta-quiet { background: none; box-shadow: inset 0 0 0 1px #77787d; }
+.intro main .cta-quiet { color: var(--ink); }
+.cta-quiet:hover { background: #262626; }
 .cta:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 /* The pictures behind the words */
@@ -109,30 +116,31 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .inside.is-live { height: 680svh; }
 .film-apart { height: min(82svh, 57vw); aspect-ratio: 662 / 1214; transform: scale(calc(1.5 - 0.5 * var(--apart, 1))); }
 
-/* From talk to prompt. The words light up as they are "said", then turn into a summary and a prompt. */
-.talk.is-live { height: 380svh; }
-.stage { display: grid; gap: 2rem; width: 100%; max-width: 42rem; }
-.said { font-size: clamp(1.35rem, 2.7vw, 2.6rem); line-height: 1.3; font-weight: 600; text-wrap: pretty; }
-.said span { transition: color 0.25s; }
-.is-live .said span { color: #3a3a3a; }
-.is-live .said .is-said { color: var(--ink); }
-.wave { display: flex; align-items: center; gap: 0.3rem; height: 2.75rem; margin-bottom: 1.5rem; }
-.wave i { width: 0.3rem; height: 100%; border-radius: 1rem; background: #ff453a; transform: scaleY(calc(0.18 + var(--loud, 0.4) * var(--part, 1))); transition: transform 0.18s; }
+/* From talk to prompt: the whole example in one view. When it comes into sight it plays once:
+   the words light up as they are "said", then the summary and the prompt appear. */
+.trio { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.9rem, 1.6vw, 1.75rem); }
+.trio li { display: flex; flex-direction: column; gap: 0.9rem; }
+.trio h3 { font-size: 1.25rem; font-weight: 700; }
+.trio-card { flex: 1; display: flex; flex-direction: column; gap: 1rem; padding: clamp(1.25rem, 2vw, 1.9rem); border-radius: 1.4rem; border: 1px solid #262627; background: #0e0e0f; font-size: clamp(1.02rem, 1.2vw, 1.15rem); line-height: 1.5; }
+.trio-prompt .trio-card { background: #1b1b1d; border-color: #38383a; }
+.trio-label { font-size: 0.88rem; color: var(--soft); }
+.trio-sum b { font-size: 1.2em; line-height: 1.3; }
+.trio-sum ul { list-style: none; margin-top: -0.6rem; }
+.trio-sum ul li { display: flex; flex-direction: row; align-items: baseline; gap: 0.8rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.trio-sum ul li::before { content: ""; flex: none; width: 0.95rem; height: 0.95rem; translate: 0 0.12rem; border: 1.5px solid var(--soft); border-radius: 50%; }
+.trio .sheet-to { margin-top: auto; padding-top: 0.4rem; }
+.wave { display: flex; align-items: center; gap: 0.3rem; height: 1.75rem; }
+.wave i { width: 0.25rem; height: 100%; border-radius: 1rem; background: #ff453a; transform: scaleY(calc(0.15 + 0.7 * var(--part, 1))); }
 .wave i:nth-child(3n) { --part: 0.55; }
 .wave i:nth-child(4n+1) { --part: 0.8; }
 .wave i:nth-child(5n+2) { --part: 0.3; }
-.stage-sum, .stage-prompt { font-size: clamp(1.1rem, 1.5vw, 1.35rem); line-height: 1.45; }
-.stage-sum b { display: block; margin-bottom: 1.4rem; font-size: clamp(1.35rem, 2.3vw, 2.1rem); line-height: 1.2; }
-.stage-sum ul { list-style: none; }
-.stage-sum li { display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 0; border-top: 1px solid var(--line); }
-.stage-sum li::before { content: ""; flex: none; width: 1.1rem; height: 1.1rem; border: 1.5px solid var(--soft); border-radius: 50%; }
-.stage-prompt { padding: clamp(1.25rem, 2.4vw, 2rem); border-radius: 1.4rem; background: #1b1b1d; }
-.stage-prompt .sheet-to { margin-top: 1.4rem; }
-.is-live .stage { align-items: center; }
-.is-live .stage-part { grid-area: 1 / 1; opacity: 0; transform: scale(1.06); transition: opacity 0.4s, transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1); }
-.talk.is-live[data-step="0"] .stage-said, .talk.is-live[data-step="1"] .stage-sum, .talk.is-live[data-step="2"] .stage-prompt { opacity: 1; transform: none; transition-delay: 0.12s; }
-/* What is finished shrinks away; what comes next is still large. */
-.talk.is-live[data-step="1"] .stage-said, .talk.is-live[data-step="2"] .stage-said, .talk.is-live[data-step="2"] .stage-sum { transform: scale(0.82); }
+.is-waiting .said span { color: #3a3a3a; }
+.is-waiting .trio-sum, .is-waiting .trio-prompt { opacity: 0.12; }
+.is-playing .said span { transition: color 0.3s calc(var(--at) * 1.9s); }
+.is-playing .trio-sum { transition: opacity 0.6s 2s; }
+.is-playing .trio-prompt { transition: opacity 0.6s 2.8s; }
+.is-playing .wave i { animation: sway 0.45s ease-in-out 5 alternate; animation-delay: calc(var(--part, 1) * -0.4s); }
+@keyframes sway { to { transform: scaleY(0.2); } }
 
 /* One project, three days apart. */
 .later { list-style: none; width: 100%; max-width: 34rem; margin: 0; gap: 0; }
@@ -154,8 +162,19 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 /* Sections that are not one full screen. */
 .plain { padding: clamp(4.5rem, 12vh, 8rem) var(--gutter); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2.5rem; }
 .plain-head { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; }
-.shared { position: absolute; width: 0; height: 0; }
 .say .fine { font-size: 0.88rem; color: var(--soft); }
+
+/* The accessory is a design. A label stays in sight through every part of it. */
+.concept { background: #000; }
+.concept-mark { position: sticky; top: 0; z-index: 4; height: 0; display: flex; justify-content: center; pointer-events: none; }
+.concept-mark > span { align-self: flex-start; margin-top: calc((var(--topbar) - 1.9rem) / 2); height: 1.9rem; display: flex; align-items: center; padding: 0 0.95rem; border: 1px dashed #8a8a8e; border-radius: 2rem; background: #000; color: var(--ink); font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.concept-more { font-weight: 400; }
+.hopes { margin: 0; gap: 0; width: 100%; max-width: 34rem; }
+.hopes div { width: 100%; padding: 1.6rem 0; border-top: 1px dashed #55565a; }
+.hopes div:last-child { border-bottom: 1px dashed #55565a; }
+.hopes dt { color: var(--soft); font-size: 0.9rem; }
+.hopes dd { margin: 0.2rem 0 0; font-size: 1.1rem; color: #d1d1d1; }
+.hopes b { display: block; font-size: clamp(2rem, 3.6vw, 3.2rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--ink); }
 
 /* Four places to put it. The screen is filled by the four pictures. */
 .closeups { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(0.75rem, 1.4vw, 1.5rem); }
@@ -175,7 +194,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .goals dt { color: var(--soft); }
 .goals dd { margin: 0; font-weight: 600; }
 .places { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(0.75rem, 1.4vw, 1.5rem); }
-.places svg { display: block; width: 100%; height: auto; border-radius: 1.25rem; background: linear-gradient(#161617, #0a0a0b); }
+.places img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 15; object-fit: cover; border-radius: 1.25rem; background: #0a0a0b; }
 .places h3 { margin: 1.1rem 0 0; font-size: 1.25rem; font-weight: 700; }
 .places li { display: block; }
 .places p { margin: 0.2rem 0 0; color: var(--soft); text-wrap: balance; }
@@ -184,8 +203,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .screen-side { min-height: 0; align-items: center; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: clamp(1.5rem, 5vw, 5rem); padding-block: clamp(4.5rem, 14vh, 9rem); }
 .screen-side .say { grid-area: 1 / 1; }
 .screen-side .scene { grid-area: 1 / 2; position: relative; inset: auto; align-self: center; justify-items: end; padding: 0; }
-.scene-devices svg, .scene-yours svg { width: 100%; height: auto; }
-.scene-yours svg { max-width: 40rem; }
+.scene-devices img, .scene-yours img { display: block; width: 100%; height: auto; }
 
 .day { list-style: none; width: 100%; max-width: 34rem; justify-self: end; margin: 0; gap: 0.75rem; }
 .day li {
@@ -251,9 +269,11 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .closeups { grid-template-columns: 1fr; gap: 2.5rem; }
   .closeups img { aspect-ratio: 4 / 3; }
   .details { grid-template-columns: 1fr; }
-  .wave { height: 2rem; margin-bottom: 1rem; }
-  .stage-sum b { margin-bottom: 0.8rem; }
-  .stage-sum li { padding: 0.6rem 0; }
+  .trio { grid-template-columns: 1fr; gap: 1.75rem; }
+  .trio li { gap: 0.6rem; }
+  .concept-more { display: none; }
+  .hopes { padding: 0; }
+  #concept .say { order: -1; }
 }
 
 /* A phone with the browser's bars showing leaves little height: keep the pinned feature
@@ -276,9 +296,5 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .step h2 { font-size: 1.5rem; }
   .step p { font-size: 0.88rem; line-height: 1.4; }
   .step-tabs button { padding: 0.35rem 0.65rem; }
-  .wave { height: 1.5rem; margin-bottom: 0.75rem; }
-  .said { font-size: 1.15rem; }
-  .stage-sum, .stage-prompt { font-size: 0.95rem; }
-  .stage-sum b { margin-bottom: 0.6rem; font-size: 1.15rem; }
-  .stage-sum li { padding: 0.5rem 0; }
+}
 }
