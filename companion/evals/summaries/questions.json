@@ -1,0 +1,68 @@
+[
+ {
+  "id": "pills",
+  "kind": "build",
+  "text": "I want something that reminds my dad to take his pills, he forgets the evening ones",
+  "asks": false
+ },
+ {
+  "id": "cancel",
+  "kind": "write",
+  "text": "can you write a message saying I can't come on Saturday after all, my car is still at the garage",
+  "asks": true
+ },
+ {
+  "id": "party",
+  "kind": "plan",
+  "text": "so Mina turns thirty in June and I want to do a party in the garden, with a barbecue, and it has to end by eleven because of the neighbours",
+  "asks": true
+ },
+ {
+  "id": "invite-list",
+  "kind": "build",
+  "text": "an app where our choir sees what we sing next and who brings the cake",
+  "asks": true
+ },
+ {
+  "id": "clear-build",
+  "kind": "build",
+  "text": "I want a web page for my phone, only for me, where I tap when I water a plant and it shows which of my nine plants is next. Nothing else, no accounts.",
+  "asks": false
+ },
+ {
+  "id": "clear-change",
+  "kind": "change",
+  "text": "the bell on the timer is too loud, make it half as loud",
+  "asks": false
+ },
+ {
+  "id": "clear-letter",
+  "kind": "write",
+  "text": "write to my landlord that the kitchen tap drips since Monday and ask if someone can come this week, friendly but short",
+  "asks": false
+ },
+ {
+  "id": "undecided",
+  "kind": "build",
+  "text": "a box for my bike lights, I don't know yet if it's wood or plastic, I'll see what's in the shed",
+  "asks": false
+ },
+ {
+  "id": "errand",
+  "kind": "tasks",
+  "text": "buy bread, and call the school about Thursday",
+  "asks": false
+ },
+ {
+  "id": "thought",
+  "kind": "think",
+  "text": "maybe I sleep better when I walk after dinner, two nights in a row now",
+  "asks": false
+ },
+ {
+  "id": "clear-party",
+  "kind": "plan",
+  "text": "dinner on Friday at ours, it's the eight of us from the running club, I still need to work out what to cook",
+  "asks": false
+ }
+]

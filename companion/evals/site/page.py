@@ -861,6 +861,46 @@ def check_projects(page: Page, address: str) -> None:
     expect(row).to_have_count(0)
 
 
+def check_question(page: Page, address: str) -> None:
+    """Hemi may ask one question about a session. The prompt is there without an answer."""
+    asked: list[dict[str, Any]] = []
+    missing = {"ask": "Is this for a phone or a computer?", "options": ["Phone", "Computer"]}
+
+    def reply(route: Route) -> None:
+        name = route.request.url.rsplit("/", 1)[1]
+        if name == "prompt":
+            asked.append(route.request.post_data_json)
+        answers = {"sum": {"notes": {**SUMMARY, "missing": missing}}}
+        written = {"prompt": f"Prompt {len(asked)}.", "page": FIRST_VERSION}
+        route.fulfill(json=answers.get(name, written))
+
+    page.route("**/api/*", reply)
+    row = page.locator("#session-question")
+    prompt = page.locator(".prompt-full")
+    for name, answer in (("one", "Skip"), ("two", "Phone")):
+        page.goto(address + "app.html")
+        asked.clear()
+        start(page)
+        page.click("#listen-big")
+        page.evaluate("(name) => written(name, ['I want an app that splits bills', []])", name)
+        expect(row).to_contain_text(missing["ask"])
+        expect(prompt).to_contain_text("Prompt 1.")
+        assert "answered" not in asked[0], asked
+        row.get_by_text(answer, exact=True).click()
+        expect(row).to_have_count(0)
+        if answer == "Skip":
+            page.wait_for_timeout(200)
+            assert len(asked) == 1, asked
+    expect(prompt).to_contain_text("Prompt 2.")
+    expect(prompt).to_contain_text("Asked afterwards: Is this for a phone or a computer? Phone.")
+    assert asked[1]["answered"]["answer"] == "Phone", asked
+    # An answered question does not come back.
+    page.reload()
+    page.click("#conversations li >> nth=0")
+    expect(prompt).to_contain_text("Prompt 2.")
+    expect(row).to_have_count(0)
+
+
 # A microphone that a page may open by itself, and a browser that allows sound without a press
 # (window.soundAllowed) or does not.
 ACTION = """
@@ -1115,6 +1155,13 @@ def main() -> None:
         check_projects(page, address)
         context.close()
         print("projects: all checks passed")
+        context = browser.new_context()
+        context.add_init_script(STAND_IN + RECORDS)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_question(page, address)
+        context.close()
+        print("the one question: all checks passed")
         context = browser.new_context(
             viewport={"width": 393, "height": 852},
             user_agent=IPHONE,

@@ -133,7 +133,16 @@ export function readNotes(raw) {
     points: list(raw.points).map((point) => words(point, 300)).filter(Boolean),
     steps: list(raw.steps).map((step) => ({ text: words(step?.text, 300), by: words(step?.by, 60) })).filter((step) => step.text),
     project: name && goal ? { name, goal } : null,
+    missing: readMissing(raw.missing),
   };
+}
+
+// The one question Hemi asked about this session. `answer` is null until the person answers, and
+// empty when they skipped it.
+function readMissing(raw) {
+  const ask = text(raw?.ask, 160).trim();
+  const options = (Array.isArray(raw?.options) ? raw.options : []).map((one) => text(one, 60).trim()).filter(Boolean).slice(0, 3);
+  return ask && options.length > 1 ? { ask, options, answer: typeof raw.answer === "string" ? text(raw.answer, 60) : null } : null;
 }
 
 // What Hemi's AI made from the summary: a prompt and the page of a first version, either of which

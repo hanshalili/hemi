@@ -643,10 +643,13 @@ async function writePrompt(conversation, next) {
 
 // The person says which project a session belongs to, and the prompt is written again with what
 // is known about that one, or without any.
-async function putIn(conversation, project) {
+function putIn(conversation, project) {
   if (conversation.doing) return;
   conversation.maybe = null;
   conversation.belongs = project && { id: project.id, name: project.name };
+  writeAgain(conversation);
+}
+async function writeAgain(conversation) {
   await writePrompt(conversation, (step) => {
     conversation.doing = step;
     if (!library.conversations.includes(conversation)) return false;
@@ -690,6 +693,30 @@ function projectPart(conversation) {
   pick.addEventListener("change", () => putIn(conversation, all.find(({ id }) => id === pick.value) ?? null));
   row.append(element("span", "", "Project"), pick);
   if (belongs) row.append(press("What Hemi knows", () => openProject(belongs.id)));
+  return [row];
+}
+
+// The one question that would make the prompt better (cloud/sum.js decides whether there is one).
+// The prompt is there already, so nobody has to answer. An answer writes it again.
+function questionPart(conversation) {
+  const { missing } = conversation.notes;
+  // One question at a time: which project it is comes first.
+  if (!missing || missing.answer !== null || (conversation.maybe && !conversation.belongs)) return [];
+  const row = element("div", "project-row");
+  row.id = "session-question";
+  const press = (label, kind, answer) => {
+    const button = element("button", kind, label);
+    button.type = "button";
+    button.disabled = Boolean(conversation.doing);
+    button.addEventListener("click", () => {
+      if (conversation.doing) return;
+      missing.answer = answer;
+      if (answer) writeAgain(conversation);
+      else changed(conversation);
+    });
+    return button;
+  };
+  row.append(element("span", "", missing.ask), ...missing.options.map((option) => press(option, "button button-small", option)), press("Skip", "link", ""));
   return [row];
 }
 
@@ -816,7 +843,7 @@ function drawSummary(conversation) {
     points.append(...items.map((item) => element("li", "", item)));
     return [element("h2", "", name), points];
   };
-  const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation)];
+  const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation), ...questionPart(conversation)];
   if (conversation.gemma) work.push(element("p", "work-note", NOT_CLAUDE));
   if (notes.steps.length) {
     work.push(element("h2", "", "Next steps"));

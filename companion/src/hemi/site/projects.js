@@ -19,7 +19,7 @@ export function projectsIn(conversations) {
     project.sessions += 1;
     const goal = notes.project?.goal;
     if (!project.goal && goal && !forgot.includes(goal)) project.goal = goal;
-    for (const text of [notes.summary, ...notes.decided, ...notes.points]) {
+    for (const text of [notes.summary, ...notes.decided, ...notes.points, ...(notes.missing?.answer ? [`${notes.missing.ask} ${notes.missing.answer}.`] : [])]) {
       if (!forgot.includes(text) && !project.facts.some((fact) => fact.text === text)) project.facts.push({ text, at });
     }
   }

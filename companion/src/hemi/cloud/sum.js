@@ -36,6 +36,7 @@ Answer with one JSON object with these keys, in this order:
 - "open": what they were unsure about or left unanswered, each as one short question. Leave out a question that was answered later in the recording or that a step already covers. At most 5.
 - "points": other facts and ideas worth keeping that the summary and the lists above do not say, each one short sentence, most important first. At most 8.
 - "project": only if they want to make or start something, such as an app, a page, a business or an event, {"name": at most 4 words, "goal": one sentence that says what it is and for whom}. Chores, plans for a trip and thoughts are not a project. Otherwise null.
+- "said": two facts, each in the words that were said, or null when it was not said: {"to": who the message, letter or text they want written goes to, "people": how many people come to what they are planning, or who they are}. Both are null when nothing is to be written or planned.
 
 An empty list is a good answer. Add nothing that was not said.`;
 
@@ -127,7 +128,22 @@ function continuesFrom(raw, lines, projects) {
   return { at, sure: raw.sure === true && own };
 }
 
-// The model's answer as { title, summary, decided, steps, open, points, project, fixes }, or null
+// The one question whose answer would make the prompt better, as { ask, options }, or null. The
+// page shows it under the summary, and it can be skipped. A small model asked to find a question
+// asked about nearly everything, also what had just been said, so it only reports whether a fact
+// was said and the questions stand here. When in doubt there is none.
+const DEVICE = /\b(i?phones?|mobile|computers?|laptops?|desktop|i?pads?|tablets?|mac|watch|browser|android)\b/i;
+const SOFTWARE = /\b(apps?|web ?(page|site)|page|site|program|software)\b/i;
+function missingFrom({ said }, kind, lines) {
+  const words = lines.map((line) => line.text).join(" ");
+  if (kind === "build" && SOFTWARE.test(words) && !DEVICE.test(words)) return { ask: "Is this for a phone or a computer?", options: ["Phone", "Computer", "Both"] };
+  if (kind === "write" && said?.to === null) return { ask: "Who is it for?", options: ["A friend", "Family", "Work"] };
+  // Several voices are most likely the people who come.
+  if (kind === "plan" && said?.people === null && new Set(lines.map((line) => line.who)).size === 1) return { ask: "How many people will come?", options: ["Up to 5", "6 to 20", "More than 20"] };
+  return null;
+}
+
+// The model's answer as { title, summary, decided, steps, open, points, project, missing, fixes }, or null
 // when it cannot be read. A name on a step has to be one that is in the recording, and
 // something the notes already said is not said again further down.
 export function notesFrom(text, lines, projects = []) {
@@ -166,6 +182,7 @@ export function notesFrom(text, lines, projects = []) {
     open: fresh(found.open, 5),
     points: fresh(found.points, 8),
     project: name && goal ? { name, goal } : null,
+    missing: missingFrom(found, kindOf(found.kind), lines),
     fixes: fixesFrom(list(found.fixes), lines),
     ...(projects.length ? { continues: continuesFrom(found.continues, lines, projects) } : {}),
   };
