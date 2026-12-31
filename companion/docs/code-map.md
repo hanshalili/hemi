@@ -106,6 +106,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
 | `choices.js` | What Settings offers as the AI to hand off to, with the link that opens it with the prompt in its box, and the menus for model, effort and mode, hidden until a model is connected. |
 | `example.js` | The invented talk behind "Try an example", with its finished summary, next steps and prompt. |
+| `feel.js` | How the app answers a press or a finger: a button that swells when a copy worked, windows that grow from where they were opened, and the phone sidebar a finger can push away. |
 | `action.js` | The link an iPhone's Action button opens, and the check that it was made in this browser. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
 | `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |

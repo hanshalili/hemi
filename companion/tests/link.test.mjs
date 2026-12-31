@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { linkWith, openedWith, PARTNERS, partnersFor } from "../src/hemi/site/choices.js";
+import { linkWith, openedWith, PARTNERS, partnersFor, readChoices } from "../src/hemi/site/choices.js";
 
 const named = (id) => PARTNERS.find((one) => one.id === id);
 
@@ -34,10 +34,21 @@ test("the others open empty, for pasting", () => {
 });
 
 test("Claude and ChatGPT are always offered, and another chosen AI beside them", () => {
-  const ids = (chosen) => partnersFor(chosen).map((one) => one.id);
+  const ids = (chosen, used = "claude") => partnersFor(chosen, used).map((one) => one.id);
   assert.deepEqual(ids("claude"), ["claude", "chatgpt"]);
   assert.deepEqual(ids("claude-code"), ["claude", "chatgpt", "claude-code"]);
   assert.deepEqual(ids("grok"), ["claude", "chatgpt", "grok"]);
+});
+
+test("the AI used last comes first, and a new choice counts as used", () => {
+  const ids = (...which) => partnersFor(...which).map((one) => one.id);
+  assert.deepEqual(ids("claude", "chatgpt"), ["chatgpt", "claude"]);
+  assert.deepEqual(ids("grok"), ["grok", "claude", "chatgpt"]);
+  const kept = (value) => readChoices({ getItem: () => JSON.stringify(value) }).used;
+  assert.equal(kept({}), "claude");
+  assert.equal(kept({ partner: "gemini" }), "gemini");
+  assert.equal(kept({ partner: "gemini", used: "chatgpt" }), "chatgpt");
+  assert.equal(kept({ used: "nobody" }), "claude");
 });
 
 test("the words afterwards say what to do when the box is not right", () => {

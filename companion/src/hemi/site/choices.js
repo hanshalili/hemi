@@ -53,11 +53,12 @@ export function linkWith(partner, prompt) {
 }
 
 // Every finished prompt can go to these two with one press, whichever AI is chosen below the box.
-// A different choice stands beside them.
+// A different choice stands beside them. The one used last comes first.
 const ALWAYS = ["claude", "chatgpt"];
-export const partnersFor = (chosen) =>
-  PARTNERS.filter((one) => ALWAYS.includes(one.id) || one.id === chosen)
-    .sort((a, b) => Number(ALWAYS.includes(b.id)) - Number(ALWAYS.includes(a.id)));
+export function partnersFor(chosen, used = chosen) {
+  const rank = ({ id }) => (id === used ? 0 : ALWAYS.includes(id) ? 1 : 2);
+  return PARTNERS.filter((one) => ALWAYS.includes(one.id) || one.id === chosen).sort((a, b) => rank(a) - rank(b));
+}
 
 // What to tell someone once the AI has opened. ChatGPT keeps an unsent prompt, and then shows
 // that one in place of a new one.
@@ -84,6 +85,7 @@ export function readChoices(storage) {
     effort: known(EFFORTS, kept.effort, FIRST.effort),
     mode: known(MODES, kept.mode, FIRST.mode),
     partner: known(PARTNERS, kept.partner, FIRST.partner),
+    used: known(PARTNERS, kept.used ?? kept.partner, FIRST.partner),
   };
 }
 

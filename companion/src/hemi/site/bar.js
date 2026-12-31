@@ -5,6 +5,8 @@
 //    once: Chrome draws the other page in the background, and other browsers such as Safari
 //    are handed its files early so they come from the browser's own store.
 (() => {
+  // An iPhone shows a press on a button only on a page that listens for touches.
+  document.addEventListener("touchstart", () => {}, { passive: true });
   const root = document.documentElement;
   const page = (path) => (/\/app(\.html)?$/.test(path) ? "app" : /\/(index\.html)?$/.test(path) ? "home" : "");
   const mark = () => {

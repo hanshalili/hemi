@@ -54,10 +54,11 @@ button { cursor: pointer; }
 /* On a computer the sidebar slides away, so what is beside it glides to the middle of the
    window, and back when it opens. Hidden, it cannot be reached by keyboard either. */
 @media (min-width: 901px) {
-  .side { transition: margin-left 0.32s cubic-bezier(0.3, 0, 0.1, 1), visibility 0s; }
-  .app[data-side="closed"] .side { margin-left: -17rem; visibility: hidden; transition-delay: 0s, 0.32s; }
+  .side { transition: margin-left 0.32s cubic-bezier(0.3, 0, 0.1, 1), visibility 0s, opacity 0.35s ease; }
+  .app[data-side="closed"] .side { margin-left: -17rem; visibility: hidden; transition-delay: 0s, 0.32s, 0s; }
+  /* While Hemi listens the talk is what matters, so the list beside it steps back until it is wanted. */
+  .is-hearing .side:not(:hover, :focus-within) { opacity: 0.45; }
 }
-@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 .side {
   width: 17rem; flex: none;
   display: flex; flex-direction: column; gap: 1.25rem;
@@ -303,7 +304,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   background: #eb5545; border-color: #eb5545;
 }
 .is-hearing .orb-listen:disabled { opacity: 1; }
-.is-hearing .orb-listen svg { opacity: 0; scale: 0.4; }
+.is-hearing .orb-listen svg { opacity: 0; scale: 0.4; filter: blur(2px); }
 /* The whole circle can be pressed, not only the square. */
 .is-hearing .orb-listen::after { content: ""; position: absolute; inset: -40%; border-radius: 50%; }
 .is-hearing[data-state="listening"] .orb-listen { width: calc(var(--orb) * 0.44); height: calc(var(--orb) * 0.44); border-radius: calc(var(--orb) * 0.1); }
@@ -315,7 +316,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
     transition: left 0.5s cubic-bezier(0.3, 0, 0.1, 1), top 0.5s cubic-bezier(0.3, 0, 0.1, 1), width 0.5s cubic-bezier(0.3, 0, 0.1, 1),
       height 0.5s cubic-bezier(0.3, 0, 0.1, 1), border-radius 0.4s ease, background 0.35s ease, border-color 0.35s ease, opacity 0.3s ease, scale 0.35s ease, visibility 0.35s;
   }
-  .orb-button svg { transition: opacity 0.2s ease, scale 0.35s ease; }
+  .orb-button svg { transition: opacity 0.2s ease, scale 0.35s ease, filter 0.2s ease; }
 }
 /* Saving and handing off come after Stop. */
 .is-hearing #save, .is-hearing #hand-off { display: none; }
@@ -518,7 +519,7 @@ button.turn-name:hover { background: var(--hover); }
   background: var(--raised); color: var(--ink);
   border: 1px solid var(--line); border-radius: 1.25rem;
 }
-.ask-everyone::backdrop { background: rgb(0 0 0 / 0.5); }
+.ask-everyone::backdrop, .made-dialog::backdrop { background: rgb(0 0 0 / 0.6); backdrop-filter: blur(6px); }
 .ask-everyone h2 { font-size: 1.25rem; letter-spacing: -0.01em; }
 .ask-everyone p { margin-top: 0.5rem; color: var(--soft); }
 .ask-everyone .field { margin-top: 0.9rem; }
@@ -560,6 +561,8 @@ button.turn-name:hover { background: var(--hover); }
     width: min(18rem, 86vw);
     transform: translateX(-100%);
     transition: transform 0.2s ease;
+    /* A finger can push it away (feel.js). The shadow fills the gap when it is pulled past its edge. */
+    touch-action: pan-y; box-shadow: -10rem 0 0 var(--side);
   }
   .app[data-side="open"] .side { transform: none; }
   .app[data-side="open"] .scrim { display: block; position: fixed; inset: var(--topbar) 0 0 0; z-index: 1; background: rgb(0 0 0 / 0.45); }
@@ -720,7 +723,6 @@ button.idea-text:hover { text-decoration: underline; }
 /* The first version, small beside the prompt and big in its own window. */
 .made-frame { display: block; width: 100%; height: 27rem; border: 1px solid var(--line); border-radius: 1.1rem; background: #000; }
 .made-dialog { width: min(60rem, calc(100% - 1.5rem)); height: calc(100% - 1.5rem); max-height: none; padding: 0.8rem; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 1.25rem; }
-.made-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .made-dialog[open] { display: flex; flex-direction: column; gap: 0.7rem; }
 .made-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-left: 0.4rem; }
 .made-dialog h2 { font-size: 1.05rem; }
@@ -758,4 +760,48 @@ a.button-main, a.button-main:visited { color: var(--paper); }
   .tour { gap: 0.35rem; }
   .now { min-height: 0; }
   .now-face { width: 34svh; height: 34svh; }
+}
+
+/* Answering a press (feel.js holds the parts that need a script).
+   A button gives way a little the moment it is touched, before anything else has happened. */
+button, a.button, label, select { touch-action: manipulation; }
+/* Two things in one place: the button's own sign, and a tick or a word that takes its place for a moment
+   once it has worked. The blur makes the eye see one sign changing, not two crossing. */
+.swaps { display: inline-grid; place-items: center; }
+.swaps > *, .swaps[data-done]::after { grid-area: 1 / 1; transition: opacity 0.2s ease; }
+.swaps[data-done]::after { content: attr(data-done); content: attr(data-done) / ""; }
+.swaps > .tick, .swaps[data-done]::after, .swaps.is-done > :not(.tick) { opacity: 0; }
+.swaps.is-done > .tick, .swaps.is-done::after { opacity: 1; }
+.bar-actions .swaps.is-done { color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .button, .icon-button, .send, .mic, .chip, .side-action, .views button, .conversations button { transition: scale 0.1s ease-out; }
+  :is(.button, .icon-button, .send, .mic, .chip, .side-action, .views button, .conversations button):active { scale: 0.97; }
+  .swaps > *, .swaps[data-done]::after { transition: opacity 0.2s ease, scale 0.2s ease, filter 0.2s ease; }
+  .swaps > .tick, .swaps[data-done]::after, .swaps.is-done > :not(.tick) { scale: 0.7; filter: blur(2px); }
+  .swaps.is-done > .tick, .swaps.is-done::after { scale: 1; filter: none; }
+  /* A result someone waited for is uncovered from the top. */
+  .unrolls { animation: unroll 0.6s cubic-bezier(0.3, 0, 0.1, 1) backwards; }
+  /* A session opened before is there almost at once. */
+  .is-again .work > *, .is-split.is-again .stream > *, .is-split.is-again .divide { animation-duration: 0.15s; }
+  .ask-everyone::backdrop, .made-dialog::backdrop, .scrim { animation: come-in 0.2s ease-out; }
+}
+@keyframes unroll { from { clip-path: inset(0 0 100% 0 round 0.9rem); } to { clip-path: inset(0 round 0.9rem); } }
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+
+/* A finger needs about a centimetre. Buttons that would look heavy at that size keep their look, and
+   the space around them counts as the button. */
+@media (pointer: coarse) {
+  .icon-button, .send, .conversations .side-delete { width: 2.75rem; height: 2.75rem; }
+  .mic { min-width: 2.75rem; height: 2.75rem; }
+  .title { min-height: 2.75rem; }
+  .side-action, .conversations button, .switch, .side-privacy { min-height: 2.75rem; }
+  .conversations button { align-items: center; }
+  .side-group h2 { min-height: 2.75rem; }
+  .side-title { align-self: stretch; padding-right: 1rem; }
+  .icon-button.mini { width: 2.75rem; height: 2.75rem; margin-right: -0.5rem; }
+  select.project-pick { min-height: 2.75rem; }
+  .button-small, .views button, .link, button.turn-name, .chip { position: relative; }
+  :is(.button-small, .views button, .link, .turn-name, .chip)::before { content: ""; position: absolute; inset: -0.45rem -0.15rem; }
+  .link::before { inset: -0.7rem -0.5rem; }
+  .turn-name::before { inset: -0.7rem -0.5rem -0.55rem; }
 }

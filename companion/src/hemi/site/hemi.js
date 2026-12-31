@@ -26,6 +26,7 @@ import {
   saveChoices,
 } from "./choices.js";
 import { exampleTalk } from "./example.js";
+import { drawer, growFrom, openFrom, worked } from "./feel.js";
 import { notesAsText, workOut } from "./notes.js";
 import { backgroundFor, forgetFact, forgetProject, projectsIn, toCompare } from "./projects.js";
 import { Library, SAVED, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
@@ -361,7 +362,7 @@ function confirm(title, text, yes) {
   $("confirm-text").textContent = text;
   $("confirm-yes").textContent = yes;
   dialog.returnValue = "";
-  dialog.showModal();
+  openFrom(dialog);
   $("confirm-no").focus();
   return new Promise((resolve) => {
     dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
@@ -703,7 +704,7 @@ function openProject(id) {
     $("known").close();
     drawWork();
   };
-  if (!$("known").open) $("known").showModal();
+  if (!$("known").open) openFrom($("known"));
 }
 
 const waitingRow = (what) => {
@@ -711,10 +712,20 @@ const waitingRow = (what) => {
   row.append(element("b", "busy-word", busyWord()), element("span", "", what));
   return row;
 };
-// One link for each AI the prompt can go to. `prompt` gives the words at the moment of the press.
+// A button whose words turn into others for a moment once it has worked.
+function copyButton(id) {
+  const button = element("button", "button swaps");
+  button.type = "button";
+  button.id = id;
+  button.dataset.done = "Copied";
+  button.append(element("span", "", "Copy"));
+  return button;
+}
+// One link for each AI the prompt can go to. The one used last comes first and is the bright one, so
+// there is one clear next step. `prompt` gives the words at the moment of the press.
 function openLinks(prompt, pressed) {
-  return partnersFor(choices.partner).map((partner) => {
-    const open = element("a", "button button-main", `Open in ${partner.name}`);
+  return partnersFor(choices.partner, choices.used).map((partner, at) => {
+    const open = element("a", `button${at ? "" : " button-main"}`, `Open in ${partner.name}`);
     open.dataset.ai = partner.id;
     open.href = partner.href;
     open.target = "_blank";
@@ -723,30 +734,45 @@ function openLinks(prompt, pressed) {
       const link = linkWith(partner, prompt());
       open.href = link.href;
       pressed(event, openedWith(partner, link.filled));
+      if (event.defaultPrevented) return;
+      // Remembered now and drawn next time, so no button moves under the finger.
+      choices.used = partner.id;
+      saveChoices(localStorage, choices);
     });
     return open;
   });
 }
-async function copyPrompt(conversation, done, words) {
+async function copyPrompt(conversation, done, words, button) {
   try {
     await navigator.clipboard.writeText(conversation.made.prompt);
+    if (button) worked(button);
     done.textContent = words;
   } catch {
     done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
   }
 }
+// What someone has just waited for is uncovered from the top. Opened again later it is simply there.
+const awaited = new WeakMap();
+function unroll(conversation, what, node) {
+  if (awaited.get(conversation) === what) {
+    node.classList.add("unrolls");
+    awaited.delete(conversation);
+  }
+  return node;
+}
 function promptPart(conversation) {
   const part = [element("h2", "", "Your prompt")];
-  if (conversation.doing === "prompt") return [...part, waitingRow("Writing your prompt")];
+  if (conversation.doing === "prompt") {
+    awaited.set(conversation, "prompt");
+    return [...part, waitingRow("Writing your prompt")];
+  }
   if (!conversation.made.prompt) return [];
-  const box = element("pre", "prompt-full", conversation.made.prompt);
+  const box = unroll(conversation, "prompt", element("pre", "prompt-full", conversation.made.prompt));
   box.tabIndex = 0;
   const done = element("p", "work-note", "Once you open it in an AI or paste it there, that AI's company receives these words.");
   done.setAttribute("role", "status");
-  const copy = element("button", "button", "Copy");
-  copy.type = "button";
-  copy.id = "copy-prompt";
-  copy.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into your AI."));
+  const copy = copyButton("copy-prompt");
+  copy.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into your AI.", copy));
   const actions = element("div", "work-actions");
   actions.append(...openLinks(() => conversation.made.prompt, (event, words) => copyPrompt(conversation, done, words)), copy);
   return [...part, box, actions, done];
@@ -761,12 +787,26 @@ function boxFor(page, name) {
   return frame;
 }
 $("made").addEventListener("close", () => $("made-page").replaceChildren());
+// The small first version itself grows into the big window, and goes back into its place.
+let grown = null;
+function enlarge(small) {
+  grown = small;
+  $("made").showModal();
+  growFrom($("made"), small);
+}
+$("made").querySelector("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  await growFrom($("made"), grown, true);
+  $("made").close();
+});
 function buildPart(conversation) {
   const { notes, made, trouble, doing } = conversation;
   // Only when they talked about something to make.
   if (!notes.project) return [];
   const part = [element("h2", "", "First version")];
   if (doing === "prompt") return [];
+  const small = made.page && doing !== "build" ? unroll(conversation, "page", boxFor(made.page, notes.project.name)) : null;
+  if (doing === "build") awaited.set(conversation, "page");
   if (doing === "build") return [...part, waitingRow(`Building a first version of ${notes.project.name}. This can take a minute.`)];
   if (!made.page) return trouble ? [...part, element("p", "work-none", trouble)] : [];
   const big = element("button", "button", "Open it big");
@@ -774,7 +814,7 @@ function buildPart(conversation) {
   big.addEventListener("click", () => {
     $("made-title").textContent = notes.project.name;
     $("made-page").replaceChildren(boxFor(made.page, notes.project.name));
-    $("made").showModal();
+    enlarge(small);
   });
   const save = element("button", "button", "Save it as a file");
   save.type = "button";
@@ -785,7 +825,7 @@ function buildPart(conversation) {
   const actions = element("div", "work-actions");
   actions.append(big, save);
   return [
-    ...part, element("p", "sketch-about", notes.project.goal), boxFor(made.page, notes.project.name), actions,
+    ...part, element("p", "sketch-about", notes.project.goal), small, actions,
     element("p", "work-note", "A simple start, to try the idea. It runs closed off and can't send or open anything."),
   ];
 }
@@ -876,9 +916,13 @@ function listFor(conversation) {
   return list;
 }
 
+const seenBefore = new WeakSet();
 function show(conversation) {
   if (!conversation) return showRoom(chat);
   if (conversation !== shown) {
+    // Results seen before come back almost at once: what is opened often should not be watched.
+    if (shown?.notes) seenBefore.add(shown);
+    app.classList.toggle("is-again", seenBefore.has(conversation));
     leave();
     chatOpen = false;
     $("pane-work").scrollTop = 0;
@@ -1167,7 +1211,7 @@ function askWho(conversation, turn) {
     return chip;
   }));
   dialog.returnValue = "";
-  dialog.showModal();
+  openFrom(dialog);
   field.select();
   dialog.addEventListener("close", () => {
     if (dialog.returnValue !== "yes") return;
@@ -1263,6 +1307,7 @@ $("copy").addEventListener("click", async () => {
   if (!shown) return;
   try {
     await navigator.clipboard.writeText(written());
+    worked($("copy"));
     tell("Copied. Paste it anywhere.", true, true);
   } catch {
     tell("This browser did not let Hemi copy. Use Download instead.");
@@ -1302,7 +1347,7 @@ function openHand(prompt, tidyToo = false) {
   $("hand-done").hidden = true;
   $("hand-tidy-row").hidden = !tidyToo;
   drawHandOff();
-  hand.showModal();
+  openFrom(hand);
   $("hand-text").scrollTop = 0;
 }
 
@@ -1327,28 +1372,29 @@ handTidy.addEventListener("click", async () => {
   done.textContent = answer.problem ?? `${usesClaude() && answer.by === "gemma" ? `${NOT_CLAUDE} ` : ""}Hemi's AI rewrote the top part. Read it before you use it: it can get things wrong.`;
 });
 
-async function takeAway(event, words) {
+async function takeAway(event, words, button) {
   if (!handAgreed.checked) return event.preventDefault();
   const done = $("hand-done");
   done.hidden = false;
   try {
     await navigator.clipboard.writeText($("hand-text").value);
+    if (button) worked(button);
     done.textContent = words;
   } catch {
     done.textContent = "This browser did not let Hemi copy. Select the prompt above and copy it yourself.";
   }
 }
-$("hand-copy").addEventListener("click", (event) => takeAway(event, "Copied. Paste it into your AI."));
+$("hand-copy").addEventListener("click", (event) => takeAway(event, "Copied. Paste it into your AI.", $("hand-copy")));
 
 // Saving a session that was not saved by itself (`keepFinished`), such as one where someone said stop.
 function drawSave() {
-  $("save").hidden = !canKeep || !shown || shown.kept || shown === live;
+  $("save").hidden = !canKeep || !shown || shown === live || (shown.kept && !$("save").classList.contains("is-done"));
 }
 $("save").addEventListener("click", () => {
   if (!shown || shown.kept) return;
   if (!shown.turns.length) return tell("There is nothing in this session to save yet.", true, true);
   if (!library.keepOne(shown)) return tell("This browser did not let Hemi save it. Private windows often block that. Download it instead.");
-  drawSave();
+  worked($("save"), drawSave);
   drawSide();
   drawKeeping();
   tell("Saved on this device only. It stays until you delete it.", true, true);
@@ -1447,7 +1493,7 @@ function drawKeeping() {
 }
 
 $("open-privacy").addEventListener("click", () => {
-  $("privacy").showModal();
+  openFrom($("privacy"));
   // The browser scrolls to the button it focuses, which is under the text.
   $("privacy").scrollTop = 0;
 });
@@ -1573,12 +1619,13 @@ $("action-button").hidden = !(canTidy && isIPhone(navigator.userAgent));
 $("action-button").addEventListener("click", () => {
   $("settings").close();
   $("action-copied").textContent = "";
-  $("action").showModal();
+  openFrom($("action"));
 });
 $("action-copy").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(actionLink(location.href, localStorage));
     $("action-copied").textContent = "Copied.";
+    worked($("action-copy"));
   } catch {
     $("action-copied").textContent = "This browser did not let Hemi copy the link.";
   }
@@ -1828,7 +1875,7 @@ $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   if (send.disabled) return;
   const how = sending();
-  if (how === "build") return agreeBuild.showModal();
+  if (how === "build") return openFrom(agreeBuild);
   // On a phone a note would land in the window that is not on screen. After a first text comes
   // the button that sums it up, which is in the other one.
   const into = addTyped(ask.value, how === "note" ? shown : null);
@@ -1935,10 +1982,13 @@ function drawChoices() {
 }
 $("partner").append(...PARTNERS.map((one) => new Option(one.name, one.id)));
 $("partner").value = choices.partner;
-$("partner").addEventListener("change", () => choose("partner", $("partner").value, () => shown && drawWork()));
+$("partner").addEventListener("change", () => {
+  choices.used = $("partner").value;
+  choose("partner", $("partner").value, () => shown && drawWork());
+});
 $("open-settings").addEventListener("click", () => {
   tuck();
-  $("settings").showModal();
+  openFrom($("settings"));
 });
 
 let effortOpen = false;
@@ -2102,6 +2152,7 @@ setSide(!narrow.matches);
 narrow.addEventListener("change", () => setSide(!narrow.matches));
 $("open-side").addEventListener("click", () => setSide(app.dataset.side !== "open"));
 $("scrim").addEventListener("click", () => setSide(false));
+drawer($("side"), () => narrow.matches && app.dataset.side === "open", () => setSide(false));
 
 // Claude for the owner. Only app?claude shows this, or a browser that already holds the code.
 const claudeSwitch = $("claude");
@@ -2151,7 +2202,7 @@ if (location.hash === "#voices" && !voices.hidden) {
 }
 if (canTidy && new URLSearchParams(location.search).has("claude")) {
   history.replaceState(null, "", location.pathname);
-  $("ask-claude").showModal();
+  openFrom($("ask-claude"));
 }
 const listenCode = new URLSearchParams(location.search).get("listen");
 if (listenCode !== null) history.replaceState(null, "", location.pathname);
