@@ -22,6 +22,13 @@ from playwright.sync_api import Page, Route, expect, sync_playwright
 
 SITE = Path(__file__).parents[2] / "src" / "hemi" / "site"
 
+# Every check but the tutorial's own starts on a device that has seen the tutorial.
+# The boxed first version has no storage of its own, so it is left alone.
+SEEN = """
+if (window === window.top && !sessionStorage.getItem('first-visit'))
+  localStorage.setItem('hemi.tour', 'seen');
+"""
+
 STAND_IN = """
 window.hemiDemo = {
   canBuild: false,
@@ -54,7 +61,9 @@ IPHONE = (
 
 # The only thing the page may keep without being asked is the menu choices, which are settings
 # and hold no words anyone said.
-NOTHING_HEARD_IS_KEPT = "Object.keys(localStorage).every((key) => key === 'hemi.choices')"
+NOTHING_HEARD_IS_KEPT = (
+    "Object.keys(localStorage).every((key) => ['hemi.choices', 'hemi.tour'].includes(key))"
+)
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -114,12 +123,52 @@ def in_settings(page: Page, press: str) -> None:
     page.click(press)
 
 
+def check_tour(page: Page, shot: Callable[[str], None]) -> None:
+    """A device that opens Hemi for the first time gets a few short steps, once."""
+    page.evaluate(
+        "sessionStorage.setItem('first-visit', '1'); localStorage.removeItem('hemi.tour')"
+    )
+    page.reload()
+    steps = (None, "#listen-big", "#chat-big", "#talk-big")
+    titles = ("on your mind?", "Press to record", "Or type it", "Talk with Hemi")
+    for number, (target, words) in enumerate(zip(steps, titles, strict=True), start=1):
+        expect(page.locator("#tour h2")).to_contain_text(words)
+        expect(page.locator("#tour")).to_contain_text(f"{number} of 4")
+        expect(page.locator(".orb-button.is-now")).to_have_count(1 if target else 0)
+        if target:
+            expect(page.locator(target)).to_contain_class("is-now")
+        tour, orb = page.locator("#tour").bounding_box(), page.locator("#orb").bounding_box()
+        assert tour and orb and tour["y"] + tour["height"] < orb["y"], (tour, orb)
+        page.wait_for_timeout(600)
+        shot(f"tour-{number}")
+        page.click("#tour .button-main")
+    expect(page.locator("#tour")).to_be_hidden()
+    # It stays away once seen, until someone asks for it in Settings. Skip and Escape end it, and
+    # so does using one of the real buttons.
+    page.reload()
+    expect(page.locator("#listen-big")).to_be_visible()
+    expect(page.locator("#tour")).to_be_hidden()
+    for end in ("skip", "escape", "type"):
+        in_settings(page, "#show-tour")
+        expect(page.locator("#tour")).to_be_visible()
+        if end == "skip":
+            page.click("#tour >> text=Skip")
+        elif end == "escape":
+            page.keyboard.press("Escape")
+        else:
+            page.click("#chat-big")
+            expect(page.locator("#composer")).to_be_visible()
+            page.press("#ask", "Escape")
+        expect(page.locator("#tour")).to_be_hidden()
+    page.evaluate("sessionStorage.removeItem('first-visit')")
+
+
 def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
     expect(page.locator("#cloud-row")).to_be_hidden()
     expect(page.locator("#voices")).to_be_hidden()
-    page.click("#type-instead")
+    page.click("#chat-big")
     page.click("#example")
     page.click("#send")
     page.click("#agree-build >> text=They agreed")
@@ -197,30 +246,27 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#no-conversations")).to_contain_text("Nothing yet")
     expect(page.get_by_text("Snack rota")).to_have_count(0)
 
-    # The first screen says what Hemi does and has one main button. What is not finished, talking
-    # with Hemi and the models, is not on it.
-    expect(page.locator("#welcome h1")).to_have_text(re.compile("^What.s on your mind[?]$"))
-    expect(page.locator("#welcome-line")).to_contain_text("a summary, next steps, and a ready-to")
-    expect(page.locator("#listen-big")).to_have_text("Start recording")
-    expect(page.locator("#start-more .button")).to_have_text(["Try an example", "Type instead"])
-    expect(page.locator("#talk-big, #talk, #project-button")).to_have_count(0)
-    for unfinished in ("#model-button", "#mode-button", "#chat-big", "#composer"):
+    # The start screen is the face and the circle, with the tutorial put away. The models are not
+    # connected, so their menus are not there.
+    expect(page.locator("#tour")).to_be_hidden()
+    expect(page.locator("#talk, #project-button")).to_have_count(0)
+    for unfinished in ("#model-button", "#mode-button", "#composer"):
         expect(page.locator(unfinished)).to_be_hidden()
     shot("1-start")
 
     # "Sessions" and its plus bring back the start screen, and open no empty session.
     for button in ("#conversations-title", "#new"):
-        page.click("#type-instead")
+        page.click("#chat-big")
         expect(page.locator("#orb")).to_be_hidden()
         listed = page.locator("#conversations li").count()
         page.click(button)
-        for one in ("#listen-big", "#try-example", "#type-instead"):
+        for one in ("#listen-big", "#talk-big", "#chat-big"):
             expect(page.locator(one)).to_be_visible()
         expect(page.locator("#split .pane-work")).to_be_hidden()
         assert page.locator("#conversations li").count() == listed
 
-    # On a computer the face is large. With the sidebar open, the face, the button and the
-    # two under it are centred in the space beside it, to the pixel, at several window
+    # On a computer the face is large. With the sidebar open, the face and the circle
+    # are centred in the space beside it, to the pixel, at several window
     # widths. With the sidebar hidden they are centred in the whole window.
     middle_of = (
         "(id) => { const box = document.querySelector(id).getBoundingClientRect();"
@@ -229,34 +275,55 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     for width in (1024, 1280, 1440, 1920):
         page.set_viewport_size({"width": width, "height": 800})
         beside = 272 + (width - 272) / 2
-        for part in ("#welcome .center-face", "#welcome-line", "#orb", "#start-more"):
+        for part in ("#welcome .center-face", "#welcome-line", "#orb"):
             assert abs(page.evaluate(middle_of, part) - beside) < 1, (width, part)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.set_viewport_size({"width": 1280, "height": 800})
     face = page.locator("#welcome .center-face").bounding_box()
     ring = page.locator("#orb").bounding_box()
-    assert face and ring and face["width"] >= 130, face
-    # One group in the middle, with no large empty space inside it.
-    assert 100 < ring["y"] - face["y"] - face["height"] < 260, (face, ring)
+    assert face and ring and face["width"] >= 150, face
+    assert face["y"] + face["height"] < ring["y"] - 60, (face, ring)
     page.click("#open-side")
     page.wait_for_function(f"Math.abs(({middle_of})('#welcome .center-face') - 640) < 1")
-    for part in ("#welcome-line", "#orb", "#start-more"):
+    for part in ("#welcome-line", "#orb"):
         assert abs(page.evaluate(middle_of, part) - 640) < 1, part
     expect(page.locator("#side")).to_be_hidden()
     page.click("#open-side")
     page.wait_for_function(f"Math.abs(({middle_of})('#welcome .center-face') - 776) < 1")
     expect(page.locator("#side")).to_be_visible()
+    # The opening screen is one circle with three round buttons in an upside-down triangle:
+    # Record and Talk with Hemi on top, Type under them. There is no typing box until Type.
+    boxes = [page.locator(it).bounding_box() for it in ("#listen-big", "#talk-big", "#chat-big")]
+    orb = page.locator("#orb").bounding_box()
+    assert all(boxes) and orb
+    listen, talk, chat = boxes
+    assert abs(listen["y"] - talk["y"]) < 1 and listen["x"] < chat["x"] < talk["x"], boxes
+    assert chat["y"] > listen["y"] + listen["height"] * 0.8, boxes
+    for box in boxes:
+        middle = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        centre = (orb["x"] + orb["width"] / 2, orb["y"] + orb["height"] / 2)
+        away = ((middle[0] - centre[0]) ** 2 + (middle[1] - centre[1]) ** 2) ** 0.5
+        assert away + box["width"] / 2 < orb["width"] / 2, (box, orb)
+    expect(page.locator("#composer")).to_be_hidden()
+    # Talking with Hemi is honest that it is not here yet, without a message box.
+    page.click("#talk-big")
+    expect(page.locator("#alert")).to_be_hidden()
+    expect(page.locator("#welcome-line")).to_have_text("Talking with Hemi is coming soon.")
+    expect(page.locator("#welcome-line")).to_have_text("")
+
+    check_tour(page, shot)
 
     # The example shows a whole result at once. It uses no microphone and no AI, and is not
     # listed or saved.
-    page.click("#try-example")
+    in_settings(page, "#show-tour")
+    page.click("#tour >> text=Try an example")
     expect(page.locator("#title-tag")).to_have_text("Example")
     expect(page.locator("#turns-home .turn")).to_have_count(4)
     expect(page.locator("#work .work-about")).to_contain_text("whose turn it is to cook")
     expect(page.locator("#work .step")).to_have_count(2)
     expect(page.locator(".prompt-full")).to_contain_text("Build a small web app")
     expect(page.locator("#work")).to_contain_text("Nothing was recorded or sent.")
-    for part in ("#bar-actions", "#sum-up", "#chat-big", ".turn-tools"):
+    for part in ("#bar-actions", "#sum-up", ".turn-tools"):
         expect(page.locator(part)).to_be_hidden()
     expect(page.locator("#title")).to_be_disabled()
     expect(page.locator("#app")).to_have_attribute("data-state", "idle")
@@ -273,10 +340,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#title-tag, #turns-home .turn")).to_have_count(1)
     expect(page.locator("#title-tag")).to_be_hidden()
     page.click("#listen-big")
-    expect(page.locator("#welcome h1")).to_be_visible()
+    expect(page.locator("#welcome .center-face")).to_be_visible()
 
-    # Typing turns the button into the typing box. Escape on the empty box turns it back.
-    page.click("#type-instead")
+    # Type turns the circle into the typing box, which stands where the circle was. Escape on the
+    # empty box turns it back.
+    page.click("#chat-big")
     expect(page.locator("#ask")).to_be_focused()
     expect(page.locator("#orb")).to_be_hidden()
     assert (
@@ -288,20 +356,19 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.press("#ask", "Escape")
     expect(page.locator("#orb")).to_be_visible()
     expect(page.locator("#composer")).to_be_hidden()
-    page.click("#type-instead")
+    page.click("#chat-big")
     expect(page.locator("#composer")).to_be_visible()
     # While the shape is changing the page takes no presses.
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     page.mouse.click(700, 120)
     expect(page.locator("#orb")).to_be_visible()
     # What is typed begins a session that can be summed up. Nothing is sent before that press.
-    page.click("#type-instead")
+    page.click("#chat-big")
     page.fill("#ask", "A map of the garden with a name on every plot")
     page.press("#ask", "Enter")
     expect(page.locator("#turns-home .turn")).to_have_count(1)
     expect(page.locator("#sum-up")).to_have_text("Sum up")
     assert not summed
-    expect(page.locator("#listen-big")).to_have_text("New recording")
     page.click("#sum-up")
     expect(page.locator(".prompt-full")).to_be_visible()
     page.click("#chat-big")
@@ -635,7 +702,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#conversations li > button >> nth=0")
     expect(page.locator(".turn-text")).to_have_text("names first then it goes round in order")
 
-    # A typed note is added to the open conversation, once Add a note has turned the button
+    # A typed note is added to the open conversation, once Type has turned the circle
     # under it into the typing box.
     expect(page.locator("#composer")).to_be_hidden()
     page.click("#chat-big")
@@ -1028,7 +1095,7 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     page.click("#confirm-yes")
     page.click("#listen-big")
     page.evaluate("hemiSay({ type: 'progress', done: 1, total: 4 })")
-    # The record button is a plain button again, and Hemi thinks.
+    # The record button is the circle with three buttons again, and Hemi thinks.
     expect(page.locator("#now")).to_have_attribute("data-phase", "thinking")
     expect(page.locator("#now p")).to_have_count(1)
     expect(page.locator("#chat-big")).to_be_visible()
@@ -1060,7 +1127,7 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#sum-up")).to_have_text("Do it again")
     expect(page.locator("#sketch")).not_to_contain_text("First version")
     assert sent[3:] == ["sum", "prompt"], sent
-    # A second of nothing says so kindly, and the start screen is back.
+    # A second of nothing says so kindly, and the circle is back.
     start(page)
     page.evaluate("hemiSay({ type: 'recorded', seconds: 1 })")
     page.click("#listen-big")
@@ -1149,7 +1216,7 @@ def main() -> None:
                 accept_downloads=True,
                 permissions=["clipboard-read", "clipboard-write"],
             )
-            context.add_init_script(STAND_IN)
+            context.add_init_script(SEEN + STAND_IN)
             page = context.new_page()
             page.set_default_timeout(5000)
             if name == "iphone":
@@ -1161,21 +1228,21 @@ def main() -> None:
             print(f"{name}: all checks passed")
         for name, size in {"recording": (1280, 800), "recording-phone": (393, 760)}.items():
             context = browser.new_context(viewport={"width": size[0], "height": size[1]})
-            context.add_init_script(STAND_IN + RECORDS)
+            context.add_init_script(SEEN + STAND_IN + RECORDS)
             page = context.new_page()
             page.set_default_timeout(5000)
             check_recording(page, address, shots / name if shots else None)
             context.close()
             print(f"{name}: all checks passed")
         context = browser.new_context()
-        context.add_init_script(STAND_IN)
+        context.add_init_script(SEEN + STAND_IN)
         page = context.new_page()
         page.set_default_timeout(5000)
         check_claude(page, address)
         context.close()
         print("claude for the owner: all checks passed")
         context = browser.new_context()
-        context.add_init_script(STAND_IN + RECORDS)
+        context.add_init_script(SEEN + STAND_IN + RECORDS)
         page = context.new_page()
         page.set_default_timeout(5000)
         check_projects(page, address)
@@ -1186,14 +1253,14 @@ def main() -> None:
             user_agent=IPHONE,
             permissions=["clipboard-read", "clipboard-write"],
         )
-        context.add_init_script(STAND_IN + ACTION)
+        context.add_init_script(SEEN + STAND_IN + ACTION)
         page = context.new_page()
         page.set_default_timeout(5000)
         check_action(page, address)
         context.close()
         print("the Action button: all checks passed")
         context = browser.new_context()
-        context.add_init_script(ON_THE_MAC)
+        context.add_init_script(SEEN + ON_THE_MAC)
         page = context.new_page()
         page.set_default_timeout(5000)
         check_building(page, address)
@@ -1206,15 +1273,17 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     page.goto(address + "app.html")
-    # The face, the question, the sentence and the buttons are one group in the middle, and all of
-    # it fits on the screen without scrolling.
+    # On a phone the big face has the size and height of Home's: 46% of the width, 16% down.
     box = page.locator(".center-face").bounding_box()
+    assert box and abs(box["width"] - 0.46 * 393) < 1 and abs(box["y"] - 0.16 * 852) < 2, box
+    assert abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, box
+    # Under it, where the typing box will be, is the circle with the three buttons. All of
+    # it fits on the screen without scrolling.
     orb = page.locator("#orb").bounding_box()
-    assert box and orb and abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, box
-    assert 100 < orb["y"] - box["y"] - box["height"] < 260, (orb, box)
+    assert orb and orb["y"] > box["y"] + box["height"] and orb["width"] > 170, (orb, box)
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
-    for part in ("#welcome h1", "#welcome-line", "#listen-big", "#try-example", "#type-instead"):
-        expect(page.locator(part)).to_be_in_viewport(ratio=1)
+    expect(page.locator("#welcome-line")).to_be_in_viewport()
+    expect(page.locator("#chat-big")).to_be_in_viewport()
     # Home and App are at the top right on a phone too, and the face is at the top left.
     page.evaluate("document.getElementById('site-links').hidden = false")
     expect(page.locator("#site-links a")).to_have_text(["Home", "App"])
@@ -1225,10 +1294,10 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
     start(page)
-    # The button itself turns into one red record button, and the transcript has the screen.
+    # The circle itself turns into one red record button, and the transcript has the screen.
     expect(page.locator("#hearing-state")).to_have_text(re.compile("listening", re.I))
     expect(page.locator("#welcome")).to_be_hidden()
-    expect(page.locator("#start-more")).to_be_hidden()
+    expect(page.locator("#talk-big")).to_be_hidden()
     expect(page.locator("#chat-big")).to_be_hidden()
     page.wait_for_timeout(700)
     ring = page.locator("#orb").bounding_box()
@@ -1310,10 +1379,10 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-off")
     assert "Ideas someone backed:" in page.input_value("#hand-text")
     page.click("#hand >> text=Close")
-    # Under the finished session are two buttons again.
+    # Under the finished session are the three buttons again.
     expect(page.locator("#hearing-state")).to_be_hidden()
     expect(page.locator("#divide")).to_be_hidden()
-    for part in ("#listen-big", "#chat-big"):
+    for part in ("#listen-big", "#talk-big", "#chat-big"):
         expect(page.locator(part)).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
     expect(page.locator("#site-links a >> nth=1")).to_be_in_viewport()

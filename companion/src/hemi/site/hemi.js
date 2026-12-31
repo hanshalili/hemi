@@ -137,13 +137,13 @@ function drawBusy() {
 // reduced motion, or when nothing changes shape, the change is immediate.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 // Hemi's face moves from the middle of the opening screen to its own window, and back.
-function glide(face, from, grow = true) {
+function glide(face, from) {
   const to = face.getBoundingClientRect();
   if (still.matches || !from?.width || !to.width) return;
   const across = from.left + from.width / 2 - to.left - to.width / 2;
   const down = from.top + from.height / 2 - to.top - to.height / 2;
   face.animate(
-    [{ transform: `translate(${across}px, ${down}px) scale(${grow ? from.width / to.width : 1})` }, { transform: "none" }],
+    [{ transform: `translate(${across}px, ${down}px) scale(${from.width / to.width})` }, { transform: "none" }],
     { duration: 560, easing: "cubic-bezier(0.3, 0, 0.1, 1)" },
   );
 }
@@ -193,6 +193,8 @@ function setState(state) {
   $("listen-big").setAttribute("aria-pressed", String(listening));
   const busy = state === "starting" || state === "writing";
   $("listen-big").disabled = busy;
+  $("listen-big").setAttribute("aria-label", listening ? "Stop recording" : "Record");
+  $("listen-big").title = listening ? "Stop recording" : "Record";
   drawBusy();
   mic.disabled = busy;
   drawLeft();
@@ -1632,14 +1634,13 @@ function drawComposer() {
   // with a small reminder under it in place of the project menu.
   const turns = stream.classList.contains("has-turns");
   const slim = how !== "build" && turns;
+  // Whatever leaves the start screen ends the tutorial.
+  if (shown || chatOpen || app.dataset.state !== "idle") tour(null);
   // The circle with the three buttons is on the opening screen, under every session, and is the
   // record button while Hemi listens. The typing box takes its place when Chat is pressed.
   const busy = app.dataset.state !== "idle";
   const orb = hearingWanted(app.dataset.state) || (!chatOpen && (Boolean(shown) || (room === chat && !turns)));
-  const wasOrb = app.classList.contains("is-orb");
   app.classList.toggle("is-orb", orb);
-  const wasHome = app.classList.contains("is-home");
-  const button = $("orb").getBoundingClientRect();
   app.classList.toggle("is-home", !turns && !chatOpen && !busy);
   // A session, or listening that has not heard a line yet, is shown as two windows: the
   // transcript, and Hemi listening, thinking and then showing what it made.
@@ -1651,11 +1652,6 @@ function drawComposer() {
   $("divide").hidden = !split;
   $("pane-work").hidden = !split;
   drawHearing();
-  const again = Boolean(shown) && !shown.example;
-  $("listen-label").textContent = again ? "New recording" : "Start recording";
-  $("listen-big").setAttribute("aria-label", app.dataset.state === "listening" ? "Stop recording" : $("listen-label").textContent);
-  // The button starts in the middle of the start screen and records at the bottom of the page.
-  if (wasOrb && orb && wasHome !== app.classList.contains("is-home")) glide($("orb"), button, false);
   if (split !== was) glide(faces[split ? 1 : 0], from);
   // Chat was pressed and nothing has been said yet: the box stands where the circle was.
   app.classList.toggle("is-fresh", !turns && chatOpen);
@@ -1982,12 +1978,82 @@ makeMenu($("model-button"), $("model-menu"), drawModelMenu);
 makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
 drawChoices();
 
-// The start screen has one main button, and under it an example and the typing box.
+// The opening screen is one circle with three round buttons in it. Record and Talk with Hemi sit
+// where the face's eyes are, as on the accessory, and Type sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
-$("try-example").addEventListener("click", () => show(exampleTalk()));
-$("type-instead").addEventListener("click", () => openChat(true));
+// The line under the face is empty until there is something to say. Talking with Hemi is not
+// connected, so pressing its button says so for a moment. Hans asked for no message box there.
+let soonTimer;
+$("talk-big").addEventListener("click", () => {
+  const soon = "Talking with Hemi is coming soon.";
+  if (shown) return tell(soon, true, true);
+  tour(null);
+  $("welcome-line").textContent = soon;
+  clearTimeout(soonTimer);
+  soonTimer = setTimeout(() => { $("welcome-line").textContent = ""; }, 2400);
+});
 
-// Typing turns the button into the typing box, and putting the empty box away turns it back.
+// The tutorial: one hello and one step for each button. It opens by itself the first time a device
+// opens Hemi and again from Settings, and pressing one of the real buttons ends it.
+const TOUR = [
+  { title: "What’s on your mind?", text: "Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.", next: "Show me how", example: true },
+  { button: "listen-big", title: "Press to record", text: "Then just talk. Press the red button when you are done, and Hemi does the rest.", next: "Next" },
+  { button: "chat-big", title: "Or type it", text: "Type or paste an idea, your notes or a conversation.", next: "Next" },
+  { button: "talk-big", title: "Talk with Hemi", text: "Coming soon. For now this button only holds its place.", next: "Got it", example: true },
+];
+const TOURED = "hemi.tour";
+function toured() {
+  try { return localStorage.getItem(TOURED) !== null; } catch { return false; }
+}
+function tour(at) {
+  const step = TOUR[at];
+  const was = app.classList.contains("is-tour");
+  if (!step && !was) return;
+  const face = $("welcome").querySelector(".face");
+  const from = face.getBoundingClientRect();
+  app.classList.toggle("is-tour", Boolean(step));
+  $("tour").hidden = !step;
+  $("tour").classList.toggle("is-first", !was);
+  for (const { button } of TOUR) if (button) $(button).classList.toggle("is-now", button === step?.button);
+  if (!step) {
+    $("tour").replaceChildren();
+    glide(face, from);
+    try { localStorage.setItem(TOURED, "seen"); } catch { /* Shown again next time. */ }
+    return;
+  }
+  const press = (label, className, act) => {
+    const button = element("button", className, label);
+    button.type = "button";
+    button.addEventListener("click", act);
+    return button;
+  };
+  const go = element("div", "tour-go");
+  const next = press(step.next, "button button-main", () => tour(at + 1 < TOUR.length ? at + 1 : null));
+  go.append(next);
+  if (step.example) go.append(press("Try an example", "button", () => show(exampleTalk())));
+  const end = element("div", "tour-end");
+  end.append(element("span", "", `${at + 1} of ${TOUR.length}`));
+  if (at + 1 < TOUR.length) end.append(press("Skip", "link", () => tour(null)));
+  $("tour").replaceChildren(element("h2", "", step.title), element("p", "", step.text), go, end);
+  // The face moves with the words, and never jumps.
+  glide(face, from);
+  if (was) next.focus({ preventScroll: true });
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.querySelector("dialog[open]")) tour(null);
+});
+$("show-tour").addEventListener("click", () => {
+  $("settings").close();
+  goToStart();
+  if (app.dataset.state === "idle") tour(0);
+});
+
+$("chat-big").addEventListener("click", () => {
+  // The example is not the person's, so what they type begins a session of their own.
+  if (shown?.example) goToStart();
+  openChat(true);
+});
+// Typing turns the circle into the typing box, and putting the empty box away turns it back.
 // Both carry the same view-transition name, so the browser draws one shape changing into
 // the other. Without that feature, or with reduced motion, the change is immediate.
 function openChat(open) {
@@ -1998,7 +2064,6 @@ function openChat(open) {
     if (open) ask.focus();
   });
 }
-$("chat-big").addEventListener("click", () => openChat(true));
 function putAway() {
   if (chatOpen && !ask.value && (shown || app.classList.contains("is-fresh"))) openChat(false);
 }
@@ -2096,3 +2161,4 @@ hemi.connect(receive, () => {
   tell("This page lost touch with Hemi. Open Hemi again, then reload this page.");
 });
 if (listenCode !== null) beginFromLink(listenCode);
+else if (!shown && !toured()) tour(0);
