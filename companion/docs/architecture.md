@@ -103,7 +103,24 @@ All made on 2026-12-29 and open to change.
 
 **"Try an example" shows a finished result without a microphone or an AI.** `site/example.js` is an invented talk with its summary, next steps and prompt. It is marked "Example", is never listed or saved, and uses none of the free allowance. Home opens it with `app#example`.
 
-**In Settings is the AI Hemi also works with: Claude, Claude Code, ChatGPT, Codex, Gemini or Grok.** Hans's point is that Hemi is the one in the middle: it listens, gets the words right, writes the prompt and hands it to an AI the person already uses. No account is connected. The choice (`partner` in `hemi.choices`, list in `choices.js`) does one real thing today: when it is not Claude or ChatGPT, which are always offered, a button for it stands beside them. Each button copies the prompt and opens that AI; in Hand off only after ticking that the speakers agreed. A direct connection would send words off the device from Hemi itself, so it needs a key per provider, a server to hold it, and its own question to the people in the room.
+**Ten design ideas shape how both pages answer.** On 2026-12-31 Hans sent a list of ten and asked for them "wherever we can", after research. Each is used where it helps, and what was there already stayed. The scripts are in `site/feel.js`.
+
+| Idea | Where |
+| --- | --- |
+| Pulse to confirm | A copy or a save makes its button swell once and say "Copied" or show a tick. |
+| Expand the same element | The circle already turns into the record button and the typing box. The first version now grows into its big window and goes back, and other windows grow out of the button that opened them. |
+| Crossfade symbols with blur | Copy into tick, "Copy" into "Copied", and the microphone fading into the red record button, with 2 pixels of blur so the eye sees one change. |
+| Rubber-band past the edge | On a phone a finger can push the sidebar away. Pulled past its edge it gives less and less, then springs back. Page scrolling is left to the browser. |
+| Reveal with masks | A prompt or first version someone waited for is uncovered from the top. On Home, so are the example's summary and prompt, the close-ups and the four places, once each. |
+| Stage the focus | The page blurs behind a window, and on a computer the sidebar dims while Hemi listens. The tutorial already dims what it is not about. |
+| Frequency of use | The AI used last (`used` in `hemi.choices`) comes first next time. A session opened before shows its results almost at once, and a window opened by keyboard does not move. |
+| Fitts's law | On touch screens every button can be hit within about a centimetre (44 pixels), often without looking bigger. |
+| Hick's law | Only one of the "Open in" buttons is bright, so there is one clear next step. |
+| Doherty threshold | Every button gives way within a tenth of a second of the press, and a copy answers well under 0.4 seconds. |
+
+With reduced motion nothing moves, and every answer still shows. `check_feel` in `evals/site/page.py` measures the button sizes, the sidebar and the answers. The big window was first drawn with a view transition; with a page inside it, Chrome held the screen still for seconds, so it is a plain animation.
+
+**In Settings is the AI Hemi also works with: Claude, Claude Code, ChatGPT, Codex, Gemini or Grok.** Hans's point is that Hemi is the one in the middle: it listens, gets the words right, writes the prompt and hands it to an AI the person already uses. No account is connected. The choice (`partner` in `hemi.choices`, list in `choices.js`) does one real thing today: when it is not Claude or ChatGPT, which are always offered, a button for it stands beside them. The one used or chosen last comes first. Each button copies the prompt and opens that AI; in Hand off only after ticking that the speakers agreed. A direct connection would send words off the device from Hemi itself, so it needs a key per provider, a server to hold it, and its own question to the people in the room.
 
 **"Sessions" and its plus go back to the start screen.** They used to open an empty session with its transcript window. Hans asked on 2026-12-31 for them to bring back the circle instead, so a session begins only when one of those is pressed (`goToStart` in `site/hemi.js`). While Hemi records or writes down, they stay on the session and say why.
 

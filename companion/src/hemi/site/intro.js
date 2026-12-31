@@ -101,6 +101,24 @@ if (!still && "IntersectionObserver" in window) {
   }, { rootMargin: "0px 0px -35% 0px" }).observe(talk);
 }
 
+// The close-ups and the four places: each picture is uncovered once, when a visitor reaches it.
+if (!still && "IntersectionObserver" in window) {
+  const uncover = new IntersectionObserver((seen) => {
+    for (const { target, isIntersecting } of seen) {
+      if (!isIntersecting) continue;
+      uncover.unobserve(target);
+      target.classList.replace("is-covered", "is-uncovered");
+    }
+  }, { rootMargin: "0px 0px -15% 0px" });
+  for (const list of document.querySelectorAll(".closeups, .places")) {
+    [...list.children].forEach((one, at) => {
+      one.style.setProperty("--turn", at);
+      one.classList.add("is-covered");
+      uncover.observe(one);
+    });
+  }
+}
+
 // While no "Start recording" button is in sight, the App link in the bar lights up instead. Nothing
 // floats over the page, so nothing can cover it.
 if ("IntersectionObserver" in window) {

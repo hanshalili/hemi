@@ -388,7 +388,9 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.select_option("#partner", "gemini")
     page.click("#settings >> text=Done")
     offered = page.locator("#hand-ais a")
-    expect(offered).to_have_text(["Open in Claude", "Open in ChatGPT", "Open in Gemini"])
+    # The one chosen or used last comes first and is the bright one.
+    expect(offered).to_have_text(["Open in Gemini", "Open in Claude", "Open in ChatGPT"])
+    expect(page.locator("#hand-ais .button-main")).to_have_text("Open in Gemini")
     expect(page.locator("#sketch [data-ai]")).to_have_count(3)
     assert page.evaluate("JSON.parse(localStorage.getItem('hemi.choices')).partner") == "gemini"
     page.click("#delete")
@@ -1213,6 +1215,108 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     assert page.evaluate("window.discarded") == ["three"]
 
 
+# How far a finger can be off the middle of each button in sight and still press it. What is smaller
+# than a centimetre or so (43 pixels, 44 less a rounding) is named.
+TOO_SMALL = """() => {
+  const top = document.querySelector("dialog[open]") ?? document.body;
+  const small = [];
+  for (const one of top.querySelectorAll("button, a, select, label.check")) {
+    const box = one.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    const mine = (left, height) => {
+      const there = document.elementFromPoint(left, height);
+      return Boolean(there) && (there === one || one.contains(there));
+    };
+    if (box.width < 2 || y > innerHeight - 22 || y < 0 || !mine(x, y)) continue;
+    const reach = (across, down) => {
+      let far = 0;
+      while (far < 60 && mine(x + across * (far + 1), y + down * (far + 1))) far += 1;
+      return far;
+    };
+    const wide = reach(-1, 0) + reach(1, 0) + 1, high = reach(0, -1) + reach(0, 1) + 1;
+    if (wide < 43 || high < 43) small.push(`${one.id || one.textContent.trim()} ${wide}x${high}`);
+  }
+  return small;
+}"""
+
+
+def check_feel(page: Page, address: str) -> None:
+    """How the app answers a finger: big enough targets, a drawer that follows, a sign it worked."""
+    touch = page.context.new_cdp_session(page)
+
+    def finger(kind: str, *at: float) -> None:
+        points = [{"x": at[0], "y": at[1]}] if at else []
+        touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+    def big_enough(where: str) -> None:
+        page.wait_for_timeout(700)
+        small = page.evaluate(TOO_SMALL)
+        assert not small, (where, small)
+
+    page.goto(address + "index.html")
+    big_enough("Home")
+    page.goto(address + "app.html")
+    big_enough("the start")
+    page.click("#open-side")
+    big_enough("the sidebar")
+    # Pulled past its edge the drawer gives a little and springs back. Pushed away, it closes.
+    side = page.locator("#side")
+    left = lambda: side.bounding_box()["x"]  # noqa: E731
+    finger("touchStart", 100, 500)
+    for x in range(110, 230, 20):
+        finger("touchMove", x, 500)
+    assert 5 < left() < 60, left()
+    finger("touchEnd")
+    page.wait_for_timeout(400)
+    assert left() == 0
+    expect(page.locator("#app")).to_have_attribute("data-side", "open")
+    finger("touchStart", 260, 500)
+    for x in range(250, 50, -20):
+        finger("touchMove", x, 500)
+    assert left() < -100, left()
+    finger("touchEnd")
+    expect(page.locator("#app")).to_have_attribute("data-side", "closed")
+
+    def example() -> None:
+        page.goto(address + "index.html")
+        page.goto(address + "app.html#example")
+
+    example()
+    big_enough("the result")
+    ways = page.locator("#sketch [data-ai]")
+    expect(ways).to_have_text(["Open in Claude", "Open in ChatGPT"])
+    # Copying says so on the button itself, soon enough to feel like an answer, and then stops.
+    copy = page.locator("#copy-prompt")
+    copy.scroll_into_view_if_needed()
+    took = page.evaluate(
+        """() => new Promise((done) => {
+          const button = document.querySelector("#copy-prompt"), from = performance.now();
+          new MutationObserver(() => done(performance.now() - from))
+            .observe(button, { attributes: true, attributeFilter: ["class"] });
+          button.click();
+        })"""
+    )
+    assert took < 400, took
+    expect(copy).to_have_class(re.compile("is-done"))
+    expect(copy).not_to_have_class(re.compile("is-done"), timeout=3000)
+    # The AI used last is first the next time.
+    page.evaluate("addEventListener('click', (event) => event.preventDefault())")
+    ways.nth(1).click()
+    example()
+    expect(ways).to_have_text(["Open in ChatGPT", "Open in Claude"])
+    # With less motion asked for, everything still answers and nothing moves.
+    page.emulate_media(reduced_motion="reduce")
+    example()
+    page.locator("#copy-prompt").click()
+    expect(page.locator("#copy-prompt")).to_have_class(re.compile("is-done"))
+    moves = page.evaluate(
+        """() => document.getAnimations()
+          .map((one) => one.transitionProperty ?? one.animationName ?? "moved")
+          .filter((name) => name !== "opacity")"""
+    )
+    assert not moves, moves
+
+
 def main() -> None:
     chrome = sys.argv[1] if len(sys.argv) > 1 else None
     shots = Path(sys.argv[2]) if len(sys.argv) > 2 else None
@@ -1271,6 +1375,18 @@ def main() -> None:
         check_action(page, address)
         context.close()
         print("the Action button: all checks passed")
+        context = browser.new_context(
+            viewport={"width": 393, "height": 760},
+            has_touch=True,
+            is_mobile=True,
+            permissions=["clipboard-read", "clipboard-write"],
+        )
+        context.add_init_script(SEEN + STAND_IN + RECORDS)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_feel(page, address)
+        context.close()
+        print("how it feels: all checks passed")
         context = browser.new_context()
         context.add_init_script(SEEN + ON_THE_MAC)
         page = context.new_page()

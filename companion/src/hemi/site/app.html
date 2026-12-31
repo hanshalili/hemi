@@ -77,10 +77,11 @@
         <input class="title-edit" id="title-edit" type="text" maxlength="120" hidden>
       </div>
       <div class="bar-actions" id="bar-actions" hidden>
-        <button class="button button-small" id="save" type="button" title="Save this session on this device. If other people spoke, save it only if they are fine with that." hidden>Save</button>
+        <button class="button button-small swaps" id="save" type="button" data-done="Saved" title="Save this session on this device. If other people spoke, save it only if they are fine with that." hidden><span>Save</span></button>
         <button class="button button-small" id="hand-off" type="button" title="Turn this conversation into a prompt for the AI you use">Hand off</button>
-        <button class="icon-button" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
+        <button class="icon-button swaps" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
+          <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
         </button>
         <button class="icon-button" id="download" type="button" aria-label="Download this conversation as a text file" title="Download">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
@@ -192,7 +193,7 @@
     <h2 id="action-title">Start Hemi with the Action button</h2>
     <p>If your iPhone has an Action button, the one above the volume buttons:</p>
     <ol class="setup">
-      <li><button class="button button-small" id="action-copy" type="button">Copy Hemi's link</button> <span id="action-copied" role="status"></span></li>
+      <li><button class="button button-small swaps" id="action-copy" type="button" data-done="Copied"><span>Copy Hemi's link</span></button> <span id="action-copied" role="status"></span></li>
       <li><a class="button button-small" href="shortcuts://create-shortcut">Open Shortcuts</a> Add the action <b>Open URLs</b>, paste the link, and name it Hemi.</li>
       <li>In Settings, open <b>Action Button</b>, swipe to <b>Shortcut</b> and choose Hemi.</li>
     </ol>
@@ -297,7 +298,7 @@
     <p class="hand-note hand-tidy" id="hand-tidy-row" hidden><button class="button button-small" id="hand-tidy" type="button">Tidy with Hemi's AI</button> <span id="hand-tidy-note">Sends these words to Cloudflare, where Gemma, an open AI model from Google, rewrites them as a clear prompt. Nothing is kept there. Free, up to a daily limit.</span></p>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Close</button>
-      <button class="button hand-go" id="hand-copy" type="button">Copy</button>
+      <button class="button hand-go swaps" id="hand-copy" type="button" data-done="Copied"><span>Copy</span></button>
       <span class="hand-ais" id="hand-ais"></span>
     </div>
     <p class="hand-note" id="hand-done" role="status" hidden></p>

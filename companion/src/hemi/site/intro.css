@@ -47,8 +47,9 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   display: inline-block; margin-top: 0.4rem;
   padding: 0.95rem 2rem;
   border-radius: 3rem; background: var(--ink);
-  transition: background 0.25s;
+  transition: background 0.25s, scale 0.1s ease-out;
 }
+@media (prefers-reduced-motion: no-preference) { .cta:active, .step-tabs button:active { scale: 0.97; } }
 .intro main .cta { color: var(--paper); }
 .cta:hover { background: #fff; }
 .ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -107,7 +108,9 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .is-live .step { grid-area: 1 / 1; opacity: 0; transform: translateY(1rem); transition: opacity 0.45s, transform 0.45s; }
 .is-live .step.is-on { opacity: 1; transform: none; }
 .is-live .step-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; align-self: flex-start; padding: 0.3rem; border: 1px solid var(--line); border-radius: 999px; }
-.step-tabs button { padding: 0.55rem 1rem; border: 0; border-radius: 999px; background: none; color: var(--soft); font: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; }
+.step-tabs button { position: relative; touch-action: manipulation; transition: scale 0.1s ease-out; padding: 0.55rem 1rem; border: 0; border-radius: 999px; background: none; color: var(--soft); font: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; }
+/* A finger may land a little above or below a tab. */
+.step-tabs button::before { content: ""; position: absolute; inset: -0.45rem 0; }
 .step-tabs button:hover { color: var(--ink); }
 .step-tabs button.is-on { background: var(--ink); color: var(--paper); }
 .step-tabs button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -136,6 +139,12 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .wave i:nth-child(5n+2) { --part: 0.3; }
 .is-waiting .said span { color: #3a3a3a; }
 .is-waiting .trio-sum, .is-waiting .trio-prompt { opacity: 0.12; }
+/* As each card lights up, its words are uncovered from the top, like something being written. */
+.is-waiting :is(.trio-sum, .trio-prompt) .trio-card > * { clip-path: inset(0 0 100% 0); }
+.is-playing :is(.trio-sum, .trio-prompt) .trio-card > * { clip-path: inset(0); transition: clip-path 0.7s 2.1s cubic-bezier(0.3, 0, 0.1, 1); }
+.is-playing .trio-sum .trio-card > :nth-child(n+2) { transition-delay: 2.35s; }
+.is-playing .trio-prompt .trio-card > * { transition-delay: 2.9s; }
+.is-playing .trio-prompt .trio-card > :nth-child(n+2) { transition-delay: 3.3s; }
 .is-playing .said span { transition: color 0.3s calc(var(--at) * 1.9s); }
 .is-playing .trio-sum { transition: opacity 0.6s 2s; }
 .is-playing .trio-prompt { transition: opacity 0.6s 2.8s; }
@@ -153,7 +162,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .later mark { background: none; color: inherit; font-weight: 700; }
 
 /* The App link lights up while no "Open Hemi" button is in sight. */
-.topbar-links a { transition: background 0.3s, color 0.3s; }
+.topbar-links a { transition: background 0.3s, color 0.3s, scale 0.1s ease-out; }
 .topbar-links a.is-calling { background: var(--ink); color: var(--paper); }
 
 /* The big face looks toward the pointer. intro.js sets the two numbers. */
@@ -179,6 +188,9 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .hopes dd { margin: 0.2rem 0 0; font-size: 1.1rem; color: #d1d1d1; }
 .hopes b { display: block; font-size: clamp(2rem, 3.6vw, 3.2rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--ink); }
 
+/* The close-ups and the four places are uncovered once, from the top, when they come into sight. */
+.is-covered img { clip-path: inset(0 0 100% 0 round 1.25rem); }
+.is-uncovered img { clip-path: inset(0 round 1.25rem); transition: clip-path 0.9s cubic-bezier(0.3, 0, 0.1, 1) calc(var(--turn, 0) * 90ms); }
 /* Four places to put it. The screen is filled by the four pictures. */
 .closeups { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(0.75rem, 1.4vw, 1.5rem); }
 .closeups li { display: block; }
