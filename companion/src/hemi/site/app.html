@@ -52,7 +52,7 @@
       <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
       <ol class="conversations" id="conversations"></ol>
       <p class="side-empty" id="no-conversations">Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.</p>
-      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. The switch below keeps new ones on this device.</p>
+      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. Open one and press Save to keep it, or use the switch below to keep every new one.</p>
       <h2 class="side-sub">Example sessions</h2>
       <ol class="conversations projects" id="projects"></ol>
     </nav>
@@ -94,6 +94,7 @@
         <input class="title-edit" id="title-edit" type="text" maxlength="120" hidden>
       </div>
       <div class="bar-actions" id="bar-actions" hidden>
+        <button class="button button-small" id="save" type="button" hidden>Save</button>
         <button class="button button-small" id="hand-off" type="button" title="Turn this conversation into a prompt for the AI you use">Hand off</button>
         <button class="icon-button" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
@@ -231,8 +232,9 @@
     <p>Hemi wrote this prompt from the conversation. Change anything, then paste it into the AI you use. You choose which one under the typing box.</p>
     <label class="visually-hidden" for="hand-text">The prompt</label>
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
-    <p class="hand-note">Hemi sends nothing itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>
+    <p class="hand-note">Hemi sends nothing by itself. Once you paste these words into an AI, that AI's company receives them and keeps them under its own rules.</p>
     <label class="check"><input type="checkbox" id="hand-agreed"> <span>The people in this conversation agreed to that</span></label>
+    <p class="hand-note hand-tidy" id="hand-tidy-row" hidden><button class="button button-small" id="hand-tidy" type="button">Tidy with Hemi's AI</button> <span>Sends these words to Cloudflare, where Gemma, an open AI model from Google, rewrites them as a clear prompt. Nothing is kept there. Free, up to a daily limit.</span></p>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Close</button>
       <button class="button hand-go" id="hand-copy" type="button">Copy</button>

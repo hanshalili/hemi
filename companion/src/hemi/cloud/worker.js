@@ -9,10 +9,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { correct, spend, used } from "./budget.js";
 import { think } from "./think.js";
+import { prompt } from "./prompt.js";
 import { fromHemi, visitorOf } from "./visitors.js";
 import { words } from "./words.js";
 
-const ROUTES = { "/api/words": words, "/api/think": think };
+const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt };
 
 // The one object that holds the day's counts. Cloudflare runs a single copy of it and lets
 // one request in at a time, so two visitors cannot both take the last of the allowance.

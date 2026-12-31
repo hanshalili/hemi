@@ -15,7 +15,7 @@ import sys
 import threading
 from pathlib import Path
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 
 SITE = Path(__file__).parents[2] / "src" / "hemi" / "site"
 
@@ -24,6 +24,7 @@ window.hemiDemo = {
   canBuild: false,
   canKeep: true,
   canCloud: true,
+  canTidy: true,
   canBetterEars: !/iPhone/.test(navigator.userAgent),
   betterEars() { return window.earsOn === true; },
   setBetterEars(on) { window.earsOn = on; },
@@ -113,6 +114,17 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         "console",
         lambda message: problems.append(message.text) if message.type == "error" else None,
     )
+
+    # Hemi's AI is a stand-in too: it notes what it was sent and answers with a fixed prompt.
+    asked: list[object] = []
+    answers: list[tuple[int, dict[str, str]]] = []
+
+    def hemi_ai(route: Route) -> None:
+        asked.append(route.request.post_data_json)
+        status, body = answers.pop(0) if answers else (200, {"prompt": "I want a snack rota app."})
+        route.fulfill(status=status, json=body)
+
+    page.route("**/api/prompt", hemi_ai)
 
     page.goto(address + "app.html")
     # The chat has no title or label of its own: the name is beside the face in the top bar.
@@ -397,6 +409,32 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-copy")
     expect(page.locator("#hand-done")).to_contain_text("Copied")
     assert page.evaluate("navigator.clipboard.readText()") == prompt
+    # Tidy is the one press that sends the words: to Hemi's AI, which writes a clear prompt.
+    # The page says where they go, and puts what was really said under the model's words.
+    expect(page.locator("#hand-tidy-row")).to_contain_text("Sends these words to Cloudflare")
+    assert not asked, asked
+    page.click("#hand-tidy")
+    expect(page.locator("#hand-done")).to_contain_text("Read it before you use it")
+    tidy = page.input_value("#hand-text")
+    assert tidy.startswith("I want a snack rota app.") and "Eli: So a snack rota app." in tidy, tidy
+    assert asked == [
+        {
+            "turns": [
+                {"who": "", "text": "we keep forgetting whose turn it is to bring snacks"},
+                {"who": "Eli", "text": "So a snack rota app."},
+            ]
+        }
+    ], asked
+    shot("3b-tidy")
+    # When the free day is used up, the prompt Hemi wrote on the device stays, with the reason.
+    page.click("#hand >> text=Close")
+    answers.append((429, {"problem": "used-up"}))
+    page.click("#hand-off")
+    expect(page.locator("#hand-tidy")).to_be_disabled()
+    page.check("#hand-agreed")
+    page.click("#hand-tidy")
+    expect(page.locator("#hand-done")).to_contain_text("used up for today")
+    assert page.input_value("#hand-text") == prompt
     page.click("#hand >> text=Close")
 
     with page.expect_download() as download:
@@ -529,6 +567,49 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
 
+    # Like a recorder: one press is one session, however long the pauses for thought. A long
+    # silence ends a conversation for Hemi's ears, and the words after it land in the same session.
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    sessions = page.locator("#conversations button").count()
+    page.click("#mic")
+    expect(page.locator("#status-text")).to_have_text("Listening")
+    page.evaluate("hear('p', 1, 'what if the bill split itself')")
+    page.evaluate("hemiSay({ type: 'ended' })")
+    page.evaluate("hear('q', 1, 'and it should remember who paid last time')")
+    expect(page.locator("#stream .turn")).to_have_count(2)
+    expect(page.locator("#conversations button")).to_have_count(sessions + 1)
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#hearing-stop")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    # One voice thinking out loud gets a prompt in its own words.
+    page.click("#hand-off")
+    assert page.input_value("#hand-text").startswith("I thought out loud")
+    page.click("#hand >> text=Close")
+    # Nothing is kept until the person saves this one session. Keeping every session stays off.
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    expect(page.locator("#save")).to_have_text("Save")
+    page.click("#save")
+    expect(page.locator("#save")).to_have_text("Saved")
+    expect(page.locator("#save")).to_be_disabled()
+    expect(page.locator("#keep")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#side-foot")).to_contain_text("Sessions you saved stay on this device")
+    kept = page.evaluate("localStorage.getItem('hemi.conversations')")
+    assert "remember who paid" in kept and "split the bill" not in kept, kept
+    shot("6-saved")
+    # It is there the next time the page is opened, and deleting it takes it off the device.
+    page.reload()
+    expect(page.locator("#conversations button")).to_have_count(1)
+    page.click("#conversations button")
+    expect(page.locator("#stream .turn")).to_have_count(2)
+    expect(page.locator("#save")).to_have_text("Saved")
+    page.click("#delete")
+    page.click("#confirm-yes")
+    page.wait_for_function(
+        "!localStorage.getItem('hemi.conversations').includes('remember who paid')"
+    )
+
+    # The browser itself notes the one refusal this check asked the stand-in AI for.
+    problems = [problem for problem in problems if "429 (Too Many Requests)" not in problem]
     assert not problems, problems
 
 
