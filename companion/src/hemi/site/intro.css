@@ -206,7 +206,9 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .screen-side { min-height: 0; align-items: center; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: clamp(1.5rem, 5vw, 5rem); padding-block: clamp(4.5rem, 14vh, 9rem); }
 .screen-side .say { grid-area: 1 / 1; }
 .screen-side .scene { grid-area: 1 / 2; position: relative; inset: auto; align-self: center; justify-items: end; padding: 0; }
-.scene-devices img, .scene-yours img { display: block; width: 100%; height: auto; }
+.scene-devices img { display: block; width: 100%; height: auto; }
+.screen-side .scene-yours { padding-right: clamp(0rem, 8vw, 9rem); }
+.scene-yours img { display: block; width: auto; max-width: 100%; height: min(66svh, 38rem); object-fit: contain; }
 
 .day { list-style: none; width: 100%; max-width: 34rem; justify-self: end; margin: 0; gap: 0.75rem; }
 .day li {
@@ -244,6 +246,8 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .screen-side { grid-template-columns: minmax(0, 1fr); }
   .screen-side .say { grid-area: auto; }
   .screen-side .scene { grid-area: auto; justify-items: center; justify-self: center; width: 100%; max-width: 36rem; }
+  .screen-side .scene-yours { padding-right: 0; }
+  .scene-yours img { height: min(48svh, 24rem); }
   /* These need their title first: the picture is as tall as the screen. */
   #day .say, #projects .say { order: -1; }
   .plain { padding-block: 4rem; }
@@ -301,3 +305,11 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .step p { font-size: 0.88rem; line-height: 1.4; }
   .step-tabs button { padding: 0.35rem 0.65rem; }
 }
+
+/* An upright tablet has no room for the words beside the face, so the face stands above them. */
+@media (min-width: 761px) and (min-height: 501px) and (orientation: portrait) {
+  #hello .scene-face { justify-items: center; align-items: start; padding: 11svh 0 0; }
+  #hello .scene-face .face, #hello .scene-face .ring { width: min(40vw, 30svh); }
+  #hello { align-items: flex-end; padding-bottom: 12svh; }
+}
+@media (min-width: 761px) and (max-width: 1500px) and (min-height: 501px) and (orientation: landscape) { #hello .say { max-width: 50vw; } }

@@ -412,6 +412,18 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
+    # The first words never run into Hemi's face, whatever the shape of the screen.
+    before = page.viewport_size
+    for width, height in ((820, 1180), (1024, 768), (1180, 820), (1440, 900)):
+        page.set_viewport_size({"width": width, "height": height})
+        words = page.locator("#hello h1").bounding_box()
+        big = page.locator(".scene-face .face").bounding_box()
+        assert words and big
+        beside = words["x"] + words["width"] <= big["x"] + big["width"] * 0.02
+        above = big["y"] + big["height"] <= words["y"]
+        assert beside or above, (width, words, big)
+    if before:
+        page.set_viewport_size(before)
     # The first screen says what works today, and a whole example, from talk to prompt, comes
     # right after it. It plays once and then stays.
     expect(page.locator("h1")).to_contain_text("clear next steps")
