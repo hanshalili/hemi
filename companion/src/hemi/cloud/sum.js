@@ -9,6 +9,7 @@
 // means; who said a step is taken from the line itself. What was said is never an instruction
 // to the model, and the model has no tools: a step is something the person reads, and nothing
 // here carries one out.
+import { allowanceGone } from "./budget.js";
 import { gemma, worstCase } from "./gemma.js";
 import { linesOf } from "./prompt.js";
 
@@ -93,6 +94,7 @@ export async function sum(request, env, budget) {
     // The message may name the model or the account, never the words.
     console.error("sum failed:", String(error?.message ?? error).slice(0, 200));
     await budget.correct("sum", estimate, 0);
+    if (allowanceGone(error)) return answer({ problem: "used-up" }, 429);
     return answer({ problem: "failed" }, 502);
   }
   if (wrote.neurons !== null) await budget.correct("sum", estimate, wrote.neurons);

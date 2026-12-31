@@ -251,6 +251,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .is-home #project-button:hover, .is-home #project-button[aria-expanded="true"] { background: none; text-decoration: underline; }
 .is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
 .is-home .dock-note { display: none; }
+.cloud-line { text-align: center; font-size: 0.8rem; color: var(--soft); }
 /* Chat pressed, nothing said yet: the typing box stands in the middle, where the circle
    was, and takes the circle's view-transition name so one turns into the other. */
 .orb, .composer, .hearing { view-transition-name: chat-box; }
@@ -276,7 +277,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .record:disabled i { background: var(--soft); border-radius: 50%; scale: 0.7; }
 .hearing-state { font-size: 0.9rem; font-weight: 600; color: var(--soft); min-height: 1.3em; }
 @media (prefers-reduced-motion: reduce) { .record, .record i { transition: none; } }
-.is-hearing .composer, .is-hearing .dock-row, .is-hearing .dock-note, .is-hearing .orb { display: none; }
+.is-hearing .cloud-line, .is-hearing .composer, .is-hearing .dock-row, .is-hearing .dock-note, .is-hearing .orb { display: none; }
 .dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
@@ -460,6 +461,15 @@ button.turn-name:hover { background: var(--hover); }
   border: 1px solid var(--live); border-radius: 0.9rem;
   color: var(--ink); font-size: 0.92rem;
 }
+.left {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+  padding: 0.7rem 0.9rem; margin-bottom: 0.6rem;
+  border: 1px solid var(--line); border-radius: 0.9rem; background: var(--raised);
+}
+.left audio { width: 100%; height: 2.4rem; }
+.record { --level: 0; }
+.is-hearing .record { box-shadow: 0 0 0 calc(var(--level) * 0.9rem) color-mix(in srgb, var(--live) 35%, transparent); transition: box-shadow 0.4s; }
+.left p { flex: 1 1 16rem; margin: 0; font-size: 0.92rem; }
 .alert.is-notice { border-color: var(--line); color: var(--soft); }
 [hidden] { display: none !important; }
 

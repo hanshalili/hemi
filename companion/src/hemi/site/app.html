@@ -69,9 +69,9 @@
       </button>
     </div>
     <div class="keep" id="cloud-row" hidden>
-      <button class="switch" id="cloud" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
+      <button class="switch" id="on-device" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Better words from the cloud</span>
+        <span>Keep sound on this device</span>
       </button>
     </div>
     <div class="keep" id="ears-row" hidden>
@@ -128,6 +128,15 @@
 
     <footer class="dock">
       <p class="alert" id="alert" role="alert" hidden></p>
+      <div class="left" id="left" hidden>
+        <p id="left-text"></p>
+        <button class="button button-main button-small" id="left-write" type="button">Write it down</button>
+        <button class="button button-small" id="left-delete" type="button">Delete it</button>
+      </div>
+      <div class="left" id="playback" hidden>
+        <p>Listen to what Hemi heard. It is gone when you close this page or start again.</p>
+        <audio id="playback-sound" controls></audio>
+      </div>
       <div class="orb" id="orb">
         <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false" aria-label="Listen" title="Listen">
           <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><rect class="mic-body" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
@@ -177,6 +186,7 @@
         <div class="menu menu-right" id="partner-menu" hidden></div>
         <div class="menu menu-right" id="mode-menu" hidden></div>
       </div>
+      <p class="cloud-line" id="cloud-line" hidden>Sound goes to Cloudflare to be written down, and isn't stored there.</p>
       <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
@@ -196,7 +206,7 @@
 <dialog class="ask-everyone" id="first-listen" aria-labelledby="first-listen-title">
   <form method="dialog">
     <h2 id="first-listen-title">Tell the people with you</h2>
-    <p>Hemi starts with a sound and says out loud that it is listening. Let the people with you know what it is, and stop if anyone would rather not. Anyone can also say "stop".</p>
+    <p id="first-listen-text">Hemi starts with a sound and says out loud that it is listening. It records on this device, writes the words down when you press Stop, and then deletes the recording. Let the people with you know that, and stop if anyone would rather not. Anyone can also say "stop".</p>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit">Not now</button>
       <button class="button button-main" value="yes" type="submit" id="first-yes">Start listening</button>
