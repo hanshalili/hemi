@@ -27,6 +27,11 @@ const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", p
 // "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
 
+// What Claude may cost in a day, in millionths of a dollar: 50 cents. Only the owner can spend it.
+export const MONEY_CAP = 500_000;
+// Wrong owner's codes one visitor may send in a day.
+export const GUESSES = 10;
+
 const day = (now) => new Date(now).toISOString().slice(0, 10);
 
 // The counts belong to one day. On a new day everything from the day before is deleted,
@@ -68,7 +73,33 @@ export async function correct(store, now, kind, estimate, actual, visitor) {
   await store.put(`visitor:${visitor}`, Math.max(0, mine + actual - estimate));
 }
 
+// Charges money for a call to Claude. Answers false, and charges nothing, past the day's cap.
+export async function spendMoney(store, now, amount) {
+  if (!(amount > 0) || !Number.isFinite(amount)) return false;
+  await today(store, now);
+  const spent = (await store.get("money")) ?? 0;
+  if (spent + amount > MONEY_CAP) return false;
+  await store.put("money", spent + amount);
+  return true;
+}
+
+export async function correctMoney(store, now, estimate, actual) {
+  if (!Number.isFinite(estimate) || !Number.isFinite(actual) || actual < 0) return;
+  await today(store, now);
+  await store.put("money", Math.max(0, ((await store.get("money")) ?? 0) + actual - estimate));
+}
+
+export async function wrongCode(store, now, visitor) {
+  await today(store, now);
+  await store.put(`guesses:${visitor}`, ((await store.get(`guesses:${visitor}`)) ?? 0) + 1);
+}
+
+export async function locked(store, now, visitor) {
+  await today(store, now);
+  return ((await store.get(`guesses:${visitor}`)) ?? 0) >= GUESSES;
+}
+
 // How much of the day is used, for the people who run Hemi. No visitor is named.
 export async function used(store, now) {
-  return { day: day(now), ...(await today(store, now)), cap: DAY_CAP };
+  return { day: day(now), ...(await today(store, now)), cap: DAY_CAP, money: (await store.get("money")) ?? 0 };
 }

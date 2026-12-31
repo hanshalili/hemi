@@ -2,6 +2,7 @@
 // or for starting the project. Hemi's AI writes the summary, on Hemi's server at Cloudflare
 // (Gemma, an open model from Google), only when the person presses "Sum up". The prompts are
 // put together here, on the device, from that summary and the words that were really said.
+import { ownerHeaders } from "./claude.js";
 import { nameOf, readNotes } from "./library.js";
 
 const PROBLEMS = {
@@ -16,12 +17,12 @@ export async function sumUp(conversation, ask = fetch) {
   try {
     const response = await ask("/api/sum", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...ownerHeaders() },
       body: JSON.stringify({ turns }),
     });
     const body = await response.json().catch(() => ({}));
     const notes = response.ok ? readNotes(body.notes) : null;
-    return notes ? { notes } : { problem: PROBLEMS[body.problem] ?? FAILED };
+    return notes ? { notes, by: body.by } : { problem: PROBLEMS[body.problem] ?? FAILED };
   } catch {
     return { problem: FAILED };
   }

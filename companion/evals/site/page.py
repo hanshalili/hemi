@@ -688,6 +688,32 @@ window.written = (id, ...turns) => {
 """
 
 
+def check_claude(page: Page, address: str) -> None:
+    """The owner turns Claude on with a code. Nobody else is shown that it exists."""
+    answers = [(403, {"problem": "wrong-code"}), (200, {"owner": True})]
+    page.route(
+        "**/api/owner", lambda route: route.fulfill(status=answers[0][0], json=answers.pop(0)[1])
+    )
+    page.goto(address + "app.html")
+    expect(page.locator("#claude-row")).to_be_hidden()
+    expect(page.locator("#side-foot")).not_to_contain_text("Anthropic")
+    page.goto(address + "app.html?claude")
+    for problem in ("not the code", ""):
+        page.fill("#claude-code", "seven-green-otters-42")
+        page.click("#claude-yes")
+        expect(page.locator("#claude-problem")).to_contain_text(problem)
+    expect(page.locator("#ask-claude")).to_be_hidden()
+    expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#side-foot")).to_contain_text("Claude at Anthropic")
+    expect(page.locator("#hand-tidy-note")).to_contain_text("Anthropic")
+    page.reload()
+    expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
+    page.click("#claude")
+    expect(page.locator("#claude-row")).to_be_hidden()
+    expect(page.locator("#hand-tidy-note")).not_to_contain_text("Anthropic")
+    assert page.evaluate("localStorage.getItem('hemi.owner')") is None
+
+
 def check_recording(page: Page, address: str, shots: Path | None) -> None:
     """The live words are a preview. After Stop the words of the whole recording replace them."""
 
@@ -807,6 +833,13 @@ def main() -> None:
             check_recording(page, address, shots / name if shots else None)
             context.close()
             print(f"{name}: all checks passed")
+        context = browser.new_context()
+        context.add_init_script(STAND_IN)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_claude(page, address)
+        context.close()
+        print("claude for the owner: all checks passed")
         context = browser.new_context()
         context.add_init_script(ON_THE_MAC)
         page = context.new_page()

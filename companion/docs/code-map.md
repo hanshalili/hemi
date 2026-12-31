@@ -104,6 +104,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `projects.js` | The example projects in the sidebar, their icons and versions. |
 | `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
+| `claude.js` | The owner's switch that lets Claude write summaries and prompts. Shown only at `app?claude`. |
 | `sum.js` | Asks the server for a summary when "Sum up" is pressed, and builds the ready prompt for each next step and for starting the project. |
 | `tidy.js` | Asks the server for a clear prompt when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
 
@@ -130,7 +131,9 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
 | `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used only when someone presses "Tidy with Hemi's AI" in Hand off. |
 | `sum.js` | `/api/sum`: reads a session and answers with a summary, key points, next steps and the project in it, if there is one. Used only when someone presses "Sum up". |
-| `gemma.js` | The one AI model the server asks to write (Gemma, an open model from Google that Cloudflare runs), and what a call to it costs. Routes ask through this file. |
+| `writer.js` | Chooses who writes a summary or a prompt: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
+| `claude.js` | `/api/owner`, the check of the owner's code, and the call to Claude through Cloudflare, with what it costs. |
+| `gemma.js` | Asks Gemma, an open model from Google that Cloudflare runs, and says what a call costs. |
 
 ### Who is talking, in the browser
 
@@ -151,6 +154,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `test_identity.py` | The Python voice tracker, with a pretend voice model. |
 | `site_voices.test.mjs`, `test_site_voices.py` | The browser's copy of the voice tracker. The Python file runs the JavaScript one. |
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
+| `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
 | `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
 | `prompt.test.mjs`, `test_prompt.py` | The server's prompt route with a pretend model, the page's side of it, and saving one session afterwards. The Python file runs the JavaScript one. |
