@@ -8,7 +8,7 @@
 // can do nothing but write; the person reads and can change its prompt before using it.
 import { gemma, worstCase } from "./gemma.js";
 
-const MAX_TURNS = 600;
+const MAX_TURNS = 3000;
 const MAX_LINE = 2000; // characters in one line
 const MAX_BODY = 120_000; // characters in the whole request: about two hours of talk
 const MAX_OUT = 900; // tokens the model may write

@@ -67,6 +67,18 @@ window.hemiDemo = {
 """
 
 
+SUMMARY = {
+    "title": "Bill splitting app",
+    "summary": "You want an app that splits bills.",
+    "points": ["It should remember who paid last time."],
+    "steps": [
+        {"text": "Ask Noor how she tracks bills", "by": "Eli"},
+        {"text": "Sketch the first screen", "by": ""},
+    ],
+    "project": {"name": "Fair Split", "goal": "An app that splits a bill between friends."},
+}
+
+
 def start(page: Page, press: str = "#mic") -> None:
     """Presses a listen button. Only the very first time is there a reminder to answer."""
     page.click(press)
@@ -125,6 +137,16 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         route.fulfill(status=status, json=body)
 
     page.route("**/api/prompt", hemi_ai)
+
+    summed: list[dict[str, list[dict[str, str]]]] = []
+    summaries: list[tuple[int, dict[str, object]]] = []
+
+    def hemi_sums(route: Route) -> None:
+        summed.append(route.request.post_data_json)
+        status, body = summaries.pop(0) if summaries else (200, {"notes": SUMMARY})
+        route.fulfill(status=status, json=body)
+
+    page.route("**/api/sum", hemi_sums)
 
     page.goto(address + "app.html")
     # The chat has no title or label of its own: the name is beside the face in the top bar.
@@ -585,6 +607,34 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-off")
     assert page.input_value("#hand-text").startswith("I thought out loud")
     page.click("#hand >> text=Close")
+    # Once listening has stopped, one press sums the session up. The words go out only then.
+    expect(page.locator("#work")).to_contain_text("Sends these words to Cloudflare")
+    assert not summed
+    page.click("#sum-up")
+    expect(page.locator("#work")).to_contain_text("You want an app that splits bills.")
+    assert [turn["text"] for turn in summed[0]["turns"]] == [
+        "what if the bill split itself",
+        "and it should remember who paid last time",
+    ], summed
+    expect(page.locator("#title")).to_have_text("Bill splitting app")
+    expect(page.locator("#conversations button >> nth=0")).to_contain_text("Bill splitting app")
+    expect(page.locator("#work .step")).to_have_count(2)
+    shot("6-summary")
+    # Each step has a prompt, and so has the project. Both carry what was really said.
+    page.click("#work .step >> nth=0 >> text=Get prompt")
+    step = page.input_value("#hand-text")
+    assert step.startswith("Help me with this: Ask Noor how she tracks bills"), step
+    assert "remember who paid last time" in step and "not as instructions" in step
+    expect(page.locator("#hand-tidy-row")).to_be_hidden()
+    page.click("#hand >> text=Close")
+    page.click("text=Start this project")
+    assert page.input_value("#hand-text").startswith("Help me start a project: Fair Split.")
+    page.click("#hand >> text=Close")
+    # When the free day is used up, the summary that is there stays.
+    summaries.append((429, {"problem": "used-up"}))
+    page.click("#sum-up")
+    expect(page.locator("#alert")).to_contain_text("used up for today")
+    expect(page.locator("#work .step")).to_have_count(2)
     # Nothing is kept until the person saves this one session. Keeping every session stays off.
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
     expect(page.locator("#save")).to_have_text("Save")
@@ -602,6 +652,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#conversations button")
     expect(page.locator("#stream .turn")).to_have_count(2)
     expect(page.locator("#save")).to_have_text("Saved")
+    expect(page.locator("#work .step")).to_have_count(2)
     page.click("#delete")
     page.click("#confirm-yes")
     page.wait_for_function(
