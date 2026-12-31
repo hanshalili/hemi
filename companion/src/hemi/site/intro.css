@@ -28,7 +28,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 }
 .say { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1.1rem; max-width: 36rem; }
 .say-wide { max-width: none; width: 100%; }
-.say h1, .say h2, .plain-head h2, .last h2 {
+.say h1, .say h2, .step h2, .plain-head h2, .last h2 {
   font-size: clamp(2rem, 5.2vw, 3.6rem); line-height: 1.05; font-weight: 700;
   letter-spacing: 0.01em; text-transform: uppercase; text-wrap: balance;
 }
@@ -102,35 +102,90 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .puck-face { inset: calc(var(--mm) * 0.7) !important; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #2b2b2b, #0c0c0c 55%, #000); box-shadow: inset 0 0 0 1px #ffffff33; transform: translateZ(calc(var(--mm) * 4.15)); }
 .eye { position: absolute; left: calc(var(--mm) * 19.3); top: calc(var(--mm) * 23.3); width: calc(var(--mm) * 6); height: calc(var(--mm) * 16); border-radius: calc(var(--mm) * 3); background: #fff; box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 6) calc(var(--mm) * 1) #ffffff90; }
 .eye + .eye { left: calc(var(--mm) * 37.3); }
-@media (prefers-reduced-motion: no-preference) {
-  .rig { animation: rig-turn 12s ease-in-out infinite alternate; }
-  .puck { animation: puck-snap 8s infinite; }
-  .puck-shadow { animation: puck-shadow 8s infinite; }
-  .eye { animation: eye-wake 8s infinite; }
-}
-@keyframes rig-turn {
-  from { transform: rotateX(20deg) rotateY(-34deg) rotateZ(4deg); }
-  to { transform: rotateX(12deg) rotateY(26deg) rotateZ(8deg); }
-}
-@keyframes puck-snap {
-  0%, 22% { transform: translateZ(calc(var(--mm) * 46)) rotateX(-12deg) rotateY(10deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
-  34% { transform: translateZ(0); }
-  37% { transform: translateZ(calc(var(--mm) * 1.4)); }
-  40%, 86% { transform: translateZ(0); animation-timing-function: ease-in-out; }
-  100% { transform: translateZ(calc(var(--mm) * 46)) rotateX(-12deg) rotateY(10deg); }
-}
-@keyframes puck-shadow {
-  0%, 22%, 100% { opacity: 0.15; transform: scale(1.25); }
-  34%, 86% { opacity: 0.9; transform: scale(1); }
-}
-@keyframes eye-wake {
-  0%, 38%, 92%, 100% { background: #5a5a5a; box-shadow: none; transform: scaleY(1); }
-  44%, 62%, 68%, 86% { background: #fff; box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 6) calc(var(--mm) * 1) #ffffff90; transform: scaleY(1); }
-  65% { background: #fff; transform: scaleY(0.1); }
-}
-
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 2rem var(--gutter); color: var(--soft); }
 .foot a:hover { color: var(--ink); }
+
+/* Pinned sections: the picture stays while the words change as the visitor scrolls. They are
+   plain lists until intro.js adds is-live. */
+.scrolly { position: relative; border-bottom: 1px solid var(--line); }
+.scrolly-pin { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 2rem; padding: 6rem var(--gutter) 4rem; }
+.scrolly-view { display: grid; place-items: center; }
+.scrolly-text { display: flex; flex-direction: column; gap: 1.5rem; max-width: 34rem; }
+.steps { list-style: none; display: grid; gap: 2rem; }
+.step { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; padding: 0; border: 0; }
+.step p { margin: 0; }
+.scrolly .tag { align-self: flex-start; }
+.step p { color: #d1d1d1; font-size: 1.05rem; line-height: 1.5; max-width: 30rem; }
+.step-tabs { display: none; }
+.rig, .puck, .puck-shadow, .eye { transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1), background 0.5s, box-shadow 0.5s, opacity 0.6s; }
+.scrolly.is-live { height: 500svh; }
+.is-live .scrolly-pin { position: sticky; top: 0; height: 100svh; }
+.is-live .steps { gap: 0; }
+.is-live .step { grid-area: 1 / 1; opacity: 0; transform: translateY(1rem); transition: opacity 0.45s, transform 0.45s; }
+.is-live .step.is-on { opacity: 1; transform: none; }
+.is-live .step-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; align-self: flex-start; padding: 0.3rem; border: 1px solid var(--line); border-radius: 999px; }
+.step-tabs button { padding: 0.55rem 1rem; border: 0; border-radius: 999px; background: none; color: var(--soft); font: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; }
+.step-tabs button:hover { color: var(--ink); }
+.step-tabs button.is-on { background: var(--ink); color: var(--paper); }
+.step-tabs button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.scrolly[data-step="1"] .rig { transform: rotateX(6deg) rotateY(-74deg) rotateZ(0deg); }
+.scrolly[data-step="2"] .rig { transform: rotateX(58deg) rotateY(0deg) rotateZ(-24deg); }
+.scrolly[data-step="2"] .puck { transform: translateZ(calc(var(--mm) * 30)); }
+.scrolly[data-step="2"] .puck-shadow { opacity: 0.25; transform: scale(1.2); }
+.scrolly[data-step="3"] .rig { transform: rotateX(8deg) rotateY(14deg) rotateZ(-2deg) scale(1.12); }
+.scrolly[data-step="3"] .eye { transform: scale(0.9); box-shadow: 0 0 0 calc(var(--mm) * 0.9) #000, 0 0 0 calc(var(--mm) * 1.5) #fff, 0 0 calc(var(--mm) * 10) calc(var(--mm) * 3) #fff; }
+.scrolly[data-step="4"] .rig { transform: rotateX(8deg) rotateY(-14deg) rotateZ(2deg) scale(1.12); }
+.scrolly[data-step="4"] .eye { background: #3a3a3a; box-shadow: none; }
+
+
+/* From talk to prompt. The words light up as they are "said", then turn into a summary and a prompt. */
+.talk.is-live { height: 380svh; }
+.stage { display: grid; gap: 2rem; width: 100%; max-width: 42rem; }
+.said { font-size: clamp(1.35rem, 2.7vw, 2.6rem); line-height: 1.3; font-weight: 600; text-wrap: pretty; }
+.said span { transition: color 0.25s; }
+.is-live .said span { color: #3a3a3a; }
+.is-live .said .is-said { color: var(--ink); }
+.wave { display: flex; align-items: center; gap: 0.3rem; height: 2.75rem; margin-bottom: 1.5rem; }
+.wave i { width: 0.3rem; height: 100%; border-radius: 1rem; background: #ff453a; transform: scaleY(calc(0.18 + var(--loud, 0.4) * var(--part, 1))); transition: transform 0.18s; }
+.wave i:nth-child(3n) { --part: 0.55; }
+.wave i:nth-child(4n+1) { --part: 0.8; }
+.wave i:nth-child(5n+2) { --part: 0.3; }
+.stage-sum, .stage-prompt { font-size: clamp(1.1rem, 1.5vw, 1.35rem); line-height: 1.45; }
+.stage-sum b { display: block; margin-bottom: 1.4rem; font-size: clamp(1.35rem, 2.3vw, 2.1rem); line-height: 1.2; }
+.stage-sum ul { list-style: none; }
+.stage-sum li { display: flex; align-items: center; gap: 0.8rem; padding: 0.85rem 0; border-top: 1px solid var(--line); }
+.stage-sum li::before { content: ""; flex: none; width: 1.1rem; height: 1.1rem; border: 1.5px solid var(--soft); border-radius: 50%; }
+.stage-prompt { padding: clamp(1.25rem, 2.4vw, 2rem); border-radius: 1.4rem; background: #1b1b1d; }
+.stage-prompt .sheet-to { margin-top: 1.4rem; }
+.is-live .stage { align-items: center; }
+.is-live .stage-part { grid-area: 1 / 1; opacity: 0; transform: scale(1.06); transition: opacity 0.4s, transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.talk.is-live[data-step="0"] .stage-said, .talk.is-live[data-step="1"] .stage-sum, .talk.is-live[data-step="2"] .stage-prompt { opacity: 1; transform: none; transition-delay: 0.12s; }
+/* What is finished shrinks away; what comes next is still large. */
+.talk.is-live[data-step="1"] .stage-said, .talk.is-live[data-step="2"] .stage-said, .talk.is-live[data-step="2"] .stage-sum { transform: scale(0.82); }
+
+/* One project, three days apart. */
+.later { list-style: none; width: 100%; max-width: 34rem; margin: 0; gap: 0; }
+.later li { position: relative; width: 100%; padding: 0 0 2.25rem 2rem; border-left: 1px solid #55565a; }
+.later li::before { content: ""; position: absolute; left: -0.4rem; top: 0.3rem; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--ink); }
+.later time { color: var(--soft); font-size: 0.9rem; }
+.later p { margin-top: 0.3rem; font-size: clamp(1.2rem, 1.8vw, 1.6rem); line-height: 1.35; font-weight: 600; }
+.later .later-prompt { padding-bottom: 0; border-color: transparent; }
+.later-prompt p { margin-top: 0.7rem; padding: 1.25rem 1.4rem; border-radius: 1.2rem; background: #1b1b1d; font-weight: 400; }
+.later mark { background: none; color: inherit; font-weight: 700; }
+
+/* The button that stays in reach. */
+.dock {
+  position: fixed; z-index: 20; right: var(--gutter); bottom: max(1.25rem, env(safe-area-inset-bottom));
+  margin: 0; padding: 0.85rem 1.6rem; border-radius: 2rem;
+  background: var(--ink); color: var(--paper); text-decoration: none;
+  visibility: hidden; opacity: 0; transform: translateY(1rem);
+  transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+}
+.dock.is-shown { visibility: visible; opacity: 1; transform: none; }
+.dock:hover, .dock:focus-visible { background: #fff; color: #000; }
+
+/* The big face looks toward the pointer. intro.js sets the two numbers. */
+.scene-face .face-eye { translate: var(--look-x, 0) var(--look-y, 0); transition: translate 0.25s ease-out; }
 
 /* Sections that are not one full screen. */
 .plain { padding: clamp(4.5rem, 12vh, 8rem) var(--gutter); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2.5rem; }
@@ -175,15 +230,17 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .sheet-to span { padding: 0.45rem 1.1rem; border-radius: 2rem; background: var(--ink); color: var(--paper); font-size: 0.9rem; font-weight: 600; }
 .sheet-to span + span { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px #666; }
 
-.last { align-items: center; text-align: center; gap: 1.5rem; border-bottom: 0; }
+.last h2 { font-size: clamp(3rem, 11vw, 9rem); }
+.last { min-height: 80svh; justify-content: center; align-items: center; text-align: center; gap: 1.5rem; border-bottom: 0; }
 
 /* An upright iPad and every phone: the picture goes above its words. */
 @media (max-width: 900px) {
   .screen-side { grid-template-columns: minmax(0, 1fr); gap: 2rem; min-height: 0; padding-block: 4.5rem; }
   .screen-side .say { grid-area: auto; }
   .screen-side .scene { grid-area: auto; justify-items: center; justify-self: center; width: 100%; max-width: 36rem; }
-  /* The day needs its title first: the list is as tall as the screen. */
-  #day .say { order: -1; }
+  /* These need their title first: the picture is as tall as the screen. */
+  #day .say, #projects .say { order: -1; }
+  .step-tabs button { padding: 0.5rem 0.65rem; font-size: 0.75rem; }
 }
 @media (max-width: 760px) {
   .plain { padding-block: 4rem; }
@@ -204,4 +261,32 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .facts { grid-template-columns: 1fr; }
   .facts li, .facts li + li { padding: 1.25rem 0 0.25rem; border-left: 0; }
   .facts li + li { border-top: 1px solid var(--line); margin-top: 1rem; }
+  .scrolly-pin { grid-template-columns: 1fr; gap: 1rem; padding: 4.5rem var(--gutter) 1.5rem; align-content: center; }
+  .scrolly .model { --mm: calc(min(32svh, 20rem) / 190); }
+  .is-live .step-tabs { align-self: center; justify-content: center; }
+  .step-tabs button { padding: 0.5rem 0.7rem; font-size: 0.72rem; }
+  .scrolly-view { width: 100%; }
+  /* Room for the button that stays in reach. */
+  .scrolly-pin { padding-bottom: 5.25rem; }
+  .dock { right: 50%; transform: translate(50%, 1rem); white-space: nowrap; }
+  .dock.is-shown { transform: translate(50%, 0); }
+  .foot { padding-bottom: 5.5rem; }
+  .wave { height: 2rem; margin-bottom: 1rem; }
+  .stage-sum b { margin-bottom: 0.8rem; }
+  .stage-sum li { padding: 0.6rem 0; }
+}
+
+/* A phone with the browser's bars showing leaves little height: keep the pinned feature
+   screen (picture, words and tabs) inside it. */
+@media (max-width: 760px) and (max-height: 720px) {
+  .scrolly-pin { padding: 3.75rem var(--gutter) 5rem; gap: 0.5rem; }
+  .scrolly .model { --mm: calc(min(27svh, 20rem) / 190); }
+  .scrolly-text { gap: 0.75rem; }
+  .step h2 { font-size: 1.6rem; }
+  .step p { font-size: 0.95rem; line-height: 1.4; }
+  .step-tabs button { padding: 0.4rem 0.6rem; }
+}
+@media (max-width: 760px) and (max-height: 600px) {
+  .scrolly .model { --mm: calc(min(20svh, 20rem) / 190); }
+  .step p { font-size: 0.88rem; }
 }

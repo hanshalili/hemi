@@ -87,7 +87,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `intro.css`, `intro.js` | **Home**, the front page that sells Hemi and says what works today and what is coming soon. `intro.js` sorts its example day. |
+| `index.html`, `intro.css`, `intro.js` | **Home**, the front page that sells Hemi and says what works today and what is coming soon. `intro.js` runs what moves with the scroll: the talk that turns into a prompt, the features and the example day. |
 | `app.html`, `hemi.css`, `hemi.js` | **App**, where Hemi listens and shows conversations. `hemi.js` draws the page and is the largest file here. |
 | `bar.css`, `bar.js` | The top bar both pages share, and the fast switch between them. |
 | `accessory.html` | A small page that sends old links on to Home. |
