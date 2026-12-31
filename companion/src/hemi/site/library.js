@@ -124,6 +124,8 @@ export function readNotes(raw) {
   const goal = words(raw.project?.goal, 400);
   return {
     title: words(raw.title, 80),
+    // What sort of talk it was, for the server to pick the right way to write the prompt.
+    kind: words(raw.kind, 20),
     summary,
     // Notes from an older Hemi have neither of these two.
     decided: list(raw.decided).map((one) => words(one, 300)).filter(Boolean),
