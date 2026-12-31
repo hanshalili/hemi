@@ -1,12 +1,12 @@
 // Lets the page hear through the browser, for the online version of Hemi.
 //
 // The microphone's sound is recorded on this device (recording.js) and also goes to a worker in
-// this same browser, which shows live words where it can. After Stop the worker writes the whole
-// recording down, and the recording is deleted once the page has the words.
-// The words come from the cloud: after Stop the worker sends the recording to Hemi's server,
-// which keeps nothing. The page says so beside the microphone. With "Keep sound on this device"
+// this same browser, which shows live words. After Stop the worker writes the whole recording
+// down properly, and the recording is deleted once the page has the words.
+// The words come from the cloud: the worker sends the sound to Hemi's server, a stretch at a time
+// while people talk and the whole recording after Stop. The server keeps nothing. The page says so beside the microphone. With "Keep sound on this device"
 // (`setCloud(false)`) nothing is uploaded, and a speech model is downloaded instead.
-import { Recording, forget, playable, unfinished } from "./recording.js";
+import { Recording, forget, unfinished } from "./recording.js";
 
 let receive = () => {};
 let worker = null;
@@ -37,11 +37,10 @@ function ears() {
     light: PHONE, small: false, voices: true, ...kept,
     cloud: cloud(kept),
     better: !PHONE && (betterChosen ?? kept.better === true),
-    // Live words need a speech model on this device. With the cloud there are none, so nothing
-    // large has to be downloaded and Hemi is a plain recorder until Stop.
+    // Live words come from the cloud, or from a speech model on this device, which has to be
+    // downloaded first.
     live: !cloud(kept),
-    // There it only looks at the shortest stretches, in case someone said "stop".
-    asides: cloud(kept),
+    liveCloud: cloud(kept),
   };
 }
 
@@ -109,13 +108,6 @@ function fail(text) {
   receive({ type: "state", state: "idle" });
 }
 
-// What was recorded can be played on this page until the next recording starts or the page is
-// closed, so that a person can tell a microphone that heard badly from words written badly.
-async function offerToPlay(one) {
-  const sound = await playable(one.id, one.spare).catch(() => null);
-  if (sound && !wanted) receive({ type: "playable", ...sound });
-}
-
 // Safari can silence an open microphone and never give it back, for one when the page speaks
 // (https://bugs.webkit.org/show_bug.cgi?id=218815). Opening it again brings the sound back.
 let listenTo = null; // connects a microphone to the recording in progress
@@ -170,7 +162,7 @@ function writeDown(one, marks) {
 // writing needs is loaded, if it was not already.
 function finish() {
   const listener = hearing();
-  listener.postMessage({ type: "load", ears: { ...ears(), live: false, asides: false } });
+  listener.postMessage({ type: "load", ears: { ...ears(), live: false, liveCloud: false } });
   listener.postMessage({ type: "flush" });
 }
 
@@ -178,7 +170,6 @@ function finish() {
 function unwritten(text) {
   stage(null);
   const one = recording;
-  if (one) offerToPlay(one);
   if (one) receive({ type: "unfinished", id: one.id, startedAt: one.talk.startedAt, seconds: one.seconds, text });
   receive({ type: "state", state: "idle" });
 }
@@ -218,7 +209,7 @@ function hearing() {
       receive({ type: "state", state: "idle" });
       // The page has the words now, so the stored sound goes.
       const one = recording;
-      if (one?.id === data.recording) offerToPlay(one).finally(() => drop(one));
+      if (one?.id === data.recording) drop(one);
       return;
     }
     if (data.type === "cloud") {
@@ -299,7 +290,6 @@ export const transport = {
   canCloud: true,
   // The sound is on this device until its words are written down. The page says so.
   records: true,
-  liveWords: () => ears().live,
   canBetterEars,
   // About how many MB the speech model of this device is, the first time.
   download: PHONE ? 70 : 160,

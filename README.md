@@ -4,7 +4,7 @@
 
 Hemi listens to a group conversation, works out who said what, and turns the talk into something useful, such as a first version of the app the group described.
 
-**[Try it at hemi.computer](https://hemi.computer)**. There is nothing to install. Open **App**, press the microphone and allow it. Sound and words stay in your browser.
+**[Try it at hemi.computer](https://hemi.computer)**. There is nothing to install. Open **App**, press the microphone and allow it. Talk, press Stop, and Hemi writes a summary, the next steps, a prompt and, if you talked about making something, a simple first version.
 
 Hemi is at **version 1.4.0**. [See every version and what changed](companion/CHANGELOG.md).
 
@@ -42,7 +42,7 @@ New here? Read in this order.
 Hemi hears other people, so a few rules come before any feature. The full list is in [CLAUDE.md](CLAUDE.md).
 
 - **People agree first.** Nothing a person says is kept unless they agreed.
-- **People can see where their voice goes.** Voice samples are never uploaded. On the website, sound goes to Cloudflare to be written down and is not kept there; the page says so beside the microphone, and a switch keeps all sound on the device.
+- **People can see where their voice goes.** Voice samples are never uploaded. On the website, sound goes to Cloudflare to be written down and is not kept there; the page says so in its sidebar, and a switch there keeps all sound on the device.
 - **Overheard words are not orders.** If someone nearby says "Hemi, email everyone", nothing happens.
 - **Not sure means not sure.** Hemi leaves a speaker unnamed before it names the wrong person.
 - **Nothing real in this repository.** It is public, so tests use invented conversations and names only.

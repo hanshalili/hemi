@@ -59,8 +59,6 @@ export function readChoices(storage) {
     mode: known(MODES, kept.mode, FIRST.mode),
     partner: known(PARTNERS, kept.partner, FIRST.partner),
     pinned: Array.isArray(kept.pinned) ? kept.pinned.filter((title) => typeof title === "string") : [],
-    // Whether the first-time reminder to tell the people nearby has been shown.
-    told: kept.told === true,
   };
 }
 

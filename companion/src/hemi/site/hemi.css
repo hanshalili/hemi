@@ -204,7 +204,9 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   .welcome .center-face { width: min(11rem, 24svh); height: min(11rem, 24svh); }
   .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
 }
-.welcome h1 { font-size: clamp(1.2rem, 3vw, 1.5rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
+.welcome-line { min-height: 2.2rem; font-size: clamp(1.1rem, 3vw, 1.4rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
+/* A length the browser can move smoothly from one size to another. */
+@property --orb { syntax: "<length>"; inherits: true; initial-value: 192px; }
 /* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
    Listen and Conversation sit where the eyes are and Chat under them, an upside-down
    triangle. Sizes follow the circle, so it is the same picture on a phone and a wide screen. */
@@ -232,17 +234,8 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .orb-listen { left: 29%; top: 37%; }
 .orb-talk { left: 71%; top: 37%; }
 .orb-chat { left: 50%; top: 71%; }
-.orb-stop { display: none; }
-.orb-stop rect { fill: currentColor; }
 /* The microphone's body is solid, so the symbol reads at a glance at any size. */
 .mic-body { fill: currentColor; }
-[data-state="listening"] .orb-listen { background: var(--live); color: var(--side); border-color: var(--live); outline: 2px solid var(--live); outline-offset: 3px; }
-[data-state="listening"] .orb-start { display: none; }
-[data-state="listening"] .orb-stop { display: block; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-state="listening"] .orb-listen { animation: mic-ring 1.6s ease-out infinite; }
-}
-@media (prefers-reduced-motion: reduce) { .orb-button { transition: none; } }
 /* Until Chat is pressed there is no typing box: under the circle is the project, and lower
    still the model and how Hemi acts. */
 .is-home .composer, .is-home .dock-ai, .is-home .dock-gap { display: none; }
@@ -252,33 +245,43 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
 .is-home .dock-note { display: none; }
 .cloud-line { text-align: center; font-size: 0.8rem; color: var(--soft); }
-/* Chat pressed, nothing said yet: the typing box stands in the middle, where the circle
-   was, and takes the circle's view-transition name so one turns into the other. */
-.orb, .composer, .hearing { view-transition-name: chat-box; }
-#app:not(.is-home) .orb, .is-hearing .orb { display: none; }
-/* The record button the circle turns into while Hemi listens: a white ring round a red
-   rounded square, pressed to stop. What Hemi is doing is written under it. */
-.hearing { display: grid; justify-items: center; gap: 0.45rem; padding-bottom: 0.3rem; }
-.hearing[hidden] { display: none; }
-.record {
-  width: 4.75rem; height: 4.75rem; padding: 0;
-  display: grid; place-items: center;
-  background: none; border: 0.22rem solid var(--eye); border-radius: 50%;
-  transition: scale 0.15s ease;
-}
-.record i { width: 44%; height: 44%; border-radius: 26%; background: #eb5545; transition: border-radius 0.25s ease, scale 0.25s ease; }
-.record:hover i { scale: 1.06; }
-/* A soft glow for as long as Hemi listens. */
-.record:not(:disabled) { animation: glow 2.4s ease-in-out infinite; }
-@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(235 85 69 / 0); } 50% { box-shadow: 0 0 1.6rem 0.2rem rgb(235 85 69 / 0.45); } }
-@media (prefers-reduced-motion: reduce) { .record:not(:disabled) { animation: none; box-shadow: 0 0 1.2rem 0.1rem rgb(235 85 69 / 0.4); } }
-.record:active { scale: 0.95; }
-.record:disabled { border-color: var(--soft); cursor: progress; }
-.record:disabled i { background: var(--soft); border-radius: 50%; scale: 0.7; }
-.hearing-state { font-size: 0.9rem; font-weight: 600; color: var(--soft); min-height: 1.3em; }
-@media (prefers-reduced-motion: reduce) { .record, .record i { transition: none; } }
-.is-hearing .cloud-line, .is-hearing .composer, .is-hearing .dock-row, .is-hearing .dock-note, .is-hearing .orb { display: none; }
+/* The circle and the typing box stand in the same place, and share a view-transition name so
+   that one turns into the other. */
+.orb, .composer { view-transition-name: chat-box; }
+.orb, .is-orb .composer, .is-orb .dock-note, .is-orb:not(.is-home) .dock-row, .is-hearing .dock-row { display: none; }
+.is-orb .orb { display: block; }
 .dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
+.is-split .cloud-line { padding-bottom: 0.2rem; }
+/* The three buttons turn into one red record button, like an iPhone's, and back. It is the same
+   circle all along: its ring thickens, the microphone's button moves to the middle and grows
+   into a red disc, which becomes a rounded square once Hemi listens. Under a session the circle
+   is a little smaller, to leave room for the words. */
+.is-split .orb { --orb: min(40vw, 9.5rem, 20svh); }
+.is-hearing .orb { --orb: min(40vw, 9rem, 19svh); border-width: 0.3rem; background: transparent; }
+.is-hearing .orb-talk, .is-hearing .orb-chat { opacity: 0; scale: 0.4; pointer-events: none; }
+.is-hearing .orb-talk, .is-hearing .orb-chat { visibility: hidden; }
+.is-hearing .orb-listen {
+  left: 50%; top: 50%; width: calc(var(--orb) * 0.82); height: calc(var(--orb) * 0.82);
+  background: #eb5545; border-color: #eb5545;
+}
+.is-hearing .orb-listen:disabled { opacity: 1; }
+.is-hearing .orb-listen svg { opacity: 0; scale: 0.4; }
+/* The whole circle can be pressed, not only the square. */
+.is-hearing .orb-listen::after { content: ""; position: absolute; inset: -40%; border-radius: 50%; }
+.is-hearing[data-state="listening"] .orb-listen { width: calc(var(--orb) * 0.44); height: calc(var(--orb) * 0.44); border-radius: calc(var(--orb) * 0.1); }
+/* A soft glow for as long as Hemi listens, which swells with the sound. */
+.is-hearing[data-state="listening"] .orb { box-shadow: 0 0 calc(1rem + var(--level, 0) * 2.2rem) calc(var(--level, 0) * 0.5rem) rgb(235 85 69 / 0.5); }
+@media (prefers-reduced-motion: no-preference) {
+  .orb { transition: --orb 0.5s cubic-bezier(0.3, 0, 0.1, 1), border-width 0.4s ease, background 0.4s ease, box-shadow 0.35s ease-out; }
+  .orb-button {
+    transition: left 0.5s cubic-bezier(0.3, 0, 0.1, 1), top 0.5s cubic-bezier(0.3, 0, 0.1, 1), width 0.5s cubic-bezier(0.3, 0, 0.1, 1),
+      height 0.5s cubic-bezier(0.3, 0, 0.1, 1), border-radius 0.4s ease, background 0.35s ease, border-color 0.35s ease, opacity 0.3s ease, scale 0.35s ease, visibility 0.35s;
+  }
+  .orb-button svg { transition: opacity 0.2s ease, scale 0.35s ease; }
+}
+/* Saving and handing off come after Stop. */
+.is-hearing #save, .is-hearing #hand-off { display: none; }
+.hearing-state { text-align: center; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .has-turns .welcome { display: none; }
 .turns { display: flex; flex-direction: column; gap: 1.1rem; }
 .turn { display: grid; grid-template-columns: 2.25rem 1fr; gap: 0.2rem 0.75rem; }
@@ -466,9 +469,6 @@ button.turn-name:hover { background: var(--hover); }
   padding: 0.7rem 0.9rem; margin-bottom: 0.6rem;
   border: 1px solid var(--line); border-radius: 0.9rem; background: var(--raised);
 }
-.left audio { width: 100%; height: 2.4rem; }
-.record { --level: 0; }
-.is-hearing .record { box-shadow: 0 0 0 calc(var(--level) * 0.9rem) color-mix(in srgb, var(--live) 35%, transparent); transition: box-shadow 0.4s; }
 .left p { flex: 1 1 16rem; margin: 0; font-size: 0.92rem; }
 .alert.is-notice { border-color: var(--line); color: var(--soft); }
 [hidden] { display: none !important; }
@@ -566,23 +566,64 @@ a.button { color: inherit; text-decoration: none; }
 .brand.side-action[aria-current] { background: none; }
 .brand.side-action:hover { background: var(--hover); }
 
-/* Two windows: the transcript, and what Hemi works out, with a line between them. On a
-   computer they stand side by side; on a phone the transcript is above. The line carries
-   the face's view-transition name, so the face is drawn turning into it. */
+/* Two windows: the transcript, and Hemi, with a line between them. On a computer they stand side
+   by side; on a phone there is one at a time. */
+.views { display: none; align-self: center; margin: 0.1rem 0 0.5rem; padding: 0.2rem; border-radius: 1rem; background: var(--raised); }
+.views button { padding: 0.3rem 1.1rem; border: 0; border-radius: 0.8rem; background: none; color: var(--soft); font: inherit; font-size: 0.9rem; font-weight: 600; }
+.views button[aria-pressed="true"] { background: #3a3a3c; color: var(--ink); }
 .split { flex: 1; min-height: 0; display: flex; }
 .split > .stream { flex: 1; min-width: 0; }
 .divide { flex: none; width: 1px; margin-block: 0.5rem 1rem; background: var(--eye); opacity: 0.55; }
 .divide[hidden], .pane-work[hidden], .pane-hint[hidden] { display: none; }
-.is-split .divide { view-transition-name: center-face; }
 .is-split .welcome { display: none; }
 .pane-work { flex: 1; min-width: 0; overflow-y: auto; padding: 0.5rem 1.25rem 1.5rem; }
 .pane-work > * { max-width: 34rem; margin-inline: auto; }
 .pane-hint { color: var(--soft); padding-top: 0.5rem; }
 @media (max-width: 760px) {
   .split { flex-direction: column; }
-  .divide { width: auto; height: 1px; margin: 0 1rem; }
-  .pane-work { flex: 0 1 42%; padding: 0.5rem 1rem 0.75rem; }
+  /* One window at a time, and a switch between them. */
+  .divide, .is-split[data-view="words"] .pane-work, .is-split[data-view="work"] .stream { display: none; }
+  .pane-work { padding: 0.5rem 1rem 0.75rem; min-height: 0; }
+  .views:not([hidden]) { display: flex; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .is-split .stream > *, .is-split .divide, .work > *, .now > p { animation: come-in 0.45s ease-out; }
+}
+@keyframes come-in { from { opacity: 0; } }
+
+/* Hemi in its own window. Listening, it looks at you, rings spread from it and its eyes open
+   wider with the sound. Thinking, its eyes wander and a light goes round it. */
+.now { height: 100%; min-height: 11rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; text-align: center; }
+.now-face { position: relative; flex: none; width: min(9.5rem, 17svh); height: min(9.5rem, 17svh); margin: 0.9rem 0 0.7rem; }
+.now-face .face { position: relative; display: block; width: 100%; height: 100%; }
+.now-face::before, .now-face::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.now[data-phase="listening"] .now-face::before, .now[data-phase="listening"] .now-face::after { border: 1px solid var(--eye); opacity: 0; }
+.now[data-phase="listening"] .face-eyes { transform-origin: 32px 32px; transform: scale(1, calc(1 + var(--level, 0) * 0.45)); }
+.now[data-phase="thinking"] .now-face::before {
+  inset: -0.45rem; background: conic-gradient(transparent 55%, var(--eye));
+  mask: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .now .face-eyes { transition: transform 0.35s ease-out; }
+  .now[data-phase="listening"] .now-face::before { animation: ripple 2.8s ease-out infinite; }
+  .now[data-phase="listening"] .now-face::after { animation: ripple 2.8s ease-out 1.4s infinite; }
+  .now[data-phase="thinking"] .now-face::before { animation: go-round 1.6s linear infinite; }
+  .now[data-phase="thinking"] .face-eyes { animation: wander 3.6s ease-in-out infinite; }
+}
+@keyframes ripple { 0% { transform: scale(1); opacity: 0.55; } 100% { transform: scale(1.28); opacity: 0; } }
+@keyframes go-round { to { transform: rotate(360deg); } }
+@keyframes wander { 0%, 100% { transform: translate(-6px, -6px); } 45% { transform: translate(6px, -6px); } 70% { transform: translate(3px, -3px); } }
+.now-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+/* Someone is talking and the words are on their way. */
+.speech { display: flex; gap: 0.35rem; padding: 1.1rem 0 0.4rem 3rem; }
+.speech i { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .speech i { animation: hop 1.1s ease-in-out infinite; }
+  .speech i:nth-child(2) { animation-delay: 0.15s; }
+  .speech i:nth-child(3) { animation-delay: 0.3s; }
+}
+@keyframes hop { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-0.25rem); } }
+@media (max-width: 760px) { .speech { padding-left: 0; } }
 .work { display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 1rem; }
 .work h2 { font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-top: 0.6rem; }
 .work-note { font-size: 0.82rem; color: var(--soft); }
@@ -611,6 +652,24 @@ button.idea-text:hover { text-decoration: underline; }
   font: inherit; font-size: 0.85rem; color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere;
   mask-image: linear-gradient(#000 60%, transparent);
 }
+
+.prompt-full {
+  max-height: 17rem; overflow: auto; margin: 0; padding: 0.9rem 1rem;
+  background: var(--side); border: 1px solid var(--line); border-radius: 0.9rem;
+  font: inherit; font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.work-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.work-wait { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; padding: 0.8rem 0.9rem; border: 1px dashed var(--line); border-radius: 0.9rem; }
+.work-wait span { color: var(--soft); }
+/* The first version, small beside the prompt and big in its own window. */
+.made-frame { display: block; width: 100%; height: 27rem; border: 1px solid var(--line); border-radius: 1.1rem; background: #000; }
+.made-dialog { width: min(60rem, calc(100% - 1.5rem)); height: calc(100% - 1.5rem); max-height: none; padding: 0.8rem; background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 1.25rem; }
+.made-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+.made-dialog[open] { display: flex; flex-direction: column; gap: 0.7rem; }
+.made-dialog form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-left: 0.4rem; }
+.made-dialog h2 { font-size: 1.05rem; }
+#made-page { flex: 1; min-height: 0; }
+#made-page .made-frame { height: 100%; }
 
 /* Hand off: the one button that sends words, with what it does beside it. */
 .hand-tidy { display: flex; align-items: flex-start; gap: 0.7rem; margin-top: 0.8rem; }

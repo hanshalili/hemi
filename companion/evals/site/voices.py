@@ -169,7 +169,6 @@ def main() -> None:
             page.keyboard.press("Escape")
             began = time.monotonic()
             page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
-            page.click("#agree-yes")
             page.wait_for_function(
                 "document.querySelector('#app').dataset.state === 'listening'", timeout=600_000
             )
@@ -202,7 +201,6 @@ def main() -> None:
         page.on("console", lambda message: print("  page:", message.text))
         page.goto(address)
         page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
-        page.click("#agree-yes")
         most = 0.0
         until = time.monotonic() + len(talk) / SAMPLE_RATE + 6
         while time.monotonic() < until:
@@ -242,7 +240,6 @@ def main() -> None:
         page = context.pages[0]
         page.goto(address)
         page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
-        page.click("#agree-yes")
         page.wait_for_timeout(int(len(later) / SAMPLE_RATE * 1000) + 6000)
         page.locator("#listen-big:visible, #hearing-stop:visible, #mic:visible").first.click()
         page.wait_for_function("document.querySelector('#app').dataset.state === 'idle'")

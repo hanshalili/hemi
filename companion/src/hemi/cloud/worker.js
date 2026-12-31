@@ -8,6 +8,7 @@
 // - Only Hemi's own pages may ask. See visitors.js for what that does and does not stop.
 import { DurableObject } from "cloudflare:workers";
 import { correct, correctMoney, locked, spend, spendMoney, used, wrongCode } from "./budget.js";
+import { build } from "./build.js";
 import { checkOwner } from "./claude.js";
 import { think } from "./think.js";
 import { prompt } from "./prompt.js";
@@ -15,7 +16,7 @@ import { sum } from "./sum.js";
 import { fromHemi, visitorOf } from "./visitors.js";
 import { words } from "./words.js";
 
-const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt, "/api/sum": sum, "/api/owner": checkOwner };
+const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt, "/api/sum": sum, "/api/build": build, "/api/owner": checkOwner };
 
 // The one object that holds the day's counts. Cloudflare runs a single copy of it and lets
 // one request in at a time, so two visitors cannot both take the last of the allowance.

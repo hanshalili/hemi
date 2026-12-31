@@ -1,11 +1,8 @@
 // The conversations Hemi's page knows about, and the choice to keep them.
 //
-// Nothing here touches sound. A conversation is words, names and times. By default it lives in
-// the open page only, like a recorder that forgets when it is closed. The visitor can save one
-// conversation afterwards, or turn keeping on so that every conversation started after that is
-// saved. Saved means written to this browser's own storage, and to nowhere else. This file
-// makes no request.
-const KEEP = "hemi.keep";
+// Nothing here touches sound. A conversation is words, names and times. It lives in the open page
+// only and is forgotten when the page closes, unless the visitor saves it. Saved means written to
+// this browser's own storage, and to nowhere else. This file makes no request.
 const SAVED = "hemi.conversations";
 const TITLE_LENGTH = 48;
 // "Ana: what if it split the bill?" is Ana speaking. A long run before the colon is a sentence.
@@ -134,6 +131,12 @@ export function readNotes(raw) {
   };
 }
 
+// What Hemi's AI made from the summary: a prompt and the page of a first version, either of which
+// may be missing. The page is only ever shown in a closed box (first-version.js).
+function readMade(raw) {
+  return { prompt: text(raw?.prompt, 200_000), page: text(raw?.page, 60_000) };
+}
+
 // What is in storage could have been written by an older Hemi or changed by hand, so it is
 // read as data: anything that is not the expected shape is dropped.
 function readSaved(raw) {
@@ -154,7 +157,7 @@ function readSaved(raw) {
     conversations.push({
       id: item.id, startedAt, turns, kept: true,
       title: text(item.title, 120) || titleFrom(turns[0].text), named: item.named === true,
-      notes: readNotes(item.notes),
+      notes: readNotes(item.notes), made: readMade(item.made),
     });
   }
   return conversations;
@@ -166,11 +169,8 @@ export class Library {
     this.storage = storage;
     this.conversations = [];
     this.removed = new Set();
-    this.keeping = false;
     this.failed = false;
     try {
-      this.keeping = storage?.getItem(KEEP) === "yes";
-      // Saved conversations are here whether or not new ones are being kept.
       if (storage) this.conversations = readSaved(storage.getItem(SAVED));
     } catch {
       this.storage = null;
@@ -183,10 +183,9 @@ export class Library {
   start(at) {
     const conversation = {
       id: crypto.randomUUID(), startedAt: at.toISOString(), title: "New conversation", named: false,
-      // Decided once, at the start: people agreed to this conversation being kept, or they did not.
-      kept: this.keeping, turns: [],
-      // The summary, once the person has asked for one.
-      notes: null,
+      kept: false, turns: [],
+      // The summary and what was made from it, once Hemi's AI has written them.
+      notes: null, made: { prompt: "", page: "" },
     };
     this.conversations.push(conversation);
     return conversation;
@@ -198,8 +197,8 @@ export class Library {
     if (conversation.kept) this.save();
   }
 
-  // Saves one conversation that was heard while nothing was kept, because the person asked
-  // for that afterwards. Answers whether it is now on the device.
+  // Saves one conversation, because the person asked for that afterwards. Answers whether it is
+  // now on the device.
   keepOne(conversation) {
     if (!this.available || !conversation.turns.length) return false;
     conversation.kept = true;
@@ -216,8 +215,8 @@ export class Library {
       const theirs = readSaved(this.storage.getItem(SAVED)).filter(
         (conversation) => !mine.has(conversation.id) && !this.removed.has(conversation.id),
       );
-      const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, turns }) => ({
-        id, startedAt, title, named, ...(notes ? { notes } : {}),
+      const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, made, turns }) => ({
+        id, startedAt, title, named, ...(notes ? { notes, made } : {}),
         turns: turns.map(({ id: turnId, at, speaker, text: words, note }) => ({ id: turnId, at, speaker, text: words, note })),
       }));
       this.storage.setItem(SAVED, JSON.stringify({ version: 1, conversations }));
@@ -227,42 +226,15 @@ export class Library {
     }
   }
 
-  // Conversations already in the page were heard while nothing was kept, so they stay unkept.
-  keep() {
-    if (!this.available) return false;
-    try {
-      this.storage.setItem(KEEP, "yes");
-    } catch {
-      return false;
-    }
-    this.keeping = true;
-    const known = new Set(this.conversations.map((conversation) => conversation.id));
-    for (const conversation of readSaved(this.storage.getItem(SAVED))) {
-      if (!known.has(conversation.id)) this.conversations.push(conversation);
-    }
-    return true;
-  }
-
-  // Stops keeping and deletes everything saved, from storage and from the page.
-  forget() {
-    this.keeping = false;
-    this.conversations = this.conversations.filter((conversation) => !conversation.kept);
-    try {
-      this.storage?.removeItem(SAVED);
-      this.storage?.removeItem(KEEP);
-    } catch {
-      this.failed = true;
-    }
-  }
 }
 
 // Numbers about what is kept in this browser, for the front page. It reads counts and times
 // only, never the words, and answers zeros where nothing is kept or storage is closed.
 export function summary(storage) {
-  const none = { keeping: false, conversations: 0, lines: 0, people: 0, lastAt: null };
+  const none = { conversations: 0, lines: 0, people: 0, lastAt: null };
   try {
     const kept = readSaved(storage?.getItem(SAVED));
-    if (storage?.getItem(KEEP) !== "yes" && !kept.length) return none;
+    if (!kept.length) return none;
     const people = new Set();
     let lines = 0;
     let lastAt = null;
@@ -273,7 +245,7 @@ export function summary(storage) {
         if (!lastAt || turn.at > lastAt) lastAt = turn.at;
       }
     }
-    return { keeping: true, conversations: kept.length, lines, people: people.size, lastAt };
+    return { conversations: kept.length, lines, people: people.size, lastAt };
   } catch {
     return none;
   }

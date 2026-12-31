@@ -35,10 +35,13 @@ function base64(bytes) {
 }
 
 // The body is the sound itself: one channel, 16,000 samples a second, 16 bit, little-endian.
+// "?live=1" marks rough words, written while people talk. They have a smaller share of the day.
 // Answers { text }, or { problem } with 429 when the day's free allowance is used up.
 export async function words(request, env, budget) {
   if (request.method !== "POST") return answer({ problem: "post-only" }, 405);
-  const language = new URL(request.url).searchParams.get("language") ?? "en";
+  const { searchParams: asked } = new URL(request.url);
+  const language = asked.get("language") ?? "en";
+  const kind = asked.has("live") ? "words-live" : "words";
   if (!/^[a-z]{2}$/.test(language)) return answer({ problem: "language" }, 400);
   const most = MAX_SECONDS * RATE * 2;
   if (Number(request.headers.get("content-length") ?? 0) > most) return answer({ problem: "too-long" }, 413);
@@ -47,7 +50,7 @@ export async function words(request, env, budget) {
   if (sound.length < RATE / 2 || sound.length % 2) return answer({ problem: "not-sound" }, 400);
 
   const neurons = (sound.length / 2 / RATE / 60) * NEURONS_PER_MINUTE;
-  if (!(await budget.spend("words", neurons))) {
+  if (!(await budget.spend(kind, neurons))) {
     return answer({ problem: "used-up", text: "The free cloud allowance is used up for today." }, 429);
   }
   try {
@@ -56,7 +59,7 @@ export async function words(request, env, budget) {
   } catch (error) {
     // The message may name the model or the account, never the sound or the words.
     console.error("words failed:", String(error?.message ?? error).slice(0, 200));
-    await budget.correct("words", neurons, 0);
+    await budget.correct(kind, neurons, 0);
     if (allowanceGone(error)) return answer({ problem: "used-up", text: "The free cloud allowance is used up for today." }, 429);
     return answer({ problem: "failed" }, 502);
   }

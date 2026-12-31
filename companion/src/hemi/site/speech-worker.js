@@ -5,10 +5,10 @@
 // something to read. After Stop it goes back over the whole recording (recording.js), cuts it at
 // its quietest moments (cutting.js) and writes the words again, with far fewer mistakes.
 //
-// Usually the words come from the cloud: the recording goes to Hemi's server after Stop
+// Usually the words come from the cloud, both times: the sound goes to Hemi's server
 // (src/hemi/cloud/words.js) and on to Whisper at Cloudflare, which sends back the words and
-// keeps nothing. Then no speech model is downloaded and there are no live words. With "Keep
-// sound on this device" nothing is sent. Finding where speech starts and stops, and telling
+// keeps nothing. Then no speech model is downloaded. With "Keep sound on this device" nothing
+// is sent and that model does it all. Finding where speech starts and stops, and telling
 // voices apart, always stay here.
 import { FRAME, gainFor, plan } from "./cutting.js";
 import { pieces as recorded, sound as recordedSound } from "./recording.js";
@@ -38,8 +38,16 @@ const LONGEST_DEVICE_PIECE = 20;
 // How many pieces are with the cloud at once.
 const CLOUD_AT_ONCE = 3;
 const DETECTOR_WAIT = 8000;
-// Where there are no live words, only a stretch this short is looked at while people talk, in
-// case it is someone saying "stop".
+// Live words from the cloud come a stretch at a time. A stretch ends at a shorter pause than on
+// the device, shorter still once it is long, so that words keep appearing for someone who
+// hardly pauses.
+const CLOUD_PAUSE_PIECES = Math.round((0.6 * RATE) / PIECE);
+const CLOUD_BREATH_PIECES = Math.round((0.2 * RATE) / PIECE);
+const CLOUD_LONG_PIECES = Math.round((5 * RATE) / PIECE);
+const CLOUD_LONGEST_PIECES = Math.round((9 * RATE) / PIECE);
+const LIVE_WAIT = 15000;
+// When the day's share of live words is used up, only a stretch this short is still looked at
+// while people talk, in case it is someone saying "stop".
 const MAX_ASIDE_SAMPLES = 3 * RATE;
 const CLOUD_WORDS = new URL("api/words", import.meta.url);
 const MIN_TURN_SAMPLES = RATE / 4;
@@ -62,14 +70,17 @@ const APPLE_BROWSER = /iPhone|iPad|iPod/.test(navigator.userAgent)
 let step = "starting";
 let mode = "not chosen";
 let ready = null;
-// "live" is whether to write words while people talk. With the cloud on there are none, so the
-// speech model is not downloaded. On a phone that model is also what most often made the page
-// restart.
-let wanted = { light: false, small: false, voices: true, cloud: false, live: true };
+// "live" is whether this device writes words while people talk, and "liveCloud" whether the cloud
+// does. With the cloud on the speech model is not downloaded. On a phone that model is also what
+// most often made the page restart.
+let wanted = { light: false, small: false, voices: true, cloud: false, live: true, liveCloud: false };
 // True once the cloud's free day is used up, until the page is loaded again.
 let cloudStopped = false;
 // True after the live words failed, until the next session. The recording goes on without them.
 let liveStopped = false;
+// True once the day's share of live words from the cloud is used up, until the page is loaded
+// again. The words of the finished recording have a share of their own.
+let cloudLiveOver = false;
 let deviceWords = null;
 let needsModel = false; // true once this device's own speech model was asked for
 // With the cloud on, nothing the person waits for is being downloaded, so nothing is said.
@@ -80,10 +91,13 @@ let transcribe = null;
 
 // Sends one stretch of speech to Hemi's server and answers its words. Sound travels as plain
 // 16 bit numbers, the smallest form that loses nothing Whisper can hear.
-async function cloudWords(samples) {
+async function cloudWords(samples, live = false) {
   const sound = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i += 1) sound[i] = Math.max(-1, Math.min(1, samples[i])) * 32767;
-  const response = await fetch(CLOUD_WORDS, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: sound });
+  const response = await fetch(live ? `${CLOUD_WORDS}?live=1` : CLOUD_WORDS, {
+    method: "POST", headers: { "content-type": "application/octet-stream" }, body: sound,
+    ...(live ? { signal: AbortSignal.timeout(LIVE_WAIT) } : {}),
+  });
   if (response.status === 429) throw Object.assign(new Error("used up"), { usedUp: true });
   if (!response.ok) throw new Error(`the server answered ${response.status}`);
   return String((await response.json()).text ?? "").trim();
@@ -360,6 +374,35 @@ function settleNames() {
   lookBackDue = 0;
 }
 
+// Live words from the cloud. Each stretch is sent the moment it ends and nobody waits for the
+// answer, but the lines appear in the order they were said. An answer that comes after Stop is
+// dropped: by then the whole recording is being written down.
+let session = 0;
+let coming = 0; // stretches whose words are still on their way
+let shown = Promise.resolve();
+function speech() {
+  tell({ type: "speech", on: Boolean(open) || coming > 0 });
+}
+function liveFromCloud(samples, entry, line) {
+  const now = session;
+  coming += 1;
+  const asked = cloudWords(samples, true).catch((error) => {
+    if (error.usedUp && !cloudLiveOver) {
+      cloudLiveOver = true;
+      if (now === session) tell({ type: "live", on: false });
+    }
+    return "";
+  });
+  shown = shown.then(async () => {
+    const text = await asked;
+    if (now !== session) return;
+    coming -= 1;
+    // The name may have been corrected while the words were on their way.
+    if (text) tell({ type: "heard", ...line, speaker: entry.said, known: entry.known, text });
+    speech();
+  });
+}
+
 async function finish(segment) {
   // Drop the quiet tail, which only gives the model room to invent words.
   const pieces = segment.pieces.slice(0, segment.pieces.length - Math.max(0, segment.quiet - 3));
@@ -387,7 +430,7 @@ async function finish(segment) {
     if (wanted.live) {
       text = await transcribe(words);
       if (!text) continue;
-    } else if (wanted.asides && !cloudStopped && words.length <= MAX_ASIDE_SAMPLES) {
+    } else if (wanted.liveCloud && !cloudStopped && cloudLiveOver && words.length <= MAX_ASIDE_SAMPLES) {
       // Not awaited: the page only needs to know if someone said stop.
       cloudWords(words).then((aside) => tell({ type: "aside", text: aside })).catch(() => {});
     }
@@ -395,12 +438,11 @@ async function finish(segment) {
     const id = `${conversation}-${count}`;
     const { speaker, known } = called(turn.person, turn.voice);
     marks.push({ id, start: segment.from + Math.round(turn.start / PIECE), end: segment.from + Math.round(turn.end / PIECE), speaker });
-    if (turn.label) turnsHeard.push({ id, label: turn.label, voice: turn.voice, said: speaker });
-    if (!text) continue;
-    tell({
-      type: "heard", id, conversation, speaker, known, guess: Boolean(turn.label),
-      at: new Date(segment.startedAt + (turn.start / RATE) * 1000).toISOString(), text,
-    });
+    const entry = { id, label: turn.label, voice: turn.voice, said: speaker, known };
+    if (turn.label) turnsHeard.push(entry);
+    const line = { id, conversation, guess: Boolean(turn.label), at: new Date(segment.startedAt + (turn.start / RATE) * 1000).toISOString() };
+    if (text) tell({ type: "heard", ...line, speaker, known, text });
+    else if (wanted.liveCloud && !cloudStopped && !cloudLiveOver) liveFromCloud(words, entry, line);
   }
   if (tracker && !behind && turnsHeard.length && performance.now() >= lookBackDue) lookBack(false);
 }
@@ -432,6 +474,7 @@ async function hear({ samples, at, frame }) {
     if (speaking) {
       open = { pieces: [...recent, samples], startedAt: at - recent.length * 32, from: frame - recent.length, quiet: 0, speech: 1 };
       recent = [];
+      speech();
     } else {
       recent.push(samples);
       if (recent.length > LEAD_IN_PIECES) recent.shift();
@@ -442,10 +485,15 @@ async function hear({ samples, at, frame }) {
   open.quiet = speaking ? 0 : open.quiet + 1;
   open.speech += speaking ? 1 : 0;
   if (speaking) lastSpeech = at;
-  if (open.quiet >= END_OF_SPEECH_PIECES || open.pieces.length >= MAX_SEGMENT_PIECES) {
+  const long = open.pieces.length;
+  const over = wanted.liveCloud && !cloudLiveOver
+    ? open.quiet >= (long >= CLOUD_LONG_PIECES ? CLOUD_BREATH_PIECES : CLOUD_PAUSE_PIECES) || long >= CLOUD_LONGEST_PIECES
+    : open.quiet >= END_OF_SPEECH_PIECES || long >= MAX_SEGMENT_PIECES;
+  if (over) {
     const segment = open;
     open = null;
     await finish(segment);
+    speech();
     return;
   }
   if (!wanted.live) return;
@@ -480,6 +528,9 @@ async function work() {
         lastSpeech = 0;
         tell({ type: "flushed", marks });
         marks = [];
+        session += 1;
+        coming = 0;
+        speech();
         liveStopped = false;
         level = 0;
         detectAfresh();
