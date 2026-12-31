@@ -24,4 +24,8 @@ What this shows, and what it does not:
 - Three short conversations are a first look. A real half-hour talk is ten times longer, and these were written by the same hand that wrote the prompt. Add harder ones before trusting the numbers.
 - Qwen was asked with an earlier wording of the prompt, and by default it reasons at its highest setting, where three calls used about 1,385 neurons.
 
+The app does not show any of this yet. After Stop it asks `/api/sum` for a summary, which does not say who raised an idea; the plain rules are the only credit on the page.
+
+The models were asked at temperature 0. `/api/think` now goes through `cloud/writer.js`, which uses 0.3, and has not been measured that way.
+
 To ask a model again, send the messages `ask()` builds in `src/hemi/cloud/think.js` to Workers AI and paste its answers into `answers.json`. That uses the account's free daily allowance, shared with listening.

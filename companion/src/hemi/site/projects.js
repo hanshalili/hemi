@@ -1,96 +1,56 @@
-// Projects: what Hemi builds, listed in the sidebar, each with an icon for its kind and its
-// own versions.
+// What Hemi remembers about a project: nothing but the saved sessions that belong to it.
 //
-// Nothing builds projects online yet, so the ones below are made up and the page labels them
-// as examples. The people in them are invented. What is real here is how a project's kind is
-// worked out from its words, and how versions are numbered: the first bare-bones build is
-// version 1 and each later patch is the next one, as `hemi build` does on the Mac.
-export const NOT_CONNECTED =
-  "I can't answer yet. Talking to me here is a preview of how Hemi will work, and nothing is connected yet. Listening works today: press Listen, or the microphone symbol in the typing box.";
+// There is no second store. A session carries the project it belongs to (`belongs`: an id and a
+// name), and everything known is read from those sessions' summaries each time. So deleting a
+// session also deletes what Hemi knew from it, and a project without sessions is gone.
 
-// One icon per kind of project, drawn as a single stroked path.
-export const KINDS = {
-  app: { name: "App", icon: "M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2" },
-  website: { name: "Website", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" },
-  game: { name: "Game", icon: "M7 8h10a4 4 0 014 4v2a3 3 0 01-5.5 1.5L15 15H9l-.5.5A3 3 0 013 14v-2a4 4 0 014-4zM8 10.5v3M6.5 12h3M16 12h.01" },
-  document: { name: "Document", icon: "M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" },
-  data: { name: "Data", icon: "M4 20h16M7 20v-6M12 20V6M17 20v-9" },
-  other: { name: "Project", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" },
-};
+const LONGEST = 1400; // characters of facts that go along with a prompt
+const short = (text, most) => (text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text);
 
-const KIND_WORDS = [
-  ["game", /\b(game|quiz|puzzle|score|player|level)s?\b/i],
-  ["website", /\b(website|web ?page|landing page|site|blog|portfolio)s?\b/i],
-  ["data", /\b(chart|graph|dashboard|spreadsheet|numbers|stats|tracker|budget)s?\b/i],
-  ["document", /\b(document|doc|report|plan|letter|notes|invite|invitation|list)s?\b/i],
-  ["app", /\b(app|rota|tool|calculator|timer|planner|reminder)s?\b/i],
-];
-
-// A quiet tint for a project's icon: greys with a little colour in them. It is picked from the
-// project's name, so each project looks picked at random and keeps its tint between visits.
-export const TINTS = ["#9aa7b4", "#b0a595", "#93a89c", "#aa9fb0", "#b3aa8e", "#8ea5a8", "#b09a9a", "#a3a3a3"];
-export function tintOf(title) {
-  let sum = 0;
-  for (const letter of title) sum = (sum * 31 + letter.codePointAt(0)) % 9973;
-  return TINTS[sum % TINTS.length];
+// The projects in saved sessions, the one talked about last first:
+// { id, name, goal, sessions, facts: [{ text, at }] }, with the newest facts first.
+export function projectsIn(conversations) {
+  const found = new Map();
+  const newest = conversations.filter(({ kept, belongs, notes }) => kept && belongs && notes).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  for (const conversation of newest) {
+    const { belongs, notes, forgot = [], startedAt: at } = conversation;
+    const project = found.get(belongs.id) ?? { id: belongs.id, name: belongs.name, goal: "", sessions: 0, facts: [] };
+    found.set(belongs.id, project);
+    project.sessions += 1;
+    const goal = notes.project?.goal;
+    if (!project.goal && goal && !forgot.includes(goal)) project.goal = goal;
+    for (const text of [notes.summary, ...notes.decided, ...notes.points]) {
+      if (!forgot.includes(text) && !project.facts.some((fact) => fact.text === text)) project.facts.push({ text, at });
+    }
+  }
+  return [...found.values()];
 }
 
-// The kind of a project, from the words that describe it. Plain rules, checked in order.
-export function kindOf(words) {
-  for (const [kind, pattern] of KIND_WORDS) if (pattern.test(words)) return kind;
-  return "other";
+// What goes along with a new talk so that Hemi's AI can say which project it is about: a name
+// and a few words for each of the last eight, and no more.
+export const toCompare = (projects) => projects.slice(0, 8).map(({ name, goal, facts }) => ({
+  name, about: short([goal, ...facts.map(({ text }) => text)].filter(Boolean).join(" "), 300),
+}));
+
+// What goes along with a prompt about this project.
+export function backgroundFor({ name, goal, facts }) {
+  const sent = [];
+  let size = 0;
+  for (const { text } of facts) {
+    size += text.length;
+    if (size > LONGEST) break;
+    sent.push(text);
+  }
+  return { name, goal, facts: sent };
 }
 
-// A project's newest version number. Version 1 is the first build, and each patch adds one.
-export function currentVersion(project) {
-  return project.versions.length;
+// Takes one fact out of what Hemi remembers, also where another session of the project says the
+// same. The sessions' own summaries keep it.
+export function forgetFact(id, text, conversations) {
+  for (const conversation of conversations) if (conversation.belongs?.id === id) (conversation.forgot ??= []).push(text);
 }
 
-export const PROJECTS = [
-  {
-    id: "snacks",
-    title: "Snack rota",
-    about: "An app that shows whose turn it is to bring snacks to practice.",
-    status: "Working",
-    versions: [
-      "The first bare-bones build: names, a weekly rota and a tick.",
-      "Added swapping weeks when both people say yes. From Sana.",
-      "Working on it now: the rota on one screen for a phone.",
-    ],
-    turns: [
-      {
-        from: "hemi",
-        text: "Who thought of what:",
-        list: [
-          "A rota that shows who is up this week. From Eli, after Noor described the problem.",
-          "Adding the team by name. From Wren.",
-          "Swapping weeks when both say yes. From Sana.",
-          "Left out: text reminders. From Jo, who agreed to drop it.",
-        ],
-      },
-    ],
-  },
-  {
-    id: "trip",
-    title: "Team trip page",
-    about: "A website with the plan for the away match: times, lifts and what to bring.",
-    status: "Needs you",
-    versions: ["The first bare-bones build: one page with the day's times and a lifts list."],
-    turns: [
-      { from: "hemi", text: "Two names fit what the group said. Which one goes at the top of the page?", choices: ["Away Day", "The Road Trip"] },
-    ],
-  },
-  {
-    id: "quiz",
-    title: "Quiz night",
-    about: "A quiz game for the end of season party, with a score for each table.",
-    status: "Done",
-    versions: [
-      "The first bare-bones build: ten questions and a score.",
-      "Added a score for each table. From Wren.",
-      "Added a tie-break round. From Noor.",
-      "Fixed the timer starting early.",
-    ],
-    turns: [{ from: "hemi", text: "Finished. Nobody has added an idea since version 4." }],
-  },
-];
+// Forgets a project. Its sessions stay, and belong to none.
+export function forgetProject(id, conversations) {
+  for (const conversation of conversations) if (conversation.belongs?.id === id) conversation.belongs = null;
+}

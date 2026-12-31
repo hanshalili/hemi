@@ -48,7 +48,6 @@ FILES = {
     "/hemi.css": ("hemi.css", "text/css; charset=utf-8"),
     "/hemi.js": ("hemi.js", "text/javascript; charset=utf-8"),
     "/library.js": ("library.js", "text/javascript; charset=utf-8"),
-    "/projects.js": ("projects.js", "text/javascript; charset=utf-8"),
     "/choices.js": ("choices.js", "text/javascript; charset=utf-8"),
     "/notes.js": ("notes.js", "text/javascript; charset=utf-8"),
     "/chime.js": ("chime.js", "text/javascript; charset=utf-8"),
