@@ -326,7 +326,11 @@ export const transport = {
     else await forget(id);
   },
 
-  async start() {
+  // Opens the microphone before anyone has pressed anything, for a link from the Action button.
+  microphone: () => openMicrophone(),
+
+  // `opened` is a microphone that is open already.
+  async start(opened = null) {
     if (wanted) return;
     // One that could not be written down stays on the device and is offered again later.
     recording?.release?.();
@@ -334,7 +338,7 @@ export const transport = {
     wanted = true;
     receive({ type: "state", state: "starting" });
     try {
-      microphone = await openMicrophone();
+      microphone = opened ?? await openMicrophone();
     } catch (error) {
       return fail(`Hemi could not use the microphone. Allow it for this site in your browser, then press Start again. To report this, send: "microphone: ${error?.name ?? error}".`);
     }

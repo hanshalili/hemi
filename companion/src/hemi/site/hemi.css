@@ -154,6 +154,15 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   .side-delete { opacity: 0; }
   .conversations li:hover .side-delete, .side-delete:focus-visible { opacity: 1; }
 }
+/* The whole screen is one button, for a link that has to wait for a tap. */
+.ready { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--paper); color: var(--ink); }
+.tap-start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; width: 100%; background: none; border: 0; color: inherit; font: inherit; font-size: 1.5rem; font-weight: 600; cursor: pointer; }
+.tap-start svg.face { width: min(46vw, 13rem); height: auto; }
+.ready form { position: absolute; left: 0; right: 0; bottom: max(2rem, env(safe-area-inset-bottom)); text-align: center; }
+.ready form .link { padding: 0.75rem 1.5rem; }
+.setup { margin: 0.9rem 0; padding-left: 1.3rem; list-style: decimal; }
+.setup li { margin-bottom: 0.9rem; padding-left: 0.2rem; }
+.setup .button { display: inline-block; margin: 0 0.35rem 0.4rem 0; }
 .side-privacy { align-self: flex-start; padding: 0.4rem 0.6rem; background: none; border: 0; color: var(--soft); font: inherit; font-size: 0.82rem; cursor: pointer; }
 .side-privacy:hover { color: var(--ink); }
 .side-empty, .side-foot { padding: 0 0.6rem; font-size: 0.82rem; color: var(--soft); }

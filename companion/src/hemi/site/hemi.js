@@ -7,6 +7,7 @@
 // The same page works two ways. Opened from the Hemi program on a computer, it talks to that
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
+import { actionLink, isIPhone, isOwnLink } from "./action.js";
 import { chime, unlockChimes } from "./chime.js";
 import {
   EFFORTS,
@@ -1529,13 +1530,8 @@ mic.addEventListener("click", () => {
 // the red button shows for as long as it listens. Hans wants Hemi to have no voice, so it never
 // speaks. Where the sound
 // and the words go is written under the button, before and during the recording.
-function begin(pressed = true) {
-  // Without a press the browser will not open the microphone or make a sound, so a link asks for one.
-  if (pressed) return startNow();
-  welcomeLine("Press the microphone to start.");
-  $("listen-big").focus();
-}
-function startNow() {
+function begin(opened = null) {
+  if ($("ready").open) $("ready").close();
   told = willRead() ? { claude: usesClaude() } : null;
   due = null;
   refused = false;
@@ -1551,11 +1547,48 @@ function startNow() {
   app.style.setProperty("--level", 0);
   setState("starting");
   unlockChimes();
-  hemi.start().catch(() => {
+  hemi.start(opened).catch(() => {
     setState("idle");
     tell(noAnswer);
   });
 }
+
+// A link that ends in ?listen, such as from an iPhone's Action button. One made in this browser
+// (action.js) starts by itself where the browser allows that. Everywhere else, and until it has
+// worked, the whole screen is one button. Hemi never starts by itself without its sound, because
+// the sound is what tells the people nearby.
+async function beginFromLink(code) {
+  const waiting = setTimeout(() => $("ready").showModal(), 500);
+  if (!hemi.microphone || !isOwnLink(code, localStorage)) return;
+  let opened;
+  try {
+    opened = await hemi.microphone();
+  } catch {
+    return; // Not allowed, so the tap decides.
+  }
+  if (app.dataset.state === "idle" && await unlockChimes() && app.dataset.state === "idle") {
+    clearTimeout(waiting);
+    begin(opened);
+  } else {
+    opened.getTracks().forEach((track) => track.stop());
+  }
+}
+$("tap-start").addEventListener("click", () => begin());
+
+// How to set the Action button up, for iPhones only.
+$("action-button").hidden = !(canTidy && isIPhone(navigator.userAgent));
+$("action-button").addEventListener("click", () => {
+  $("action-copied").textContent = "";
+  $("action").showModal();
+});
+$("action-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(actionLink(location.href, localStorage));
+    $("action-copied").textContent = "Copied.";
+  } catch {
+    $("action-copied").textContent = "This browser did not let Hemi copy the link.";
+  }
+});
 
 const wordsOf = (text) => text.toLowerCase().replace(/[^a-z' ]/g, "").split(/\s+/).filter(Boolean);
 // Anyone nearby can end the listening by saying so. This is the one thing overheard speech
@@ -2106,9 +2139,6 @@ $("claude-form").addEventListener("submit", async (event) => {
 show(null);
 drawClaude();
 
-// A link that ends in ?listen opens ready to listen, so a shortcut can lead straight here,
-// such as one on an iPhone's Action button. One press on the microphone starts it, which is
-// also what lets the browser open the microphone and speak.
 // The front page can also link straight to the voices Hemi knows, with app#voices.
 if (location.hash === "#voices" && !voices.hidden) {
   history.replaceState(null, "", location.pathname);
@@ -2118,12 +2148,11 @@ if (canTidy && new URLSearchParams(location.search).has("claude")) {
   history.replaceState(null, "", location.pathname);
   $("ask-claude").showModal();
 }
-if (new URLSearchParams(location.search).has("listen")) {
-  history.replaceState(null, "", location.pathname);
-  begin(false);
-}
+const listenCode = new URLSearchParams(location.search).get("listen");
+if (listenCode !== null) history.replaceState(null, "", location.pathname);
 
 hemi.connect(receive, () => {
   setState("idle");
   tell("This page lost touch with Hemi. Open Hemi again, then reload this page.");
 });
+if (listenCode !== null) beginFromLink(listenCode);

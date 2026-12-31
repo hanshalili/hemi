@@ -22,7 +22,7 @@ Each conversation Hemi hears is listed on the left. Open one to rename it, fix a
 
 Hemi's face at the top left opens and closes the sidebar, and **Home** and **App** stay at the top right. **Hemi** at the top of the sidebar goes back to the start screen, and your **Sessions** are listed under it.
 
-To start from an iPhone's Action button: in the Shortcuts app make a shortcut with **Open URLs** set to `https://hemi.computer/app?listen`, then choose it under Settings, Action Button, Shortcut. Pressing the button opens Hemi ready to listen; one more press starts it. Hemi makes a short sound and starts listening, without speaking, so tell the people around you first. It stops when someone says "stop".
+To start from an iPhone's Action button: open Hemi in Safari on that iPhone, open the menu and tap **Action button**. It gives you a link and three steps to make a shortcut of it. Holding the button then opens Hemi, which starts listening, or asks for one tap if your iPhone wants that. Hemi makes a short sound and starts listening, without speaking, so tell the people around you first. It stops when someone says "stop".
 
 ## Open Hemi's site on your Mac
 
