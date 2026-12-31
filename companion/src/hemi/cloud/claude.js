@@ -1,4 +1,4 @@
-// Claude, made by Anthropic, writes Hemi's summaries and prompts for the owner only.
+// Claude, made by Anthropic, writes Hemi's summaries, prompts and first versions for the owner only.
 //
 // Hemi pays for each call from credit bought at Cloudflare, so there is no Anthropic key to
 // hold. Because hemi.computer is public, two things stand between a stranger and that credit:
@@ -19,15 +19,15 @@ export const MAX_OUT = 4000;
 const LEAST_CODE = 12;
 
 // The most a call can cost, in millionths of a dollar. Three letters to a token errs high.
-export const worstCase = (messages) =>
-  Math.ceil((messages.reduce((sum, { content }) => sum + content.length, 0) / 3) * IN + MAX_OUT * OUT);
+export const worstCase = (messages, maxOut = MAX_OUT) =>
+  Math.ceil((messages.reduce((sum, { content }) => sum + content.length, 0) / 3) * IN + maxOut * OUT);
 
 // Asks Claude and answers { text, cost }, with cost null when it was not said.
-export async function claude(env, messages) {
+export async function claude(env, messages, maxOut = MAX_OUT) {
   const [system, ...rest] = messages;
   const result = await env.AI.run(
     MODEL,
-    { max_tokens: MAX_OUT, system: system.content, messages: rest, output_config: { effort: "low" } },
+    { max_tokens: maxOut, system: system.content, messages: rest, output_config: { effort: "low" } },
     // The words are not written to the gateway's log, and no answer is kept to be reused.
     { gateway: { id: GATEWAY, collectLog: false, skipCache: true } },
   );

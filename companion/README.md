@@ -12,11 +12,11 @@ New to the code? [The code map](docs/code-map.md) says what every file is for, [
 
 Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press **Listen** and allow the microphone. There is nothing to install.
 
-Online, the browser records the whole session on the device. When you press Stop, the sound goes to Cloudflare, where the Whisper speech model writes it down and nothing is kept, and the recording is deleted. There is no speech model to download. While you talk, only phrases under three seconds are sent, so that Hemi can hear someone say "stop". It is free up to a daily limit shared by everyone; after that Hemi downloads its own speech model and writes the words on the device until the next day. It cannot build apps yet.
+Online, the browser records the whole session on the device. While you talk, the sound goes to Cloudflare, where the Whisper speech model turns it into words and nothing is kept. When you press Stop, Hemi goes over the whole recording once more to get the words right, and the recording is deleted. There is no speech model to download. Then an AI reads the words by itself and writes a summary, the next steps and a prompt you can use. If you talked about something to build, it also makes a simple first version you can try on the page. For most people that AI is Gemma on Cloudflare, which keeps nothing; for Hemi's owner it is Claude. If someone says "stop", no AI reads the words unless you press **Sum up**. It is free up to a daily limit shared by everyone; after that Hemi downloads its own speech model and writes the words on the device until the next day.
 
-To send no sound at all, switch on "Keep sound on this device" in the app's sidebar. Hemi then downloads a speech model once (about 160 MB, or 70 MB on a phone), shows words while people talk, and makes about twice as many mistakes (see `docs/architecture.md`).
+To send no sound at all, switch on "Keep sound on this device" in the app's sidebar. Hemi then downloads a speech model once (about 160 MB, or 70 MB on a phone), makes about twice as many mistakes, and sends no words to an AI unless you press **Sum up** (see `docs/architecture.md`).
 
-Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Turn on **Keep conversations on this device** to find them again after closing the page; they are saved in that browser only, and turning it off deletes them. Tell people before you start that Hemi keeps what is said.
+Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Closing the page forgets them. Press **Save** on one to keep it in that browser only, if the people who spoke are fine with that.
 
 **Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
 
@@ -26,7 +26,7 @@ To start from an iPhone's Action button: in the Shortcuts app make a shortcut wi
 
 ## Open Hemi's site on your Mac
 
-You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Press **Listen**, confirm that everyone in the room agreed, and the words appear as people speak. Press **Stop** when you are done.
+You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Tell the people in the room, press **Listen**, and the words appear as people speak. Press **Stop** when you are done.
 
 The first start downloads the speech model (about 480 MB), and macOS asks to let Terminal use the microphone. A Terminal window stays open while Hemi runs. Close it to stop Hemi.
 

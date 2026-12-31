@@ -152,7 +152,6 @@ test("a session can be saved afterwards without keeping every session", () => {
   second.turns.push({ id: "t2", at: new Date(NOON).toISOString(), speaker: "", text: "not saved", note: false });
   assert.equal(disk.kept.size, 0);
   assert.equal(library.keepOne(first), true);
-  assert.equal(library.keeping, false);
   const again = new Library(disk);
   assert.deepEqual(again.conversations.map((one) => one.turns[0].text), ["an idea"]);
   assert.equal(summary(disk).conversations, 1);

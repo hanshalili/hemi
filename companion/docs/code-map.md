@@ -99,14 +99,15 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `library.js` | The conversations the page knows, the choice to keep them in this browser, and the Hand off prompt. |
-| `notes.js` | What Hemi works out while it listens: ideas, who raised them and open questions, found with plain rules. |
+| `library.js` | The conversations the page knows, saving one in this browser, and the Hand off prompt. |
+| `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
 | `projects.js` | The example projects in the sidebar, their icons and versions. |
 | `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
-| `claude.js` | The owner's switch that lets Claude write summaries and prompts. Shown only at `app?claude`. |
-| `sum.js` | Asks the server for a summary when "Sum up" is pressed, and builds the ready prompt for each next step and for starting the project. |
-| `tidy.js` | Asks the server for a clear prompt when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
+| `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |
+| `sum.js` | Asks the server for a summary after Stop, and builds the ready prompt for each next step. |
+| `first-version.js` | Asks the server for a first version of what people described, and shows the page it wrote in a closed box that can reach nothing. |
+| `tidy.js` | Asks the server for a clear prompt, after the summary or when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
 
 ### Listening in the browser
 
@@ -116,7 +117,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `recording.js` | Keeps the sound of a session on this device until its words are written down, then deletes it. |
 | `cutting.js` | Decides where to cut a finished recording: at the quietest moments and where the voice changes, with long silences left out. |
 | `capture.js` | Runs on the browser's sound thread and hands sound on in small pieces. |
-| `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. After Stop it sends the recording to the server below for its words. With "Keep sound on this device" on, it writes the words itself, and shows some while people talk. |
+| `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. It sends speech to the server below for its words: a rough first pass while people talk, and the whole recording after Stop. With "Keep sound on this device" on, it writes the words itself. |
 
 ### The small server, `src/hemi/cloud/`
 
@@ -129,9 +130,10 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
-| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used only when someone presses "Tidy with Hemi's AI" in Hand off. |
-| `sum.js` | `/api/sum`: reads a session and answers with a summary, key points, next steps and the project in it, if there is one. Used only when someone presses "Sum up". |
-| `writer.js` | Chooses who writes a summary or a prompt: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
+| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used after the summary, and by "Tidy with Hemi's AI" in Hand off. |
+| `sum.js` | `/api/sum`: reads a session and answers with a summary, key points, next steps and the project in it, if there is one. Used after Stop. |
+| `build.js` | `/api/build`: writes a simple first version of that project as one web page. |
+| `writer.js` | Chooses who writes a summary, a prompt or a first version: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
 | `claude.js` | `/api/owner`, the check of the owner's code, and the call to Claude through Cloudflare, with what it costs. |
 | `gemma.js` | Asks Gemma, an open model from Google that Cloudflare runs, and says what a call costs. |
 

@@ -52,7 +52,7 @@
       <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
       <ol class="conversations" id="conversations"></ol>
       <p class="side-empty" id="no-conversations">Each time Hemi listens is a session, with its transcript, its prompt and a first version. They appear here.</p>
-      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. Open one and press Save to keep it, or use the switch below to keep every new one.</p>
+      <p class="side-empty" id="not-kept" hidden>These are not kept: closing this page forgets them. Open one and press Save to keep it on this device.</p>
       <h2 class="side-sub">Example sessions</h2>
       <ol class="conversations projects" id="projects"></ol>
     </nav>
@@ -62,12 +62,6 @@
       <span>Voices</span>
     </button>
 
-    <div class="keep" id="keep-row" hidden>
-      <button class="switch" id="keep" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
-        <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Keep sessions on this device</span>
-      </button>
-    </div>
     <div class="keep" id="cloud-row" hidden>
       <button class="switch" id="on-device" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
@@ -77,7 +71,7 @@
     <div class="keep" id="claude-row" hidden>
       <button class="switch" id="claude" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Claude writes summaries</span>
+        <span>Claude writes for me</span>
       </button>
     </div>
     <div class="keep" id="ears-row" hidden>
@@ -119,14 +113,21 @@
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
         <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
-        <h1 aria-live="polite">Ready when everyone is.</h1>
+        <h1 class="visually-hidden">Hemi</h1>
+        <p class="welcome-line" id="welcome-line" role="status"></p>
       </div>
       <div class="turns-home" id="turns-home"></div>
       <p class="pane-hint" id="words-hint" hidden></p>
       <p class="preview" id="preview" hidden></p>
+      <p class="speech" id="speech" aria-hidden="true" hidden><i></i><i></i><i></i></p>
     </section>
     <i class="divide" id="divide" hidden></i>
-    <aside class="pane-work" id="pane-work" aria-label="What Hemi works out" hidden>
+    <aside class="pane-work" id="pane-work" aria-label="Hemi" hidden>
+      <section class="now" id="now" hidden>
+        <div class="now-face" id="now-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><g class="face-eyes"><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></g></svg></div>
+        <p class="now-title" id="now-title" role="status"></p>
+        <p class="now-line" id="now-line"></p>
+      </section>
       <section class="work" id="work"></section>
       <section class="work" id="sketch"></section>
     </aside>
@@ -139,14 +140,9 @@
         <button class="button button-main button-small" id="left-write" type="button">Write it down</button>
         <button class="button button-small" id="left-delete" type="button">Delete it</button>
       </div>
-      <div class="left" id="playback" hidden>
-        <p>Listen to what Hemi heard. It is gone when you close this page or start again.</p>
-        <audio id="playback-sound" controls></audio>
-      </div>
       <div class="orb" id="orb">
         <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false" aria-label="Listen" title="Listen">
           <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><rect class="mic-body" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
-          <svg class="orb-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
         </button>
         <button class="orb-button orb-talk" id="talk-big" type="button" aria-label="Conversation" title="Conversation">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
@@ -155,10 +151,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-4l-3.5 3v-3H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM9 9.3h6M9 12h3.5"/></svg>
         </button>
       </div>
-      <div class="hearing" id="hearing" hidden>
-        <button class="record" id="hearing-stop" type="button" aria-label="Stop listening" title="Stop listening"><i></i></button>
-        <p class="hearing-state" id="hearing-state" role="status"></p>
-      </div>
+      <p class="hearing-state" id="hearing-state" role="status" hidden></p>
       <form class="composer" id="composer">
         <label class="visually-hidden" for="ask">A conversation to build from</label>
         <textarea id="ask" rows="2" placeholder="Type a conversation to build, like  Ana: what if it split the bill?"></textarea>
@@ -198,28 +191,6 @@
   </main>
 </div>
 
-<dialog class="ask-everyone" id="agree" aria-labelledby="agree-title">
-  <form method="dialog">
-    <h2 id="agree-title">Has everyone here agreed?</h2>
-    <p id="agree-text">Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.</p>
-    <div class="dialog-actions">
-      <button class="button" value="no" type="submit">Not yet</button>
-      <button class="button button-main" value="yes" type="submit" id="agree-yes">Everyone agreed, start</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog class="ask-everyone" id="first-listen" aria-labelledby="first-listen-title">
-  <form method="dialog">
-    <h2 id="first-listen-title">Tell the people with you</h2>
-    <p id="first-listen-text">Hemi starts with a sound and says out loud that it is listening. It records on this device, writes the words down when you press Stop, and then deletes the recording. Let the people with you know that, and stop if anyone would rather not. Anyone can also say "stop".</p>
-    <div class="dialog-actions">
-      <button class="button" value="no" type="submit">Not now</button>
-      <button class="button button-main" value="yes" type="submit" id="first-yes">Start listening</button>
-    </div>
-  </form>
-</dialog>
-
 <dialog class="ask-everyone" id="agree-build" aria-labelledby="agree-build-title">
   <form method="dialog">
     <h2 id="agree-build-title">Did the people in it agree?</h2>
@@ -231,10 +202,15 @@
   </form>
 </dialog>
 
+<dialog class="made-dialog" id="made" aria-labelledby="made-title">
+  <form method="dialog"><h2 id="made-title"></h2><button class="button button-small" value="no" type="submit">Close</button></form>
+  <div id="made-page"></div>
+</dialog>
+
 <dialog class="ask-everyone" id="ask-claude" aria-labelledby="ask-claude-title">
   <form method="dialog" id="claude-form">
     <h2 id="ask-claude-title">Use Claude in this browser</h2>
-    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser, and Claude then writes the summaries and prompts, paid from your credit. The words go to Anthropic when you press Sum up or Tidy, and Anthropic keeps them for 30 days.</p>
+    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser, and Claude then writes the summaries and prompts, paid from your credit. After each recording the words go to Anthropic, which keeps them for 30 days.</p>
     <input class="field" id="claude-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Owner's code">
     <p id="claude-problem" role="alert"></p>
     <div class="dialog-actions">

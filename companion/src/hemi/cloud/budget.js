@@ -18,12 +18,18 @@ export const THINK_CAP = 3000;
 // cannot spend the whole day's allowance from one address.
 export const VISITOR_CAP = 3000;
 
+// Hemi hears a recording twice in the cloud: roughly while people talk, and properly after Stop.
+// The rough words may use only this much, so that the proper ones are never what runs out:
+// about 20 minutes of talk for one visitor, and an hour for everyone together.
+export const LIVE_CAP = 3000;
+export const LIVE_VISITOR_CAP = 1000;
+
 // Whether a model call failed because Cloudflare says the account's own free allowance is gone.
 // That can happen before Hemi's counter is full: other work in the account counts too, and on
 // 2026-12-31 Cloudflare still seemed to count work from 18 hours before, across midnight UTC.
 export const allowanceGone = (error) => /\b(4006|3036)\b|daily free allocation/i.test(String(error?.message ?? error));
 
-const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write" };
+const GROUPS = { words: "words", "words-live": "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write", build: "write" };
 // "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
 
@@ -45,8 +51,11 @@ async function today(store, now) {
   return { words: 0, think: 0, write: 0, ...(await store.get("spent")) };
 }
 
+const live = async (store, visitor) => [(await store.get("live")) ?? 0, (await store.get(`live:${visitor}`)) ?? 0];
+
 // Charges `neurons` of work of this kind to this visitor. Answers false, and charges nothing,
-// when that would pass the day's cap, the cap that thinking and writing share or the visitor's cap.
+// when that would pass the day's cap, the cap that thinking and writing share, the visitor's cap or,
+// for words written while people talk, the caps on those.
 export async function spend(store, now, kind, neurons, visitor) {
   const group = GROUPS[kind];
   if (!group || !(neurons > 0) || !Number.isFinite(neurons)) return false;
@@ -55,6 +64,12 @@ export async function spend(store, now, kind, neurons, visitor) {
   if (spent.words + spent.think + spent.write + neurons > DAY_CAP) return false;
   if (group !== "words" && spent.think + spent.write + neurons > THINK_CAP) return false;
   if (mine + neurons > VISITOR_CAP) return false;
+  if (kind === "words-live") {
+    const [all, ours] = await live(store, visitor);
+    if (all + neurons > LIVE_CAP || ours + neurons > LIVE_VISITOR_CAP) return false;
+    await store.put("live", all + neurons);
+    await store.put(`live:${visitor}`, ours + neurons);
+  }
   spent[group] += neurons;
   await store.put("spent", spent);
   await store.put(`visitor:${visitor}`, mine + neurons);
@@ -71,6 +86,10 @@ export async function correct(store, now, kind, estimate, actual, visitor) {
   spent[group] = Math.max(0, spent[group] + actual - estimate);
   await store.put("spent", spent);
   await store.put(`visitor:${visitor}`, Math.max(0, mine + actual - estimate));
+  if (kind !== "words-live") return;
+  const [all, ours] = await live(store, visitor);
+  await store.put("live", Math.max(0, all + actual - estimate));
+  await store.put(`live:${visitor}`, Math.max(0, ours + actual - estimate));
 }
 
 // Charges money for a call to Claude. Answers false, and charges nothing, past the day's cap.

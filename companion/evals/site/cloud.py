@@ -89,6 +89,8 @@ STORED = """async () => {
   });
 }"""
 posted: list[float] = []
+# What was sent while people talked, for the rough live words.
+posted_live: list[float] = []
 refusing = [OFFLINE]
 
 
@@ -98,11 +100,12 @@ class Server(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self) -> None:
         sound = self.rfile.read(int(self.headers["content-length"]))
-        if self.path != "/api/words":
+        live = self.path == "/api/words?live=1"
+        if self.path != "/api/words" and not live:
             return self.answer(404, {"problem": "not-found"})
         if refusing[0]:
             return self.answer(502, {"problem": "failed"})
-        posted.append(len(sound) / 2 / RATE)
+        (posted_live if live else posted).append(len(sound) / 2 / RATE)
         if USED_UP:
             return self.answer(429, {"problem": "used-up"})
         if not WORDS:
@@ -243,10 +246,8 @@ def main() -> None:
         page.locator("#listen-big:visible, #mic:visible").first.click()
         if OLDER and not DEVICE:
             page.click("#agree-yes")
-        else:
-            if not DEVICE:
-                expect(page.locator("#first-listen")).to_contain_text("Cloudflare")
-            page.click("#first-yes")
+        elif not DEVICE:
+            expect(page.locator("#cloud-line")).to_contain_text("Cloudflare")
         if SILENCED:
             page.wait_for_timeout(LEAD_IN_SECONDS * 1000 + 4000)
             page.evaluate(SILENCE)
@@ -264,8 +265,15 @@ def main() -> None:
             if said:
                 print("Live:", wrong(said, " ".join(live)))
             if not OLDER:
-                assert not [one for one in posted if one > 4], "sound was sent before Stop"
-            page.locator("#hearing-stop:visible").click()
+                # Once live words are used up, the shortest phrases still go, for "stop".
+                assert max(posted, default=0) <= 4, "finished words were asked for before Stop"
+                if DEVICE:
+                    assert not posted_live, "sound was sent although the cloud is off"
+                elif USED_UP:
+                    expect(page.locator("#words-hint")).to_contain_text("used up for today")
+                elif not (OFFLINE or NO_MODELS or QUIET):
+                    assert live and max(posted_live) < 11, "no words while people talked"
+            page.locator("#hearing-stop:visible, #listen-big:visible").first.click()
         stopped = time.monotonic()
         if OFFLINE:
             expect(page.locator("#left")).to_contain_text("could not reach", timeout=120_000)
@@ -282,12 +290,10 @@ def main() -> None:
         if said:
             print("Finished:", wrong(said, " ".join(final)))
         print(f"Sent to the cloud: {len(posted)} pieces, {sum(posted):.0f} of {seconds:.0f} s")
+        print(f"Sent while people talked: {len(posted_live)} pieces, {sum(posted_live):.0f} s")
         assert final, "nothing was written down"
         if not OLDER:
             page.wait_for_timeout(1500)
-            expect(page.locator("#playback")).to_be_visible()
-            played = page.evaluate("document.querySelector('#playback-sound').duration")
-            assert played > 0.8 * seconds, f"only {played} seconds can be played back"
             assert page.evaluate(STORED) == 0, "the recording was not deleted"
             assert max(posted, default=0) <= 25, "a piece is longer than the server takes"
         model = [url for url in fetched if "moonshine" in url]

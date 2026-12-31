@@ -119,31 +119,6 @@ export async function sound(id, start, end, spare = new Map()) {
   return samples;
 }
 
-const MOST_TO_PLAY = 10 * 60 * RATE;
-// The start of a recording as a sound file, up to ten minutes, to play on this page. It is
-// only in memory. Quiet sound is made louder, so that it can be judged.
-export async function playable(id, spare) {
-  const parts = [];
-  let length = 0;
-  let peak = 0;
-  for await (const piece of pieces(id, spare)) {
-    parts.push(piece);
-    length += piece.length;
-    for (const sample of piece) peak = Math.max(peak, Math.abs(sample));
-    if (length >= MOST_TO_PLAY) break;
-  }
-  if (!length) return null;
-  const gain = Math.min(40, Math.max(1, 23000 / Math.max(1, peak)));
-  const head = new DataView(new ArrayBuffer(44));
-  const text = (at, word) => { for (let i = 0; i < word.length; i += 1) head.setUint8(at + i, word.charCodeAt(i)); };
-  text(0, "RIFF"); head.setUint32(4, 36 + 2 * length, true); text(8, "WAVEfmt ");
-  head.setUint32(16, 16, true); head.setUint16(20, 1, true); head.setUint16(22, 1, true);
-  head.setUint32(24, RATE, true); head.setUint32(28, 2 * RATE, true); head.setUint16(32, 2, true);
-  head.setUint16(34, 16, true); text(36, "data"); head.setUint32(40, 2 * length, true);
-  const file = new Blob([head.buffer, ...parts.map((piece) => piece.map((sample) => gain * sample))], { type: "audio/wav" });
-  return { file, peak: peak / 32768 };
-}
-
 export async function forget(id) {
   const db = await database().catch(() => null);
   if (!db) return;

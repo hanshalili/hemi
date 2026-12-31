@@ -31,9 +31,7 @@ function recount() {
   tell("people", count(people.size));
   tell("status", kept.length
     ? "These numbers come from conversations you chose to keep in this browser."
-    : library.keeping
-      ? "Keeping is on, and no conversation has been kept in this browser yet."
-      : "Nothing is kept in this browser yet. Turn on keeping in the app and your numbers appear here.");
+    : "Nothing is kept in this browser yet. Save a session in the app and your numbers appear here.");
 }
 if (glance) {
   recount();
