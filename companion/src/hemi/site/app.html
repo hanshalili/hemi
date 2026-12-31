@@ -27,7 +27,7 @@
 </head>
 <body>
 <header class="topbar">
-  <button class="topbar-logo" id="open-side" type="button" aria-label="Menu" aria-controls="side"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></button>
+  <button class="topbar-logo" id="open-side" type="button" aria-label="Menu" aria-controls="side"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg></button>
   <nav class="topbar-links" id="site-links" aria-label="Hemi">
     <a href="./">Home</a>
     <a href="app" aria-current="page">App</a>
@@ -51,7 +51,7 @@
       <label class="visually-hidden" for="search">Search sessions</label>
       <input class="search" id="search" type="search" placeholder="Search" autocomplete="off" hidden>
       <ol class="conversations" id="conversations"></ol>
-      <p class="side-empty" id="no-conversations">Nothing yet. Press the microphone and your first session appears here.</p>
+      <p class="side-empty" id="no-conversations">Nothing yet. Your first recording appears here.</p>
       <p class="side-empty" id="not-kept" hidden>A session here is not saved, so closing this page forgets it. Open it and press Save to keep it.</p>
     </nav>
 
@@ -60,29 +60,10 @@
       <span>Voices</span>
     </button>
 
-    <button class="side-action side-small" id="action-button" type="button" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M4 7.5v3.5"/></svg>
-      <span>Action button</span>
+    <button class="side-action side-small" id="open-settings" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9.4M18.6 7H20M4 17h1.4M10.6 17H20M13.4 7a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0M5.4 17a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0"/></svg>
+      <span>Settings</span>
     </button>
-    <div class="keep" id="cloud-row" hidden>
-      <button class="switch" id="on-device" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
-        <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Keep sound on this device</span>
-      </button>
-    </div>
-    <div class="keep" id="claude-row" hidden>
-      <button class="switch" id="claude" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
-        <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Claude writes for me</span>
-      </button>
-    </div>
-    <div class="keep" id="ears-row" hidden>
-      <button class="switch" id="ears" type="button" role="switch" aria-checked="false" aria-describedby="ears-note">
-        <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Better ears on this computer</span>
-      </button>
-      <p class="side-foot" id="ears-note">English only, fewer mistakes. A 660 MB download the first time; it runs on this device.</p>
-    </div>
     <button class="side-privacy" id="open-privacy" type="button">Privacy</button>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -117,9 +98,10 @@
     <div class="split" id="split">
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
       <div class="welcome" id="welcome">
-        <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+        <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg>
         <h1 class="visually-hidden">Hemi</h1>
         <p class="welcome-line" id="welcome-line" role="status"></p>
+        <div class="tour" id="tour" role="region" aria-label="How Hemi works" hidden></div>
       </div>
       <div class="turns-home" id="turns-home"></div>
       <p class="pane-hint" id="cleaned" hidden><span id="cleaned-text"></span> <button class="link" id="as-heard" type="button"></button></p>
@@ -130,7 +112,7 @@
     <i class="divide" id="divide" hidden></i>
     <aside class="pane-work" id="pane-work" aria-label="Hemi" hidden>
       <section class="now" id="now" hidden>
-        <div class="now-face" id="now-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><g class="face-eyes"><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></g></svg></div>
+        <div class="now-face" id="now-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><g class="face-eyes"><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></g></svg></div>
         <p class="now-title" id="now-title" role="status"></p>
       </section>
       <section class="work" id="work"></section>
@@ -146,13 +128,13 @@
         <button class="button button-small" id="left-delete" type="button">Delete it</button>
       </div>
       <div class="orb" id="orb">
-        <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false" aria-label="Listen" title="Listen">
+        <button class="orb-button orb-listen" id="listen-big" type="button" aria-pressed="false" aria-label="Record" title="Record">
           <svg class="orb-start" viewBox="0 0 24 24" aria-hidden="true"><rect class="mic-body" x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
         </button>
-        <button class="orb-button orb-talk" id="talk-big" type="button" aria-label="Conversation" title="Conversation">
+        <button class="orb-button orb-talk" id="talk-big" type="button" aria-label="Talk with Hemi, coming soon" title="Talk with Hemi, coming soon">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
         </button>
-        <button class="orb-button orb-chat" id="chat-big" type="button" aria-label="Chat" title="Chat">
+        <button class="orb-button orb-chat" id="chat-big" type="button" aria-label="Type" title="Type">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-4l-3.5 3v-3H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM9 9.3h6M9 12h3.5"/></svg>
         </button>
       </div>
@@ -173,21 +155,14 @@
             <svg class="mic-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
             <span id="mic-label">Stop</span>
           </button>
-          <button class="icon-button talk" id="talk" type="button" aria-label="Conversation mode" title="Conversation mode">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
-          </button>
         </div>
       </form>
       <div class="dock-row" id="dock-row">
-        <button class="pick" id="project-button" type="button"><span id="project-name">Session</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
         <span class="dock-ai" id="dock-ai" hidden>Hemi is AI and can make mistakes.</span>
         <span class="dock-gap"></span>
-        <button class="pick" id="model-button" type="button"><span id="model-name"></span> <small id="effort-name"></small></button>
-        <button class="pick" id="partner-button" type="button"><small>With</small> <span id="partner-name"></span></button>
-        <button class="pick" id="mode-button" type="button"><span id="mode-name"></span></button>
-        <div class="menu" id="project-menu" hidden></div>
+        <button class="pick" id="model-button" type="button" hidden><span id="model-name"></span> <small id="effort-name"></small></button>
+        <button class="pick" id="mode-button" type="button" hidden><span id="mode-name"></span></button>
         <div class="menu menu-right" id="model-menu" hidden></div>
-        <div class="menu menu-right" id="partner-menu" hidden></div>
         <div class="menu menu-right" id="mode-menu" hidden></div>
       </div>
       <p class="cloud-line" id="cloud-line" hidden></p>
@@ -208,7 +183,7 @@
 </dialog>
 
 <dialog class="ready" id="ready" aria-label="Start listening">
-  <button class="tap-start" id="tap-start" type="button"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg><span>Tap anywhere to start</span></button>
+  <button class="tap-start" id="tap-start" type="button"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg><span>Tap anywhere to start</span></button>
   <form method="dialog"><button class="link" value="no" type="submit">Not now</button></form>
 </dialog>
 
@@ -223,6 +198,42 @@
     </ol>
     <p>Now hold the button. If your iPhone asks about the microphone, tap Allow.</p>
     <div class="dialog-actions"><button class="button button-main" value="no" type="submit">Close</button></div>
+  </form>
+</dialog>
+
+<dialog class="ask-everyone" id="settings" aria-labelledby="settings-title">
+  <form method="dialog">
+    <h2 id="settings-title">Settings</h2>
+    <label class="setting" for="partner"><span><b>Your AI</b><small>Claude and ChatGPT always have a button.</small></span>
+      <select class="project-pick" id="partner"></select></label>
+    <div class="keep" id="cloud-row" hidden>
+      <button class="switch" id="on-device" type="button" role="switch" aria-checked="false" aria-describedby="settings-title">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Keep sound on this device</span>
+      </button>
+    </div>
+    <div class="keep" id="claude-row" hidden>
+      <button class="switch" id="claude" type="button" role="switch" aria-checked="false" aria-describedby="settings-title">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Claude writes for me</span>
+      </button>
+    </div>
+    <div class="keep" id="ears-row" hidden>
+      <button class="switch" id="ears" type="button" role="switch" aria-checked="false" aria-describedby="ears-note">
+        <span class="switch-track" aria-hidden="true"><i></i></span>
+        <span>Better ears on this computer</span>
+      </button>
+      <p class="side-foot" id="ears-note">English only, fewer mistakes. A 660 MB download the first time; it runs on this device.</p>
+    </div>
+    <button class="side-action side-small" id="action-button" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z"/><path d="M4 7.5v3.5"/></svg>
+      <span>Action button</span>
+    </button>
+    <button class="side-action side-small" id="show-tour" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a2.9 2.9 0 1 1 4.3 2.6c-.9.5-1.5 1.1-1.5 2.1M12 17.2v.1M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0"/></svg>
+      <span>Show the tutorial</span>
+    </button>
+    <div class="dialog-actions"><button class="button button-main" value="no" type="submit">Done</button></div>
   </form>
 </dialog>
 
@@ -307,7 +318,7 @@
   </form>
 </dialog>
 
-<template id="hemi-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></template>
+<template id="hemi-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg></template>
 
 <script type="module" src="hemi.js"></script>
 </body>

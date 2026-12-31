@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Hemi is a small AI you can put anywhere. Talk all day, and it remembers, sorts and sums up everything for you.">
+<meta name="description" content="Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Hemi">
 <meta property="og:title" content="Hemi">
-<meta property="og:description" content="Hemi is a small AI you can put anywhere. Talk all day, and it remembers, sorts and sums up everything for you.">
+<meta property="og:description" content="Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.">
 <meta property="og:url" content="https://hemi.computer/">
 <meta property="og:image" content="https://hemi.computer/hemi-card.png">
 <meta property="og:image:width" content="1200">
@@ -28,7 +28,7 @@
 <body class="intro">
 
 <header class="topbar">
-  <a class="topbar-logo" href="./" aria-label="Hemi, home"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg></a>
+  <a class="topbar-logo" href="./" aria-label="Hemi, home"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg></a>
   <nav class="topbar-links" aria-label="Hemi">
     <a href="./" aria-current="page">Home</a>
     <a href="app">App</a>
@@ -39,57 +39,46 @@
   <section class="screen" id="hello">
     <div class="scene scene-face" data-state="listening" aria-hidden="true">
       <span class="ring"></span><span class="ring"></span><span class="ring"></span>
-      <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="23" y="25" width="6" height="14" rx="3"/><rect class="face-eye" x="35" y="25" width="6" height="14" rx="3"/></svg>
+      <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg>
     </div>
     <div class="say">
-      <h1>Your whole day,<br> sorted out.</h1>
-      <p>Hemi is a small AI you can put anywhere. Talk to it all day. It remembers, sorts and sums up everything for you.</p>
-      <a class="cta" href="app">Open Hemi</a>
-      <p class="fine">Listening, summaries and prompts work today in your browser. All-day sorting and the Hemi accessory are coming soon.</p>
+      <h1>Turn your conversations into clear next steps.</h1>
+      <p>Press record and talk, alone or with friends. Hemi gives you a summary, your next steps and a prompt you can use right away.</p>
+      <div class="ctas"><a class="cta" href="app">Start recording</a> <a class="cta cta-quiet" href="app#example">Try an example</a></div>
+      <p class="fine">Works today in your browser, with nothing to install.</p>
     </div>
   </section>
 
-  <!-- Shapes and shades the drawings below share. Hemi itself is always a picture of the design, and
-       is drawn at its real size beside a phone (64 of its 77 mm), a mug or a laptop. -->
-  <svg class="shared" aria-hidden="true">
-      <defs>
-        <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#47484c"/><stop offset="0.5" stop-color="#2a2a2d"/><stop offset="1" stop-color="#18181a"/></linearGradient>
-        <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262627"/><stop offset="1" stop-color="#0d0d0e"/></linearGradient>
-        <radialGradient id="light"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-        <symbol id="puck" viewBox="31 31 838 838"><image href="pictures/turn-39.webp" width="900" height="900"/><circle cx="450" cy="450" r="417" fill="none" stroke="#77787d" stroke-width="4"/></symbol>
-      </defs>
-    </svg>
-
-  <section class="scrolly talk" id="talk" data-step="0">
-    <div class="scrolly-pin">
-      <div class="scrolly-view" aria-hidden="true">
-        <div class="stage">
-          <div class="stage-part stage-said">
-            <span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            <p class="said">Okay so, nobody ever knows whose turn it is to cook. What if an app just told us? The names go round in order. Oh, and two people can swap if someone is busy. One screen, nothing fancy.</p>
-          </div>
-          <div class="stage-part stage-sum">
-            <b>You want an app that shows whose turn it is to cook.</b>
-            <ul><li>Names go round in order</li><li>Two people can swap days</li><li>Everything on one screen</li></ul>
-          </div>
-          <div class="stage-part stage-prompt">
-            <p><b>Build a small web app that shows whose turn it is to cook.</b> Names go round in order, and two people can swap days. Keep it to one screen. Ask me who is in the house first.</p>
-            <span class="sheet-to"><span>Claude</span><span>ChatGPT</span></span>
-          </div>
-        </div>
-      </div>
-      <div class="scrolly-text">
-        <span class="tag is-now">Works today · Example</span>
-        <ol class="steps">
-          <li class="step is-on"><h2>Just talk</h2><p>Press the microphone and think out loud. Half sentences and second thoughts are fine.</p></li>
-          <li class="step"><h2>Hemi gets the point</h2><p>Press stop. Hemi sums up what you meant and lists what comes next.</p></li>
-          <li class="step"><h2>Your prompt is ready</h2><p>Take it to Claude, ChatGPT or any AI you use, and start making the thing you talked about.</p></li>
-        </ol>
-        <div class="step-tabs" role="group" aria-label="From talk to prompt">
-          <button type="button" class="is-on">Talk</button><button type="button">Summary</button><button type="button">Prompt</button>
-        </div>
-      </div>
+  <!-- One whole example at a glance. app#example opens the same one in the app (example.js). -->
+  <section class="plain talk" id="talk">
+    <div class="plain-head">
+      <span class="tag is-now">Works today · Example</span>
+      <h2>From talk to prompt</h2>
     </div>
+    <ol class="trio">
+      <li class="trio-said">
+        <h3>You talk</h3>
+        <div class="trio-card">
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <p class="said">Okay so, nobody ever knows whose turn it is to cook. What if an app just told us? The names go round in order. Oh, and two people can swap if someone is busy. One screen, nothing fancy. I'll ask everyone tonight which days they can't cook. Then we try it for a week.</p>
+        </div>
+      </li>
+      <li class="trio-sum">
+        <h3>Hemi sums it up</h3>
+        <div class="trio-card">
+          <p><b>You want a simple app that shows whose turn it is to cook.</b></p>
+          <p class="trio-label">Next steps</p>
+          <ul><li>Ask everyone tonight which days they can't cook</li><li>Try the app at home for a week</li></ul>
+        </div>
+      </li>
+      <li class="trio-prompt">
+        <h3>Your prompt is ready</h3>
+        <div class="trio-card">
+          <p><b>Build a small web app that shows whose turn it is to cook at home.</b> Go through the names in order, and let two people swap turns. Keep it to one simple screen. Before you start, ask me who lives in the house and which days each person can't cook.</p>
+          <span class="sheet-to"><span>Claude</span><span>ChatGPT</span></span>
+        </div>
+      </li>
+    </ol>
   </section>
 
   <section class="screen screen-side" id="projects">
@@ -108,17 +97,7 @@
 
   <section class="screen screen-side" id="devices">
     <div class="scene scene-devices" aria-hidden="true">
-      <svg viewBox="0 0 640 400">
-        <defs><symbol id="hemi-face" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="2.5"/><rect x="23" y="25" width="6" height="14" rx="3" fill="#fff"/><rect x="35" y="25" width="6" height="14" rx="3" fill="#fff"/></symbol></defs>
-        <g fill="#050505" stroke="#77787d" stroke-width="3">
-          <path style="fill: #2a2a2d; stroke: none" d="M262 236h76l8 52h-92z"/><rect x="236" y="286" width="128" height="8" rx="4" fill="#55565a" stroke="none"/>
-          <rect x="130" y="20" width="340" height="218" rx="12"/>
-          <rect x="24" y="190" width="226" height="146" rx="10"/><path style="fill: #55565a; stroke: none" d="M4 338h266l-10 14H14z"/>
-          <rect x="392" y="146" width="154" height="206" rx="14"/>
-          <rect x="532" y="214" width="76" height="154" rx="15"/>
-        </g>
-        <use href="#hemi-face" x="262" y="76" width="76" height="76"/><use href="#hemi-face" x="107" y="232" width="60" height="60"/><use href="#hemi-face" x="441" y="221" width="56" height="56"/><use href="#hemi-face" x="553" y="274" width="34" height="34"/>
-      </svg>
+      <img src="pictures/devices.webp" width="1700" height="999" alt="" loading="lazy">
     </div>
     <div class="say">
       <span class="tag is-now">Works today · early version</span>
@@ -127,124 +106,12 @@
     </div>
   </section>
 
-  <section class="scrolly" id="features" data-step="0">
-    <div class="scrolly-pin">
-      <div class="scrolly-view" aria-hidden="true">
-        <div class="film film-turn"><img src="pictures/turn-00.webp" width="900" height="900" alt="" loading="lazy"></div>
-      </div>
-      <div class="scrolly-text">
-        <span class="tag">Coming soon · design goals</span>
-        <ol class="steps">
-          <li class="step is-on"><h2>Snaps on, stays on</h2><p>Magnets hold Hemi to the back of your phone. No case, no clip, nothing to set up.</p></li>
-          <li class="step"><h2>Only 3&nbsp;mm thin</h2><p>Our design goal is 3&nbsp;mm thin and about 24&nbsp;g, so your phone still slides into a pocket.</p></li>
-          <li class="step"><h2>Listens for 32 hours</h2><p>That is the design goal for one charge when it listens to you, and about 18 hours for a group. Lift it off and it sits face up on the table.</p></li>
-          <li class="step"><h2>One eye listens, one eye talks</h2><p>Press the left eye and Hemi writes down what is said. Press the right eye for a conversation. The eyes are designed to sense a firm press, so nothing moves and a bump in your pocket should not count.</p></li>
-          <li class="step"><h2>You can see it listening</h2><p>The eyes are designed to glow only while the microphones are on. Press the eye again and both go dark: no glow, no listening.</p></li>
-        </ol>
-        <div class="step-tabs" role="group" aria-label="Features">
-          <button type="button" class="is-on">Magnetic</button><button type="button">Thin</button><button type="button">Battery</button><button type="button">Eyes</button><button type="button">Glow</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="scrolly inside" id="inside" data-step="0">
-    <div class="scrolly-pin">
-      <div class="scrolly-view" aria-hidden="true">
-        <div class="film film-apart"><img src="pictures/apart-39.webp" width="662" height="1214" alt="" loading="lazy"></div>
-      </div>
-      <div class="scrolly-text">
-        <span class="tag">Coming soon · design drawing</span>
-        <ol class="steps">
-          <li class="step is-on"><h2>Look inside</h2><p>Six microphones, a speaker and a battery, in a disc 64&nbsp;mm across.</p></li>
-          <li class="step"><h2>The eyes are buttons</h2><p>Nothing on the face moves. Two thin sensors under it are designed to feel a firm press.</p></li>
-          <li class="step"><h2>Six microphones</h2><p>They sit evenly around the edge, behind one fine line, so Hemi can hear people on every side.</p></li>
-          <li class="step"><h2>A round battery</h2><p>It fills the middle and is the biggest part, between two thin sheets of steel. The goal is about 32 hours of listening per charge.</p></li>
-          <li class="step"><h2>The board goes around it</h2><p>Most boards lie on top of the battery. This one is a ring, which keeps Hemi thin. The small speaker sits in it too.</p></li>
-          <li class="step"><h2>Magnets in the back</h2><p>A ring of them holds Hemi to your phone, and lets go when you pull.</p></li>
-          <li class="step"><h2>All of it in 3&nbsp;mm</h2><p>That is our design goal: about as thick as four bank cards in a stack.</p></li>
-        </ol>
-      </div>
-    </div>
-  </section>
-
-  <section class="plain" id="close">
-    <div class="plain-head">
-      <span class="tag">Coming soon · design pictures</span>
-      <h2>Up close</h2>
-    </div>
-    <ul class="closeups">
-      <li><img src="pictures/close-edge.webp" width="1400" height="1400" alt="The edge of Hemi, black steel with a fine line around it" loading="lazy"><h3>The edge</h3><p>Satin black steel. The microphones open into one fine line.</p></li>
-      <li><img src="pictures/close-eye.webp" width="1400" height="1400" alt="Hemi's eyes, each with a ring of light" loading="lazy"><h3>The eyes</h3><p>Their light shares the microphones' power, so it is designed to be on whenever Hemi listens.</p></li>
-      <li><img src="pictures/close-back.webp" width="1400" height="1400" alt="The back of Hemi with its ring of magnets" loading="lazy"><h3>The back</h3><p>Shown see-through, so you can find the magnets. The real one is black.</p></li>
-    </ul>
-  </section>
-
-  <section class="plain" id="details">
-    <div class="plain-head">
-      <span class="tag">Coming soon · design goals</span>
-      <h2>The details</h2>
-    </div>
-    <div class="details">
-      <div class="drawing">
-        <img src="pictures/drawing-front.svg" width="303" height="366" alt="Drawing of the front: 64 millimetres across, eyes 18 millimetres apart" loading="lazy">
-        <img src="pictures/drawing-side.svg" width="365" height="46" alt="Drawing of the side: 3 millimetres thick" loading="lazy">
-      </div>
-      <dl class="goals">
-        <div><dt>Size</dt><dd>64&nbsp;mm across, 3&nbsp;mm thin</dd></div>
-        <div><dt>Weight</dt><dd>About 24&nbsp;g</dd></div>
-        <div><dt>Microphones</dt><dd>Six, all the way around</dd></div>
-        <div><dt>Listening</dt><dd>About 32&nbsp;hours for one person, 18 for a group</dd></div>
-        <div><dt>Storage</dt><dd>8&nbsp;GB, encrypted, with one button to delete it all</dd></div>
-        <div><dt>Charging</dt><dd>Magnetic cable on the back</dd></div>
-        <div><dt>Made of</dt><dd>Steel edge, matte clear face, glass-fibre back</dd></div>
-      </dl>
-    </div>
-    <p class="fine">These are estimates for a design. Nothing has been built or measured yet.</p>
-  </section>
-
-  <section class="plain" id="anywhere">
-    <div class="plain-head">
-      <span class="tag">Accessory coming soon</span>
-      <h2>Put it anywhere</h2>
-    </div>
-    <ul class="places">
-      <li>
-        <svg viewBox="0 0 320 300" aria-hidden="true">
-          <path style="fill: url(#wood); stroke: none" d="M0 176h320v124H0z"/>
-          <path style="fill: #0b0b0c; stroke: #6a6b70; stroke-width: 2" d="M118 18h210v146H110V26q0-8 8-8z"/>
-          <g fill="#4c4d51"><rect x="132" y="44" width="122" height="7" rx="3.5"/><rect x="132" y="64" width="154" height="7" rx="3.5"/><rect x="132" y="84" width="102" height="7" rx="3.5"/><rect x="132" y="104" width="138" height="7" rx="3.5"/></g><rect x="132" y="124" width="72" height="7" rx="3.5" fill="#f0f0f0"/>
-          <path style="fill: url(#metal); stroke: #6a6b70; stroke-width: 1.5" d="M110 164h218v44H80z"/><path style="fill: none; stroke: #0b0b0c; stroke-width: 6; stroke-dasharray: 13 3" d="M124 174h200M117 184h207M110 194h214"/><path style="fill: #5a5b60; stroke: none" d="M80 208h248v8H84q-4 0-4-4z"/>
-          <ellipse cx="98" cy="246" rx="104" ry="52" fill="url(#light)"/>
-          <image href="pictures/turn-34.webp" x="-13" y="167" width="222" height="222"/>
-        </svg>
-        <h3>On your desk</h3><p>Think out loud while you work.</p>
-      </li>
-      <li>
-        <svg viewBox="0 0 320 300" aria-hidden="true">
-          <circle cx="160" cy="150" r="150" fill="url(#light)" opacity="0.6"/>
-          <image href="pictures/turn-00.webp" x="-1" y="-11" width="323" height="323" transform="rotate(9 160 150)"/>
-        </svg>
-        <h3>On your phone</h3><p>It snaps on the back and stays there.</p>
-      </li>
-      <li>
-        <svg viewBox="0 0 320 300" aria-hidden="true">
-          <path style="fill: url(#wood); stroke: none" d="M0 0h320v300H0z"/><circle cx="160" cy="150" r="160" fill="url(#light)"/>
-          <g fill="none" stroke="#8a8a8e"><circle cx="160" cy="150" r="66" opacity="0.7"/><circle cx="160" cy="150" r="84" opacity="0.4"/><circle cx="160" cy="150" r="102" opacity="0.2"/></g>
-          <g id="mug"><path style="fill: none; stroke: #77787d; stroke-width: 9" d="M66 82q26 18 12 32q-14 14-32-12"/><circle cx="26" cy="42" r="57" fill="#77787d"/><circle cx="26" cy="42" r="49" fill="#1c1c1e"/><circle cx="26" cy="42" r="44" fill="#070707"/></g>
-          <use href="#mug" transform="rotate(100 160 150)"/><use href="#mug" transform="rotate(186 160 150)"/><use href="#mug" transform="rotate(275 160 150)"/>
-          <use href="#puck" x="110" y="100" width="100" height="100"/>
-        </svg>
-        <h3>On the table</h3><p>Friends talk, and nobody takes notes.</p>
-      </li>
-      <li>
-        <svg viewBox="0 0 320 300" aria-hidden="true">
-          <circle cx="160" cy="120" r="130" fill="url(#light)" opacity="0.5"/>
-          <image href="pictures/turn-00.webp" x="-1" y="-18" width="323" height="323" transform="rotate(-7 160 150)"/>
-          <path style="fill: #1d1d20; stroke: #5a5b60; stroke-width: 2" d="M40 204q120 26 240 0l10 96H30z"/><path style="fill: none; stroke: #7d7e84; stroke-width: 2; stroke-dasharray: 7 6" d="M42 218q118 26 236 0"/><path style="fill: none; stroke: #7d7e84; stroke-width: 2; stroke-dasharray: 7 6" d="M51 228l-6 72M269 228l6 72"/>
-        </svg>
-        <h3>On the go</h3><p>Catch the idea before it is gone.</p>
-      </li>
+  <section class="plain" id="private">
+    <div class="plain-head"><h2>Private, and you can see it</h2></div>
+    <ul class="facts">
+      <li><b>You start it, anyone can stop it</b><span>Hemi makes a short sound when it starts, and shows red while it listens. It stops when someone says stop.</span></li>
+      <li><b>Your sound is not stored</b><span>It goes to Cloudflare to be written down, and the recording is deleted. An AI reads the words to sum them up.</span></li>
+      <li><b>Or it never leaves your device</b><span>Switch on "Keep sound on this device" and your sound is never sent.</span></li>
     </ul>
   </section>
 
@@ -263,39 +130,128 @@
     </div>
   </section>
 
+  <!-- Everything about the accessory is in here, and a label stays in sight all the way through:
+       none of it has been built or measured. -->
+  <div class="concept" id="accessory">
+    <p class="concept-mark"><span>Concept<span class="concept-more">: not built or measured yet</span></span></p>
+    <section class="screen screen-side" id="concept">
+      <dl class="scene hopes">
+        <div><dt>Goal</dt><dd><b>3&nbsp;mm</b> thin</dd></div>
+        <div><dt>Goal</dt><dd><b>A full day and night</b> on one charge, listening to one person</dd></div>
+      </dl>
+      <div class="say">
+        <span class="tag">Concept</span>
+        <h2>One day, a Hemi you can hold</h2>
+        <p>A thin disc that snaps onto your phone and does the listening. This is a design. Nobody has built one or measured one yet, so the pictures are computer drawings and the numbers are goals.</p>
+        <p class="fine">You don't need it. Hemi works in your browser today.</p>
+      </div>
+    </section>
+
+  <section class="scrolly" id="features" data-step="0">
+    <div class="scrolly-pin">
+      <div class="scrolly-view" aria-hidden="true">
+        <div class="film film-turn"><img src="pictures/turn-00.webp" width="900" height="900" alt="" loading="lazy"></div>
+      </div>
+      <div class="scrolly-text">
+        <span class="tag">Concept · design goals</span>
+        <ol class="steps">
+          <li class="step is-on"><h2>Snaps on, stays on</h2><p>Magnets hold Hemi to the back of your phone. No case, no clip, nothing to set up.</p></li>
+          <li class="step"><h2>3&nbsp;mm thin is the goal</h2><p>That and about 24&nbsp;g, so your phone still slides into a pocket. The first real one may turn out thicker.</p></li>
+          <li class="step"><h2>A full day and night is the goal</h2><p>On one charge, when Hemi listens to one person. Lift it off and it sits face up on the table.</p></li>
+          <li class="step"><h2>One eye listens, one eye talks</h2><p>Hold the left eye and Hemi records what is said. Hold the right eye for a conversation. It is designed to need half a second, so a bump in your pocket should not count.</p></li>
+          <li class="step"><h2>You can see it listening</h2><p>The eyes are designed to light up when the microphones turn on, then stay dimly lit until they turn off. No glow, no listening.</p></li>
+        </ol>
+        <div class="step-tabs" role="group" aria-label="Features">
+          <button type="button" class="is-on">Magnetic</button><button type="button">Thin</button><button type="button">Battery</button><button type="button">Eyes</button><button type="button">Glow</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scrolly inside" id="inside" data-step="0">
+    <div class="scrolly-pin">
+      <div class="scrolly-view" aria-hidden="true">
+        <div class="film film-apart"><img src="pictures/apart-39.webp" width="662" height="1214" alt="" loading="lazy"></div>
+      </div>
+      <div class="scrolly-text">
+        <span class="tag">Concept · design drawing</span>
+        <ol class="steps">
+          <li class="step is-on"><h2>Look inside</h2><p>Six microphones, a speaker and a battery, in a disc 64&nbsp;mm across.</p></li>
+          <li class="step"><h2>The eyes are buttons</h2><p>Nothing on the face moves. Two thin sensors under it are designed to feel a firm press.</p></li>
+          <li class="step"><h2>Six microphones</h2><p>They sit evenly around the edge, behind one fine line, so Hemi can hear people on every side.</p></li>
+          <li class="step"><h2>A round battery</h2><p>It fills the middle and is the biggest part, between two thin sheets of steel. The goal is a full day and night of listening to one person on one charge.</p></li>
+          <li class="step"><h2>The board goes around it</h2><p>Most boards lie on top of the battery. This one is a ring, which keeps Hemi thin. The small speaker sits in it too.</p></li>
+          <li class="step"><h2>Magnets in the back</h2><p>A ring of them holds Hemi to your phone, and lets go when you pull.</p></li>
+          <li class="step"><h2>The goal: all of it in 3&nbsp;mm</h2><p>About as thick as four bank cards in a stack.</p></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="plain" id="close">
+    <div class="plain-head">
+      <span class="tag">Concept · design pictures</span>
+      <h2>Up close</h2>
+    </div>
+    <ul class="closeups">
+      <li><img src="pictures/close-edge.webp" width="1400" height="1400" alt="The edge of Hemi, black steel with a fine line around it" loading="lazy"><h3>The edge</h3><p>Satin black steel. The microphones open into one fine line.</p></li>
+      <li><img src="pictures/close-eye.webp" width="1400" height="1400" alt="Hemi's eyes, each with a ring of light" loading="lazy"><h3>The eyes</h3><p>Their light shares the microphones' power, so it is designed to be on whenever Hemi listens.</p></li>
+      <li><img src="pictures/close-back.webp" width="1400" height="1400" alt="The back of Hemi with its ring of magnets" loading="lazy"><h3>The back</h3><p>Shown see-through, so you can find the magnets. The real one is black.</p></li>
+    </ul>
+  </section>
+
+  <section class="plain" id="details">
+    <div class="plain-head">
+      <span class="tag">Concept · design goals</span>
+      <h2>The details</h2>
+    </div>
+    <div class="details">
+      <div class="drawing">
+        <img src="pictures/drawing-front.svg" width="303" height="366" alt="Drawing of the front: 64 millimetres across, eyes 18 millimetres apart" loading="lazy">
+        <img src="pictures/drawing-side.svg" width="365" height="48" alt="Drawing of the side: 3 millimetres thick" loading="lazy">
+      </div>
+      <dl class="goals">
+        <div><dt>Size</dt><dd>64&nbsp;mm across, 3&nbsp;mm thin</dd></div>
+        <div><dt>Weight</dt><dd>About 24&nbsp;g</dd></div>
+        <div><dt>Microphones</dt><dd>Six, all the way around</dd></div>
+        <div><dt>Listening</dt><dd>A full day and night on one charge, for one person</dd></div>
+        <div><dt>Storage</dt><dd>8&nbsp;GB, encrypted. Delete it all in the app</dd></div>
+        <div><dt>Charging</dt><dd>Magnetic cable on the back</dd></div>
+        <div><dt>Made of</dt><dd>Steel edge, matte clear face, glass-fibre back</dd></div>
+      </dl>
+    </div>
+    <p class="fine">These are estimates for a design. Nothing has been built or measured yet.</p>
+  </section>
+
+  <section class="plain" id="anywhere">
+    <div class="plain-head">
+      <span class="tag">Concept</span>
+      <h2>Put it anywhere</h2>
+    </div>
+    <ul class="places">
+      <li><img src="pictures/place-desk.webp" width="960" height="900" alt="" loading="lazy"><h3>On your desk</h3><p>Think out loud while you work.</p></li>
+      <li><img src="pictures/place-phone.webp" width="960" height="900" alt="" loading="lazy"><h3>On your phone</h3><p>It snaps on the back and stays there.</p></li>
+      <li><img src="pictures/place-table.webp" width="960" height="900" alt="" loading="lazy"><h3>On the table</h3><p>Friends talk, and nobody takes notes.</p></li>
+      <li><img src="pictures/place-pocket.webp" width="960" height="900" alt="" loading="lazy"><h3>On the go</h3><p>Catch the idea before it is gone.</p></li>
+    </ul>
+  </section>
+
   <section class="screen screen-side" id="yours">
     <div class="scene scene-yours" aria-hidden="true">
-      <svg viewBox="100 0 450 330">
-        <circle cx="180" cy="154" r="80" fill="url(#light)" opacity="0.7"/>
-        <use href="#puck" x="123" y="98" width="113" height="113"/>
-        <path style="fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 2 11" d="M262 154h106"/><path style="fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round" d="M366 142l14 12-14 12" stroke-linejoin="round"/>
-        <rect x="402" y="26" width="136" height="276" rx="24" fill="#050505" stroke="#77787d" stroke-width="3"/>
-        <g fill="#171717"><rect x="418" y="64" width="104" height="46" rx="10"/><rect x="418" y="120" width="104" height="46" rx="10"/><rect x="418" y="176" width="104" height="46" rx="10"/></g>
-        <g fill="#8a8a8e"><rect x="428" y="77" width="46" height="6" rx="3"/><rect x="428" y="91" width="32" height="6" rx="3"/><rect x="428" y="133" width="38" height="6" rx="3"/><rect x="428" y="147" width="48" height="6" rx="3"/><rect x="428" y="189" width="50" height="6" rx="3"/><rect x="428" y="203" width="28" height="6" rx="3"/></g>
-        <path style="fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round" d="M497 87l5 5 9-10M497 143l5 5 9-10"/><circle cx="504" cy="199" r="7.5" fill="none" stroke="#66676c" stroke-width="2"/>
-        <rect x="418" y="244" width="104" height="34" rx="17" fill="#fff"/><text x="470" y="266" text-anchor="middle" font-size="14" font-weight="700" fill="#000">Upload 2</text>
-      </svg>
+      <img src="pictures/yours.webp" width="824" height="1390" alt="" loading="lazy">
     </div>
     <div class="say">
-      <span class="tag">Coming soon</span>
+      <span class="tag">Concept</span>
       <h2>Yours first</h2>
       <p>Your conversations are stored on Hemi itself. Pick the ones you want in the Hemi app, and upload them when you like.</p>
       <p class="fine">Today your sessions are saved only in your own browser, until you delete them.</p>
     </div>
   </section>
-
-  <section class="plain" id="private">
-    <div class="plain-head"><h2>Private, and you can see it</h2></div>
-    <ul class="facts">
-      <li><b>You start it, anyone can stop it</b><span>Hemi makes a short sound when it starts, and shows red while it listens. It stops when someone says stop.</span></li>
-      <li><b>Your sound is not stored</b><span>It goes to Cloudflare to be written down, and the recording is deleted. An AI reads the words to sum them up.</span></li>
-      <li><b>Or it never leaves your device</b><span>Switch on "Keep sound on this device" and your sound is never sent.</span></li>
-    </ul>
-  </section>
+  </div>
 
   <section class="plain last" id="start">
     <h2>Say something</h2>
-    <a class="cta" href="app">Open Hemi</a>
+    <div class="ctas"><a class="cta" href="app">Start recording</a> <a class="cta cta-quiet" href="app#example">Try an example</a></div>
   </section>
 </main>
 

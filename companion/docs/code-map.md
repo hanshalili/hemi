@@ -93,7 +93,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `accessory.html` | A small page that sends old links on to Home. |
 | `hemi.svg`, `hemi-icon.png`, `hemi-touch.png` | The logo, as a tab icon and a phone home-screen icon. |
 | `film.js` | Draws the pictures of the accessory that move with the scroll on Home. |
-| `pictures/` | Those pictures, the close-ups and the drawings with sizes. All show a design, not a finished product. |
+| `pictures/` | Those pictures, the close-ups, the drawings with sizes, and the scenes on Home. All show a design, not a finished product. |
 | `hemi-card.png` | The picture shown when a link to the site is shared in a chat. |
 | `_headers` | Tells Cloudflare how long a browser may reuse a file. |
 
@@ -104,7 +104,8 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `library.js` | The conversations the page knows, saving one in this browser, and the Hand off prompt. |
 | `projects.js` | What Hemi remembers about each project, read from the saved sessions that belong to it, and how to forget it. |
 | `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
-| `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to, with the link that opens Claude with the prompt in its box. |
+| `choices.js` | What Settings offers as the AI to hand off to, with the link that opens it with the prompt in its box, and the menus for model, effort and mode, hidden until a model is connected. |
+| `example.js` | The invented talk behind "Try an example", with its finished summary, next steps and prompt. |
 | `action.js` | The link an iPhone's Action button opens, and the check that it was made in this browser. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
 | `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |

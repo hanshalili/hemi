@@ -13,19 +13,19 @@ import {
   EFFORTS,
   EFFORT_NOTE,
   MODELS,
+  MODELS_CONNECTED,
   MODES,
   MODE_NOTE,
-  NOT_CONNECTED,
   NOT_CONNECTED_YET,
   linkWith,
   openedWith,
   PARTNERS,
   partnersFor,
-  PARTNER_NOTE,
   nameOfChoice,
   readChoices,
   saveChoices,
 } from "./choices.js";
+import { exampleTalk } from "./example.js";
 import { notesAsText, workOut } from "./notes.js";
 import { backgroundFor, forgetFact, forgetProject, projectsIn, toCompare } from "./projects.js";
 import { Library, SAVED, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
@@ -193,8 +193,8 @@ function setState(state) {
   $("listen-big").setAttribute("aria-pressed", String(listening));
   const busy = state === "starting" || state === "writing";
   $("listen-big").disabled = busy;
-  $("listen-big").setAttribute("aria-label", listening ? "Stop listening" : "Listen");
-  $("listen-big").title = listening ? "Stop listening" : "Listen";
+  $("listen-big").setAttribute("aria-label", listening ? "Stop recording" : "Record");
+  $("listen-big").title = listening ? "Stop recording" : "Record";
   drawBusy();
   mic.disabled = busy;
   drawLeft();
@@ -205,7 +205,6 @@ function setState(state) {
   if (state === "idle") {
     drawSide();
     if (shown) drawWork();
-    else if (room === chat && chat.list.children.length) showRoom(chat);
   }
 }
 
@@ -380,21 +379,8 @@ function changed(conversation) {
   drawSide();
 }
 
-// The chat with Hemi itself. It is a layout for now, holds what the visitor types into it, and
-// is never kept.
-const chat = { title: "Hemi", tag: "Preview", list: element("ol", "turns") };
-function sayInRoom(to, turn) {
-  if (turn.from === "you") {
-    const item = element("li", "turn");
-    const who = element("div", "turn-who");
-    who.append(element("span", "", "You"));
-    item.append(element("div", "turn-badge", "Y"), who, element("p", "turn-text", turn.text));
-    to.list.append(item);
-    return;
-  }
-  hemiCard(to.list, "", "Hemi").append(element("p", "turn-text", turn.text));
-}
-
+// The start screen.
+const chat = { title: "Hemi", tag: "", list: element("ol", "turns") };
 function showRoom(to) {
   leave();
   shown = null;
@@ -406,8 +392,6 @@ function showRoom(to) {
   title.textContent = to.title;
   title.disabled = true;
   title.removeAttribute("title");
-  $("title-tag").textContent = to.tag;
-  $("title-tag").hidden = false;
   // The chat with Hemi needs no title of its own: the name is in the top bar.
   document.querySelector(".bar").hidden = to === chat;
   $("title-edit").hidden = true;
@@ -468,7 +452,7 @@ function drawWork(away = false) {
     return;
   }
   // Once Hemi's AI has summed the session up, that takes the place of what the rules found.
-  if (canTidy && shown.notes) return drawSummary(shown);
+  if (shown.notes && (canTidy || shown.example)) return drawSummary(shown);
   drawn = "";
   const notes = workOut(shown.turns);
   const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
@@ -560,7 +544,7 @@ function readIfTold() {
   // Claude was turned on during the recording: nobody was told that Anthropic would keep it.
   if (usesClaude() && !promise.claude) return;
   const words = conversation.turns.reduce((sum, turn) => sum + wordsOf(turn.text).length, 0);
-  if (words < FEW_WORDS) return tell("That was only a few words, so Hemi stopped at the transcript. Tap the microphone and say a little more.", true);
+  if (words < FEW_WORDS) return tell("That was only a few words, so Hemi stopped at the transcript. Record again and say a little more.", true);
   readSession(conversation);
 }
 
@@ -821,7 +805,7 @@ function drawSummary(conversation) {
     points.append(...items.map((item) => element("li", "", item)));
     return [element("h2", "", name), points];
   };
-  const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation)];
+  const work = [...(conversation.example ? [element("p", "work-note", "An invented talk, to show what you get. Nothing was recorded or sent.")] : []), ...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation)];
   if (conversation.gemma) work.push(element("p", "work-note", NOT_CLAUDE));
   if (notes.steps.length) {
     work.push(element("h2", "", "Next steps"));
@@ -841,7 +825,7 @@ function drawSummary(conversation) {
   $("work").replaceChildren(...work);
 
   const rest = [...promptPart(conversation), ...buildPart(conversation)];
-  if (!doing) {
+  if (!doing && !conversation.example) {
     const again = sumButton(conversation, "Do it again");
     again.classList.remove("button-main");
     rest.push(element("p", "work-note", `${conversation.gemma ? "Gemma" : AI()} wrote this and can get things wrong. The transcript is the record. Doing it again sends the words again.`), again);
@@ -906,13 +890,17 @@ function show(conversation) {
   stream.classList.add("has-turns");
   drawWork();
   title.textContent = conversation.title;
-  title.disabled = false;
-  title.title = "Rename this session";
+  title.disabled = Boolean(conversation.example);
+  title.title = conversation.example ? "" : "Rename this session";
   title.hidden = false;
   document.querySelector(".bar").hidden = false;
-  $("title-tag").hidden = true;
+  $("title-tag").textContent = "Example";
+  $("title-tag").hidden = !conversation.example;
   $("title-edit").hidden = true;
-  $("bar-actions").hidden = false;
+  // The example is Hemi's, not the person's: it can be read and its prompt taken along, and
+  // there is nothing to rename, change, save or delete.
+  $("bar-actions").hidden = Boolean(conversation.example);
+  app.classList.toggle("is-example", Boolean(conversation.example));
   drawSave();
   showPreview("");
   drawSide();
@@ -946,13 +934,12 @@ function drawSide() {
     return item;
   }));
   $("clear").toggleAttribute("aria-current", room === chat);
-  $("project-name").textContent = shown ? shown.title : "Session";
   $("search").hidden = all.length < 4 && !query;
   const none = $("no-conversations");
   none.hidden = found.length > 0;
   none.textContent = all.length
     ? "No session has those words."
-    : "Nothing yet. Press the microphone and your first session appears here.";
+    : "Nothing yet. Your first recording appears here.";
   // Say plainly when something listed will be forgotten, and what to do about it.
   $("not-kept").hidden = !canKeep || !all.some((conversation) => conversation !== live && conversation.turns.length && !conversation.kept);
 }
@@ -995,7 +982,8 @@ function drawTurn(conversation, turn) {
     tool("Fix this line", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4", () => fixLine(conversation, turn, item)),
     tool("Delete this line", BIN, () => deleteLine(conversation, turn, item)),
   );
-  who.append(name, time, tools);
+  name.disabled = Boolean(conversation.example);
+  who.append(name, time, ...(conversation.example ? [] : [tools]));
   item.append(element("div", "turn-badge"), who, words);
   nameTurn(item, turn);
   return item;
@@ -1084,8 +1072,8 @@ function rewrite(message) {
     if (conversation?.turns.length) due = conversation;
     else {
       tell(recorded && recorded < 3
-        ? "That was only a second or two, so there was nothing to write down. Tap the microphone, talk, then press the red button."
-        : "Hemi didn't catch any words that time. Tap the microphone and try again, a little closer to it.", true);
+        ? "That was only a second or two, so there was nothing to write down. Record again, talk, then press the red button."
+        : "Hemi didn't catch any words that time. Record again, a little closer to the microphone.", true);
     }
     return;
   }
@@ -1308,7 +1296,9 @@ $("hand-off").addEventListener("click", () => {
 // needs no tidying.
 function openHand(prompt, tidyToo = false) {
   $("hand-text").value = prompt;
-  handAgreed.checked = false;
+  // Nobody spoke in the example, so there is nobody to ask.
+  handAgreed.checked = Boolean(shown?.example);
+  handAgreed.closest("label").hidden = Boolean(shown?.example);
   $("hand-done").hidden = true;
   $("hand-tidy-row").hidden = !tidyToo;
   drawHandOff();
@@ -1539,7 +1529,6 @@ function begin(opened = null) {
   told = willRead() ? { claude: usesClaude() } : null;
   due = null;
   refused = false;
-  welcomeLine("");
   // Each recording is a session of its own, so the transcript starts empty.
   live = null;
   liveKey = null;
@@ -1582,6 +1571,7 @@ $("tap-start").addEventListener("click", () => begin());
 // How to set the Action button up, for iPhones only.
 $("action-button").hidden = !(canTidy && isIPhone(navigator.userAgent));
 $("action-button").addEventListener("click", () => {
+  $("settings").close();
   $("action-copied").textContent = "";
   $("action").showModal();
 });
@@ -1624,11 +1614,11 @@ function refreshSend() {
 }
 
 // What sending does depends on what is on screen. On the Mac, typed words are a conversation
-// to build from. Online there is no building: in a conversation they are added to it, and in
-// Hemi's chat or a project they get the answer that nothing is connected yet.
+// to build from. Online there is no building: they are added to the session on screen, and on the
+// start screen they begin one, which can then be summed up.
 function sending() {
   if (canBuild) return "build";
-  return shown ? "note" : "preview";
+  return shown ? "note" : "new";
 }
 
 // Whether Chat was pressed on the opening screen, which turns the circle into the typing box.
@@ -1638,12 +1628,14 @@ function drawComposer() {
   ask.placeholder = {
     build: "Type a conversation to build, like  Ana: what if it split the bill?",
     note: "Add a note, or paste a conversation like  Ana: what if it split the bill?",
-    preview: "Message Hemi",
+    new: "Type or paste an idea, your notes or a conversation",
   }[how];
   // Once there is something on screen to answer, the box is one slim line that says Reply,
   // with a small reminder under it in place of the project menu.
   const turns = stream.classList.contains("has-turns");
   const slim = how !== "build" && turns;
+  // Whatever leaves the start screen ends the tutorial.
+  if (shown || chatOpen || app.dataset.state !== "idle") tour(null);
   // The circle with the three buttons is on the opening screen, under every session, and is the
   // record button while Hemi listens. The typing box takes its place when Chat is pressed.
   const busy = app.dataset.state !== "idle";
@@ -1664,11 +1656,11 @@ function drawComposer() {
   // Chat was pressed and nothing has been said yet: the box stands where the circle was.
   app.classList.toggle("is-fresh", !turns && chatOpen);
   $("composer").classList.toggle("is-slim", slim);
-  $("project-button").hidden = slim;
+  $("dock-row").hidden = !slim && !MODELS_CONNECTED;
   $("dock-ai").hidden = !slim;
   ask.rows = slim ? 1 : 2;
-  if (slim) ask.placeholder = "Reply";
-  const label = { build: "Build from this conversation", note: "Add to this conversation", preview: "Send" }[how];
+  if (slim) ask.placeholder = "Add a note";
+  const label = { build: "Build from this conversation", note: "Add to this conversation", new: "Add this" }[how];
   ask.labels[0].textContent = label;
   send.setAttribute("aria-label", label);
   refreshSend();
@@ -1689,6 +1681,7 @@ $("ears-row").hidden = earsChoice.canBetterEars !== true || usesCloud();
 if (earsChoice.canBetterEars === true) {
   earsSwitch.setAttribute("aria-checked", String(earsChoice.betterEars() === true));
   earsSwitch.addEventListener("click", () => {
+    $("settings").close();
     const on = earsSwitch.getAttribute("aria-checked") !== "true";
     earsChoice.setBetterEars(on);
     earsSwitch.setAttribute("aria-checked", String(on));
@@ -1836,17 +1829,12 @@ $("composer").addEventListener("submit", (event) => {
   if (send.disabled) return;
   const how = sending();
   if (how === "build") return agreeBuild.showModal();
-  if (how === "note") {
-    // On a phone the note would land in the window that is not on screen.
-    shown.view = "words";
-    addTyped(ask.value, shown);
+  // On a phone a note would land in the window that is not on screen. After a first text comes
+  // the button that sums it up, which is in the other one.
+  const into = addTyped(ask.value, how === "note" ? shown : null);
+  if (into) {
+    into.view = how === "note" ? "words" : "work";
     drawView();
-  } else {
-    sayInRoom(room, { from: "you", text: ask.value.trim() });
-    sayInRoom(room, { from: "hemi", text: NOT_CONNECTED });
-    stream.classList.add("has-turns");
-    stream.scrollTop = stream.scrollHeight;
-    drawComposer();
   }
   ask.value = "";
   fitAsk();
@@ -1868,8 +1856,7 @@ agreeBuild.addEventListener("close", () => {
   });
 });
 
-// Back to the start screen: the face and the circle with Listen, Conversation and Chat. A new
-// session begins only when one of those is pressed, so an empty one is never opened here.
+// Back to the start screen. A new session begins only when something there is pressed, so an empty one is never opened here.
 function goToStart() {
   closeMenus();
   tuck();
@@ -1880,14 +1867,13 @@ function goToStart() {
       : "Hemi is still listening. Press the red button first.", true, true);
   }
   chatOpen = false;
-  chat.list.replaceChildren();
   showRoom(chat);
   tell("");
 }
 for (const id of ["clear", "conversations-title", "new", "plus"]) $(id).addEventListener("click", goToStart);
 
-// The menus under the typing box: the project, the model with its effort, and how freely
-// Hemi may act. They are a layout for now: nothing is connected, and each menu says so.
+// The choices. Which AI a prompt opens in is in Settings. The model with its effort, and how freely
+// Hemi may act, are menus under the typing box that stay hidden until a model is connected.
 const choices = readChoices(localStorage);
 const closers = [];
 function closeMenus() {
@@ -1943,20 +1929,17 @@ function drawChoices() {
   $("model-name").textContent = nameOfChoice(MODELS, choices.model);
   $("effort-name").textContent = nameOfChoice(EFFORTS, choices.effort);
   $("mode-name").textContent = nameOfChoice(MODES, choices.mode);
-  // Hand off opens the AI chosen here.
-  const partner = PARTNERS.find((one) => one.id === choices.partner);
-  $("partner-name").textContent = partner.name;
   $("hand-ais").replaceChildren(...openLinks(() => $("hand-text").value, takeAway));
   for (const link of $("hand-ais").children) link.classList.add("hand-go");
   drawHandOff();
 }
-function drawPartnerMenu() {
-  $("partner-menu").replaceChildren(
-    element("p", "menu-title", "Hemi works with"),
-    ...PARTNERS.map((one) => menuItem(one.name, one.about, one.id === choices.partner, () => choose("partner", one.id, drawPartnerMenu))),
-    element("p", "menu-note", PARTNER_NOTE),
-  );
-}
+$("partner").append(...PARTNERS.map((one) => new Option(one.name, one.id)));
+$("partner").value = choices.partner;
+$("partner").addEventListener("change", () => choose("partner", $("partner").value, () => shown && drawWork()));
+$("open-settings").addEventListener("click", () => {
+  tuck();
+  $("settings").showModal();
+});
 
 let effortOpen = false;
 function drawModelMenu() {
@@ -1990,75 +1973,87 @@ function drawModeMenu() {
   );
 }
 
-// Sessions: a search box, the list, and a way back to the start screen.
-let sessionSearch = "";
-function drawProjectMenu() {
-  const panel = $("project-menu");
-  const search = element("input", "field search");
-  search.type = "search";
-  search.placeholder = "Search sessions";
-  search.setAttribute("aria-label", "Search sessions");
-  search.value = sessionSearch;
-  const rows = element("div", "menu-rows");
-  const fill = () => {
-    const wanted = sessionSearch.trim().toLowerCase();
-    const found = [...library.conversations]
-      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-      .filter((conversation) => conversation.title.toLowerCase().includes(wanted));
-    rows.replaceChildren(...found.map((conversation) => {
-      const open = element("button", "menu-item");
-      open.type = "button";
-      open.append(icon("M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"), element("b", "", conversation.title));
-      if (conversation === shown) open.setAttribute("aria-current", "true");
-      open.addEventListener("click", () => {
-        closeMenus();
-        show(conversation);
-      });
-      return open;
-    }));
-    if (!found.length) rows.append(element("p", "menu-note", wanted ? "No session has that name." : "No sessions yet."));
-  };
-  search.addEventListener("input", () => {
-    sessionSearch = search.value;
-    fill();
-  });
-  fill();
-  const fresh = element("button", "menu-item");
-  fresh.type = "button";
-  fresh.append(icon("M12 5v14M5 12h14"), element("b", "", "New session"));
-  fresh.addEventListener("click", goToStart);
-  panel.replaceChildren(search, rows, element("hr"), fresh);
-}
-makeMenu($("project-button"), $("project-menu"), drawProjectMenu);
+for (const id of ["model-button", "mode-button"]) $(id).hidden = !MODELS_CONNECTED;
 makeMenu($("model-button"), $("model-menu"), drawModelMenu);
-makeMenu($("partner-button"), $("partner-menu"), drawPartnerMenu);
 makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
 drawChoices();
 
-// The opening screen is one circle with three round buttons in it. Listen and Conversation
-// sit where the face's eyes are, as on the accessory, and Chat sits under them.
+// The opening screen is one circle with three round buttons in it. Record and Talk with Hemi sit
+// where the face's eyes are, as on the accessory, and Type sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
-// The line under the face is empty until there is something to say.
-function welcomeLine(text) {
-  $("welcome-line").textContent = text;
-}
-// Conversation mode is not connected. Hans asked for no message box, so the line under the
-// face says so for a moment and then goes. Under a session the usual notice says it.
+// The line under the face is empty until there is something to say. Talking with Hemi is not
+// connected, so pressing its button says so for a moment. Hans asked for no message box there.
 let soonTimer;
-function notConnected() {
-  if (shown) return tell("Conversation is coming soon.", true, true);
-  welcomeLine("Conversation is coming soon.");
-  ask.placeholder = "Conversation is coming soon.";
+$("talk-big").addEventListener("click", () => {
+  const soon = "Talking with Hemi is coming soon.";
+  if (shown) return tell(soon, true, true);
+  tour(null);
+  $("welcome-line").textContent = soon;
   clearTimeout(soonTimer);
-  soonTimer = setTimeout(() => {
-    welcomeLine("");
-    drawComposer();
-  }, 2400);
-}
-$("talk-big").addEventListener("click", notConnected);
-$("talk").addEventListener("click", notConnected);
+  soonTimer = setTimeout(() => { $("welcome-line").textContent = ""; }, 2400);
+});
 
-// Chat turns the circle into the typing box, and putting the empty box away turns it back.
+// The tutorial: one hello and one step for each button. It opens by itself the first time a device
+// opens Hemi and again from Settings, and pressing one of the real buttons ends it.
+const TOUR = [
+  { title: "What’s on your mind?", text: "Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.", next: "Show me how", example: true },
+  { button: "listen-big", title: "Press to record", text: "Then just talk. Press the red button when you are done, and Hemi does the rest.", next: "Next" },
+  { button: "chat-big", title: "Or type it", text: "Type or paste an idea, your notes or a conversation.", next: "Next" },
+  { button: "talk-big", title: "Talk with Hemi", text: "Coming soon. For now this button only holds its place.", next: "Got it", example: true },
+];
+const TOURED = "hemi.tour";
+function toured() {
+  try { return localStorage.getItem(TOURED) !== null; } catch { return false; }
+}
+function tour(at) {
+  const step = TOUR[at];
+  const was = app.classList.contains("is-tour");
+  if (!step && !was) return;
+  const face = $("welcome").querySelector(".face");
+  const from = face.getBoundingClientRect();
+  app.classList.toggle("is-tour", Boolean(step));
+  $("tour").hidden = !step;
+  $("tour").classList.toggle("is-first", !was);
+  for (const { button } of TOUR) if (button) $(button).classList.toggle("is-now", button === step?.button);
+  if (!step) {
+    $("tour").replaceChildren();
+    glide(face, from);
+    try { localStorage.setItem(TOURED, "seen"); } catch { /* Shown again next time. */ }
+    return;
+  }
+  const press = (label, className, act) => {
+    const button = element("button", className, label);
+    button.type = "button";
+    button.addEventListener("click", act);
+    return button;
+  };
+  const go = element("div", "tour-go");
+  const next = press(step.next, "button button-main", () => tour(at + 1 < TOUR.length ? at + 1 : null));
+  go.append(next);
+  if (step.example) go.append(press("Try an example", "button", () => show(exampleTalk())));
+  const end = element("div", "tour-end");
+  end.append(element("span", "", `${at + 1} of ${TOUR.length}`));
+  if (at + 1 < TOUR.length) end.append(press("Skip", "link", () => tour(null)));
+  $("tour").replaceChildren(element("h2", "", step.title), element("p", "", step.text), go, end);
+  // The face moves with the words, and never jumps.
+  glide(face, from);
+  if (was) next.focus({ preventScroll: true });
+}
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !document.querySelector("dialog[open]")) tour(null);
+});
+$("show-tour").addEventListener("click", () => {
+  $("settings").close();
+  goToStart();
+  if (app.dataset.state === "idle") tour(0);
+});
+
+$("chat-big").addEventListener("click", () => {
+  // The example is not the person's, so what they type begins a session of their own.
+  if (shown?.example) goToStart();
+  openChat(true);
+});
+// Typing turns the circle into the typing box, and putting the empty box away turns it back.
 // Both carry the same view-transition name, so the browser draws one shape changing into
 // the other. Without that feature, or with reduced motion, the change is immediate.
 function openChat(open) {
@@ -2069,7 +2064,6 @@ function openChat(open) {
     if (open) ask.focus();
   });
 }
-$("chat-big").addEventListener("click", () => openChat(true));
 function putAway() {
   if (chatOpen && !ask.value && (shown || app.classList.contains("is-fresh"))) openChat(false);
 }
@@ -2123,6 +2117,7 @@ function drawClaude() {
   drawWork();
 }
 claudeSwitch.addEventListener("click", () => {
+  $("settings").close();
   forgetCode();
   drawClaude();
   tell("Gemma writes the summaries and prompts again. To use Claude, open the app with ?claude at the end of its address.", true);
@@ -2144,6 +2139,11 @@ $("claude-form").addEventListener("submit", async (event) => {
 show(null);
 drawClaude();
 
+// Home's "Try an example" opens the example.
+if (location.hash === "#example") {
+  history.replaceState(null, "", location.pathname);
+  show(exampleTalk());
+}
 // The front page can also link straight to the voices Hemi knows, with app#voices.
 if (location.hash === "#voices" && !voices.hidden) {
   history.replaceState(null, "", location.pathname);
@@ -2161,3 +2161,4 @@ hemi.connect(receive, () => {
   tell("This page lost touch with Hemi. Open Hemi again, then reload this page.");
 });
 if (listenCode !== null) beginFromLink(listenCode);
+else if (!shown && !toured()) tour(0);

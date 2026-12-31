@@ -225,6 +225,31 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
 }
 .welcome-line { min-height: 2.2rem; font-size: clamp(1.1rem, 3vw, 1.4rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
+/* The first time a device opens Hemi, a few short steps stand under a smaller face. The circle keeps
+   its place, and the button a step is about lights up while the others go dim. */
+.tour { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; max-width: 25rem; }
+.tour h2 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); line-height: 1.12; letter-spacing: -0.025em; text-wrap: balance; }
+.tour p { font-size: 1.05rem; line-height: 1.45; color: var(--soft); text-wrap: balance; }
+.tour-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.5rem; }
+.tour-end { display: flex; align-items: center; gap: 1rem; min-height: 1.8rem; font-size: 0.9rem; color: var(--soft); }
+.tour-end .link { padding: 0.3rem; color: var(--soft); }
+.is-tour .welcome-line { display: none; }
+.is-tour .welcome .center-face { width: min(5.5rem, 13svh); height: min(5.5rem, 13svh); }
+@media (max-height: 600px) { .is-tour .welcome .center-face { width: 3.5rem; height: 3.5rem; } .is-tour .welcome { gap: 0.5rem; } }
+.is-tour .welcome { justify-content: center; padding-top: 0; gap: 0.9rem; }
+.is-tour .orb-button { opacity: 0.28; }
+.is-tour .orb-button.is-now { opacity: 1; background: var(--ink); color: var(--paper); border-color: var(--ink); box-shadow: 0 0 0 0.3rem #000, 0 0 0 0.42rem var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .tour > h2, .tour > p, .tour-go { animation: rise 0.45s cubic-bezier(0.3, 0, 0.1, 1) backwards; }
+  .tour > p { animation-delay: 0.05s; }
+  .tour-go { animation-delay: 0.1s; }
+  /* The first words wait until the face has moved out of their way. */
+  .tour.is-first > h2 { animation-delay: 0.3s; }
+  .tour.is-first > p { animation-delay: 0.35s; }
+  .tour.is-first > .tour-go { animation-delay: 0.4s; }
+  .tour.is-first > .tour-end { animation: come-in 0.45s 0.45s ease-out backwards; }
+  .is-tour .orb-button { transition: opacity 0.35s ease, background 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease; }
+}
 /* A length the browser can move smoothly from one size to another. */
 @property --orb { syntax: "<length>"; inherits: true; initial-value: 192px; }
 /* Where the typing box will be: one circle, drawn like Hemi's face, with three round buttons in it.
@@ -256,19 +281,12 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .orb-chat { left: 50%; top: 71%; }
 /* The microphone's body is solid, so the symbol reads at a glance at any size. */
 .mic-body { fill: currentColor; }
-/* Until Chat is pressed there is no typing box: under the circle is the project, and lower
-   still the model and how Hemi acts. */
-.is-home .composer, .is-home .dock-ai, .is-home .dock-gap { display: none; }
-.is-home .dock-row { flex-wrap: wrap; justify-content: center; row-gap: 0.4rem; padding-bottom: 0.5rem; }
-.is-home #project-button { flex-basis: 100%; justify-content: center; }
-.is-home #project-button:hover, .is-home #project-button[aria-expanded="true"] { background: none; text-decoration: underline; }
-.is-home .menu, .is-home .menu-right { left: 50%; right: auto; translate: -50% 0; }
-.is-home .dock-note { display: none; }
+.is-home .composer, .is-home .dock-note { display: none; }
 .cloud-line { text-align: center; font-size: 0.8rem; color: var(--soft); }
 /* The circle and the typing box stand in the same place, and share a view-transition name so
    that one turns into the other. */
 .orb, .composer { view-transition-name: chat-box; }
-.orb, .is-orb .composer, .is-orb .dock-note, .is-orb:not(.is-home) .dock-row, .is-hearing .dock-row { display: none; }
+.orb, .is-orb .composer, .is-orb .dock-note, .is-orb .dock-row { display: none; }
 .is-orb .orb { display: block; }
 .dock > .orb { width: var(--orb); margin-bottom: 0.4rem; }
 .is-split .cloud-line { padding-bottom: 0.2rem; }
@@ -505,6 +523,13 @@ button.turn-name:hover { background: var(--hover); }
 .ask-everyone p { margin-top: 0.5rem; color: var(--soft); }
 .ask-everyone .field { margin-top: 0.9rem; }
 /* A long text scrolls between its heading and its button, which stay in sight. */
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0 0.4rem; padding: 0 0.5rem; }
+.setting b, .setting small { display: block; }
+.setting b { font-size: 0.95rem; font-weight: 600; }
+.setting small { color: var(--soft); font-size: 0.82rem; }
+#settings .switch, #settings .side-action { width: 100%; padding: 0.6rem 0.5rem; font-size: 0.95rem; }
+#settings .switch { flex-direction: row-reverse; justify-content: space-between; }
+#settings .side-foot { padding-inline: 0.5rem; margin-top: 0; font-size: 0.82rem; }
 #privacy[open] { display: flex; }
 #privacy { max-height: calc(100% - 2rem); overflow: hidden; }
 #privacy form { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -612,6 +637,7 @@ a.button { color: inherit; text-decoration: none; }
   .is-split .stream > *, .is-split .divide, .work > *, .now > p { animation: come-in 0.45s ease-out; }
 }
 @keyframes come-in { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; translate: 0 0.6rem; } }
 
 /* Hemi in its own window. Listening, it looks at you, rings spread from it and its eyes open
    wider with the sound. Thinking, its eyes wander and a light goes round it. */
@@ -727,6 +753,9 @@ a.button-main, a.button-main:visited { color: var(--paper); }
   .is-orb .orb { --orb: min(11rem, 44svh); }
   .is-orb .welcome { justify-content: center; padding-top: 0; gap: 0.6rem; }
   .is-orb .welcome .center-face { width: 44svh; height: 44svh; }
+  .is-tour .welcome .center-face { display: none; }
+  .is-tour .welcome { gap: 0.3rem; }
+  .tour { gap: 0.35rem; }
   .now { min-height: 0; }
   .now-face { width: 34svh; height: 34svh; }
 }

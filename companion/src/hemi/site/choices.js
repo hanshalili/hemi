@@ -1,12 +1,10 @@
-// What the menus under the typing box offer: which model, how much effort, and how freely
-// Hemi may act. Nothing here is connected to a model yet. The names are kept in this one file
+// Which AI a prompt can go to, and two menus that wait: which model with how much effort, and how
+// freely Hemi may act. No model of Hemi's own is connected, so those two stay off the page until
+// MODELS_CONNECTED is true: Hans asked on 2026-12-31 to hide what is not finished. The names are kept in this one file
 // so they are easy to change; Hans picked Greek gods: one most powerful and three with a job each.
+export const MODELS_CONNECTED = false;
 export const NOT_CONNECTED_YET =
   "No model is connected yet. Hemi remembers your choice on this device for when one is.";
-
-// Hemi's one answer to a typed message, until its chat is connected.
-export const NOT_CONNECTED =
-  "I can't answer yet. Talking to me here is a preview of how Hemi will work, and nothing is connected yet. Listening works today: press Listen, or the microphone symbol in the typing box.";
 
 export const MODELS = [
   { id: "zeus", name: "Zeus", about: "The most powerful, for the hardest problems" },
@@ -34,8 +32,6 @@ export const MODES = [
 // The AI Hemi works with. Hemi is the one in the middle: it listens, gets the words right,
 // writes the prompt and hands it to an AI the person already uses. Nothing is signed in:
 // the choice only sets where Hand off opens, and the person pastes the prompt there.
-export const PARTNER_NOTE =
-  "Hemi listens and writes the prompt, then hands it to the AI you use. No account is connected: Hand off copies the prompt and opens the one you pick.";
 export const PARTNERS = [
   { id: "claude", name: "Claude", about: "Anthropic", href: "https://claude.ai/new", fill: "https://claude.ai/new?q=" },
   { id: "claude-code", name: "Claude Code", about: "Anthropic, for building software", href: "https://claude.ai/code", fill: "https://claude.ai/code?prompt=" },
