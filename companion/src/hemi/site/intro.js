@@ -72,13 +72,14 @@ if (!still) {
   }
 }
 
-// "Open Hemi" stays in reach once the first one has scrolled away, until the last one shows.
+// While no "Open Hemi" button is in sight, the App link in the bar lights up instead. Nothing
+// floats over the page, so nothing can cover it.
 if ("IntersectionObserver" in window) {
-  const dock = document.querySelector(".dock");
-  const others = new Map();
+  const app = document.querySelector('.topbar-links a[href="app"]');
+  const buttons = new Map();
   const watcher = new IntersectionObserver((seen) => {
-    for (const entry of seen) others.set(entry.target, entry.isIntersecting);
-    dock.classList.toggle("is-shown", ![...others.values()].some(Boolean));
+    for (const entry of seen) buttons.set(entry.target, entry.isIntersecting);
+    app.classList.toggle("is-calling", ![...buttons.values()].some(Boolean));
   });
   for (const button of document.querySelectorAll("main .cta")) watcher.observe(button);
 }

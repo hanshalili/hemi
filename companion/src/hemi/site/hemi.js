@@ -72,8 +72,8 @@ const hemi = window.hemiDemo ?? (online ? (await import("./browser.js")).transpo
 // The links at the top lead to the page that introduces Hemi. On the Mac there is no such
 // page, so they are hidden there.
 $("site-links").hidden = !online || Boolean(window.hemiDemo);
-// After a pick in the sidebar on a phone, the sidebar slides away again.
-const narrow = window.matchMedia("(max-width: 760px)");
+// After a pick in the sidebar on a phone or an upright tablet, the sidebar slides away again.
+const narrow = window.matchMedia("(max-width: 900px)");
 function tuck() {
   if (!narrow.matches) return;
   app.dataset.side = "closed";
@@ -1450,13 +1450,17 @@ function drawKeeping() {
     : "Sessions are forgotten when you close this page.");
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
   if (canKeep && !$("voices").hidden) about.push("A voice added under Voices stays on this device until you delete it.");
-  $("side-foot").textContent = about.join(" ");
+  $("side-foot").replaceChildren(...about.map((one) => element("p", "", one)));
   $("dock-note").textContent = canBuild ? "What Hemi hears stays on this device."
     : canTidy ? "What you type stays on this device until you press Sum up or Tidy."
       : "What you type stays on this device.";
 }
 
-$("open-privacy").addEventListener("click", () => $("privacy").showModal());
+$("open-privacy").addEventListener("click", () => {
+  $("privacy").showModal();
+  // The browser scrolls to the button it focuses, which is under the text.
+  $("privacy").scrollTop = 0;
+});
 deviceSwitch.addEventListener("click", async () => {
   if (app.dataset.state && app.dataset.state !== "idle") return tell("Stop listening first, then change this.");
   if (usesCloud()) {
@@ -2095,7 +2099,7 @@ async function openVoices(speaker) {
 voices.addEventListener("click", () => openVoices());
 
 // The face in the top bar opens and closes the sidebar. On a wide screen the sidebar starts
-// open beside the chat. On a phone it starts closed and slides over the chat.
+// open beside the chat. Up to 900 pixels wide it starts closed and slides over the chat.
 function setSide(open) {
   app.dataset.side = open ? "open" : "closed";
   $("open-side").setAttribute("aria-expanded", String(open));
