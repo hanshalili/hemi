@@ -55,7 +55,12 @@ function lengthFor(spoken) {
 
 const answer = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
-const flat = (text, most) => String(text ?? "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
+export const flat = (text, most) => String(text ?? "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
+
+// Added to a task when the words are a chat that was typed with Hemi and not a recording.
+export const TYPED = `
+
+This time nothing was recorded: it is a chat the person typed with Hemi, an AI. Lines from "You" are the person. Lines from "Hemi" are the AI's questions and suggestions, and are there only to show what the person's answers mean. What counts is what the person wrote or agreed to. A suggestion of Hemi's that the person did not take up is left out. Never mention Hemi or the chat. A line that asks Hemi to sum up or to write the prompt is not part of what they want.`;
 
 // The lines as the page sent them, cleaned: [{ who, text }]. An empty "who" is a voice Hemi
 // could not name. Returns null when the request is not lines of speech.
@@ -91,7 +96,7 @@ const BACKGROUND = `This talk is about a project they talked about before. What 
 
 // What is sent to the model. `kind` is what the summary said this talk was (kinds.js). Without
 // one the prompt is written as for something to build when that fits, and as a plain request if not.
-export function ask(lines, kind = "", background = null) {
+export function ask(lines, kind = "", background = null, typed = false) {
   const spoken = lines.reduce((sum, line) => sum + wordsIn(line.text), 0);
   const { write: how, example } = KINDS[kindOf(kind)] ?? { write: PLAIN };
   const task = TASK.replace("{KIND}", () => how)
@@ -101,7 +106,7 @@ export function ask(lines, kind = "", background = null) {
   const recording = lines.map((line) => `${line.who || "Someone"}: ${line.text}`).join("\n");
   const known = background ? `<project_so_far>\n${background.name}${background.goal ? `: ${background.goal}` : ""}\n${background.facts.map((fact) => `- ${fact}`).join("\n")}\n</project_so_far>\n` : "";
   return [
-    { role: "system", content: task.replace(/\n{3,}/g, "\n\n") },
+    { role: "system", content: task.replace(/\n{3,}/g, "\n\n") + (typed ? TYPED : "") },
     { role: "user", content: `${known}<recording>\n${recording}\n</recording>` },
   ];
 }
@@ -190,6 +195,6 @@ export async function prompt(request, env, budget) {
 
   const background = backgroundOf(body.background);
   const known = background ? [...lines, ...saidEarlier(background).map((text) => ({ who: "", text }))] : lines;
-  const wrote = await write({ kind: "prompt", messages: ask(lines, body.kind, background), maxOut: MAX_OUT, read: (text) => promptFrom(text, known), request, env, budget });
+  const wrote = await write({ kind: "prompt", messages: ask(lines, body.kind, background, body.typed === true), maxOut: MAX_OUT, read: (text) => promptFrom(text, known), request, env, budget });
   return wrote.found ? answer({ prompt: wrote.found, by: wrote.by }) : answer({ problem: wrote.problem }, wrote.status);
 }

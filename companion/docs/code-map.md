@@ -106,6 +106,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
 | `choices.js` | What Settings offers as the AI to hand off to, with the link that opens it with the prompt in its box, and the menus for model, effort and mode, hidden until a model is connected. |
 | `example.js` | The invented talk behind "Try an example", with its finished summary, next steps and prompt. |
+| `chat.js` | The written chat: what goes along with a question, which parts of a long session are close to it, and changing the summary, steps or prompt with a way back. |
 | `feel.js` | How the app answers a press or a finger: a button that swells when a copy worked, windows that grow from where they were opened, and the phone sidebar a finger can push away. |
 | `action.js` | The link an iPhone's Action button opens, and the check that it was made in this browser. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
@@ -132,6 +133,7 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | --- | --- |
 | `worker.js` | The front door: sends each `/api/` address to its file and gives it the day's budget. |
 | `budget.js` | The hard stop. Counts the AI work done today and refuses more once the free daily amount is used. |
+| `chat.js` | `/api/chat`: one answer from Hemi, about a new idea or about a session. Checks what the answer may change. |
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
@@ -165,6 +167,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
 | `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
+| `chat.test.mjs`, `test_chat.py` | The written chat: its share of the day, what an answer may change, putting a change back, and what is sent and saved. |
 | `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
 | `action.test.mjs`, `test_action.py` | That only a link made in this browser starts Hemi without a tap. The Python file runs the JavaScript one. |
 | `projects.test.mjs`, `test_projects.py` | What Hemi remembers about a project, how it is forgotten, and that Hemi is only sure of a project when the words say so. The Python file runs the JavaScript one. |

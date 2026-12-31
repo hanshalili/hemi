@@ -94,7 +94,7 @@
     </header>
 
     <div class="views" id="views" role="group" aria-label="What to show" hidden>
-      <button type="button" data-view="words" aria-pressed="true">Transcript</button><button type="button" data-view="work" aria-pressed="false">Summary</button>
+      <button type="button" data-view="words" aria-pressed="true">Transcript</button><button type="button" data-view="work" aria-pressed="false">Summary</button><button type="button" data-view="chat" aria-pressed="false" hidden>Chat</button>
     </div>
     <div class="split" id="split">
     <section class="stream" id="stream" aria-label="What Hemi heard" aria-live="polite">
@@ -116,8 +116,12 @@
         <div class="now-face" id="now-face"><svg class="face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><g class="face-eyes"><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></g></svg></div>
         <p class="now-title" id="now-title" role="status"></p>
       </section>
+      <div class="views" id="pane-views" role="group" aria-label="What Hemi shows" hidden>
+        <button type="button" data-view="work" aria-pressed="true">Summary</button><button type="button" data-view="chat" aria-pressed="false">Chat</button>
+      </div>
       <section class="work" id="work"></section>
       <section class="work" id="sketch"></section>
+      <section class="chat-pane" id="chat-pane" aria-label="Chat with Hemi" hidden><ol class="turns" id="talk-list" role="log"></ol></section>
     </aside>
     </div>
 
@@ -135,7 +139,7 @@
         <button class="orb-button orb-talk" id="talk-big" type="button" aria-label="Talk with Hemi, coming soon" title="Talk with Hemi, coming soon">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5v3M8 7.5v9M12 4v16M16 8v8M20 10.5v3"/></svg>
         </button>
-        <button class="orb-button orb-chat" id="chat-big" type="button" aria-label="Type" title="Type">
+        <button class="orb-button orb-chat" id="chat-big" type="button" aria-label="Chat with Hemi" title="Chat with Hemi">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a4 4 0 0 1 4 4v3a4 4 0 0 1-4 4h-4l-3.5 3v-3H8a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4zM9 9.3h6M9 12h3.5"/></svg>
         </button>
       </div>

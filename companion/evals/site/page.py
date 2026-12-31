@@ -130,7 +130,7 @@ def check_tour(page: Page, shot: Callable[[str], None]) -> None:
     )
     page.reload()
     steps = (None, "#listen-big", "#chat-big", "#talk-big")
-    titles = ("on your mind?", "Press to record", "Or type it", "Talk with Hemi")
+    titles = ("on your mind?", "Press to record", "Or chat with Hemi", "Talk with Hemi")
     for number, (target, words) in enumerate(zip(steps, titles, strict=True), start=1):
         expect(page.locator("#tour h2")).to_contain_text(words)
         expect(page.locator("#tour")).to_contain_text(f"{number} of 4")
@@ -362,11 +362,12 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     page.mouse.click(700, 120)
     expect(page.locator("#orb")).to_be_visible()
-    # What is typed begins a session that can be summed up. Nothing is sent before that press.
+    # A pasted conversation begins a session that can be summed up. Nothing is sent before that
+    # press. Anything else that is typed is a message to Hemi: see check_chat.
     page.click("#chat-big")
-    page.fill("#ask", "A map of the garden with a name on every plot")
-    page.press("#ask", "Enter")
-    expect(page.locator("#turns-home .turn")).to_have_count(1)
+    page.fill("#ask", "Ana: A map of the garden\nBen: With a name on every plot")
+    page.evaluate("document.getElementById('composer').requestSubmit()")
+    expect(page.locator("#turns-home .turn")).to_have_count(2)
     expect(page.locator("#sum-up")).to_have_text("Sum up")
     assert not summed
     page.click("#sum-up")
@@ -376,7 +377,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#mic")).to_have_attribute("aria-label", "Start listening")
     expect(page.locator("#mic-label")).to_be_hidden()
     # Under a session the box is one slim line.
-    expect(page.locator("#ask")).to_have_attribute("placeholder", "Add a note")
+    expect(page.locator("#ask")).to_have_attribute("placeholder", "Ask about this, or change it")
     expect(page.locator("#dock-ai")).to_be_visible()
     assert page.locator("#composer").bounding_box()["height"] < 60
     # Which AI prompts can go to, besides Claude and ChatGPT, is in Settings.
@@ -716,12 +717,12 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#conversations li > button >> nth=0")
     expect(page.locator(".turn-text")).to_have_text("names first then it goes round in order")
 
-    # A typed note is added to the open conversation, once Type has turned the circle
-    # under it into the typing box.
+    # Pasted lines with names join the open session, once the circle under it has turned into the
+    # typing box.
     expect(page.locator("#composer")).to_be_hidden()
     page.click("#chat-big")
-    page.fill("#ask", "Wren: and you add the team by name")
-    page.press("#ask", "Enter")
+    page.fill("#ask", "Wren: and you add the team by name\nEli: yes")
+    page.evaluate("document.getElementById('composer').requestSubmit()")
     expect(page.locator(".turn >> nth=1").locator(".turn-name")).to_have_text("Wren")
 
     # Deleting a line, and deleting the session, both remove the words from the device.
@@ -729,7 +730,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     first.hover()
     first.get_by_label("Delete this line").click()
     page.click("#confirm-yes")
-    expect(page.locator(".turn")).to_have_count(1)
+    expect(page.locator(".turn")).to_have_count(2)
     assert "names first" not in page.evaluate("localStorage.getItem('hemi.conversations')")
     page.click("#delete")
     page.click("#confirm-yes")
@@ -939,6 +940,145 @@ def check_claude(page: Page, address: str) -> None:
     expect(page.locator("#claude-row")).to_be_hidden()
     expect(page.locator("#hand-tidy-note")).not_to_contain_text("Anthropic")
     assert page.evaluate("localStorage.getItem('hemi.owner')") is None
+
+
+def check_chat(page: Page, address: str, shot: Callable[[str], None] = lambda name: None) -> None:
+    """Hemi answers in writing: about something new, and about a session that was recorded."""
+    phone = page.viewport_size is not None and page.viewport_size["width"] < 760
+    sent: list[dict[str, Any]] = []
+    replies: list[tuple[int, dict[str, Any]]] = []
+    plain = {"lines": [], "change": None, "make": False, "by": "gemma"}
+    held: list[Route] = []
+
+    def reply(route: Route) -> None:
+        sent.append(route.request.post_data_json)
+        if not replies:
+            held.append(route)
+            return
+        status, body = replies.pop(0)
+        route.fulfill(status=status, json={**plain, **body})
+
+    page.route("**/api/chat", reply)
+    page.route("**/api/sum", lambda route: route.fulfill(json={"notes": SUMMARY}))
+    page.route("**/api/prompt", lambda route: route.fulfill(json={"prompt": "Build a rota."}))
+    page.route("**/api/build", lambda route: route.fulfill(json={"page": FIRST_VERSION}))
+
+    def ask(text: str) -> None:
+        page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+        page.fill("#ask", text)
+        page.press("#ask", "Enter")
+
+    # Something new, from the circle. The message shows at once, and Hemi is seen thinking.
+    page.goto(address + "app.html")
+    page.click("#chat-big")
+    ask("I want an app that says whose turn it is to cook")
+    expect(page.locator(".message.is-you")).to_have_count(1)
+    expect(page.locator(".is-thinking .busy-word")).not_to_be_empty()
+    expect(page.locator("#send")).to_be_hidden()
+    shot("7-chat-thinking")
+    assert sent[0] == {"message": "I want an app that says whose turn it is to cook", "said": []}
+    held.pop().fulfill(json={**plain, "say": "Nice. Who lives with you?"})
+    expect(page.locator(".message.is-hemi")).to_contain_text("Who lives with you?")
+    expect(page.locator(".is-thinking")).to_have_count(0)
+    # The box stays under the chat, and says where the words go.
+    expect(page.locator("#composer")).to_be_visible()
+    expect(page.locator("#dock-ai")).to_have_text("An AI reads this chat. It can make mistakes.")
+    expect(page.locator("#save")).to_be_hidden()
+    # It is in Sessions, saved like a recording.
+    expect(page.locator("#conversations li")).to_have_count(1)
+    assert "Who lives with you?" in page.evaluate("localStorage.getItem('hemi.conversations')")
+    # When the day's share is used up, the message stays and can be sent again.
+    replies.append((429, {"problem": "used-up"}))
+    ask("Ana and Ben")
+    expect(page.locator(".chat-next")).to_contain_text("used up. It starts again at")
+    replies.append((200, {"say": "Got it: a cooking rota for three."}))
+    page.click("text=Try again")
+    expect(page.locator(".message.is-hemi")).to_have_count(2)
+    expect(page.locator(".message.is-you")).to_have_count(2)
+    assert [one["by"] for one in sent[2]["said"]] == ["you", "hemi"], sent[2]
+    shot("7-chat")
+    # Asking for the prompt, or the button, makes the same results as a recording.
+    replies.append((200, {"say": "On it.", "make": True}))
+    ask("Write the prompt")
+    expect(page.locator(".prompt-full")).to_contain_text("Build a rota.")
+    expect(page.locator("#work")).to_contain_text(SUMMARY["summary"])
+    shot("7-chat-results")
+    if phone:
+        page.click("#views >> text=Chat")
+    expect(page.locator("#composer")).to_be_visible()
+    # An answer can change the results, and one press puts them back.
+    replies.append((200, {"say": "Shorter now.", "change": {"summary": "A cooking rota."}}))
+    ask("Shorter summary please")
+    expect(page.locator(".change")).to_contain_text("Summary changed")
+    if not phone:
+        expect(page.locator("#work .work-about")).to_have_text("A cooking rota.")
+    page.click(".change >> text=Undo")
+    expect(page.locator(".change")).to_contain_text("put back")
+    if phone:
+        page.click("#views >> text=Summary")
+    expect(page.locator("#work .work-about")).to_have_text(SUMMARY["summary"])
+    page.reload()
+    page.click("#open-side") if phone else None
+    page.click("#conversations li > button")
+    if phone:
+        page.click("#views >> text=Chat")
+    expect(page.locator(".message")).to_have_count(8)
+    expect(page.locator(".change")).to_contain_text("put back")
+    page.click("#delete")
+    page.click("#confirm-yes")
+
+    # Inside a recorded session. Nothing of it is sent before a question.
+    sent.clear()
+    start(page)
+    page.evaluate("hear('k', 1, 'the paint costs forty dollars')")
+    page.evaluate("hear('k', 2, 'and we start on Saturday')")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#listen-big")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#sum-up") if not phone else (
+        page.click("#views >> text=Summary"),
+        page.click("#sum-up"),
+    )
+    expect(page.locator(".prompt-full")).to_be_visible()
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#chat-big")
+    expect(page.locator(".chat-start")).to_contain_text("Ask me anything about this session")
+    expect(page.locator("#ask")).to_be_focused()
+    shot("8-session-chat")
+    assert not sent
+    replies.append((200, {"say": "Forty dollars.", "lines": [0]}))
+    ask("How much is the paint?")
+    expect(page.locator(".source")).to_contain_text("the paint costs forty dollars")
+    assert [turn["text"] for turn in sent[0]["turns"]][1] == "and we start on Saturday", sent
+    assert sent[0]["notes"]["prompt"] == "Build a rota.", sent
+    shot("8-session-answer")
+    page.click(".source")
+    expect(page.locator("#stream .turn.is-found")).to_contain_text("forty dollars")
+    if phone:
+        expect(page.locator("#orb")).to_be_visible()
+        page.click("#views >> text=Chat")
+    replies.append((200, {"say": "Done.", "change": {"prompt": "Paint the hall."}}))
+    ask("Make the prompt shorter")
+    expect(page.locator(".change")).to_contain_text("Your prompt changed")
+    shot("8-session-change")
+    page.click(".change >> text=Show it")
+    expect(page.locator(".prompt-full")).to_contain_text("Paint the hall.")
+    expect(page.locator(".prompt-full")).to_contain_text("the paint costs forty dollars")
+    # What is typed can still join the transcript.
+    page.click(f"{'#views' if phone else '#pane-views'} >> text=Chat")
+    page.click(".add-note >> nth=0")
+    expect(page.locator("#stream .turn")).to_have_count(3)
+    # The chat is saved with its session.
+    page.reload()
+    page.click("#open-side") if phone else None
+    page.click("#conversations li > button")
+    page.click(f"{'#views' if phone else '#pane-views'} >> text=Chat")
+    expect(page.locator(".message")).to_have_count(4)
+    # The example is not the person's, so it has no chat.
+    page.goto(address)
+    page.goto(address + "app.html#example")
+    expect(page.locator("#pane-views")).to_be_hidden()
+    expect(page.locator("#views button:visible", has_text="Chat")).to_have_count(0)
 
 
 def check_projects(page: Page, address: str) -> None:
@@ -1348,6 +1488,14 @@ def main() -> None:
             page = context.new_page()
             page.set_default_timeout(5000)
             check_recording(page, address, shots / name if shots else None)
+            context.close()
+            print(f"{name}: all checks passed")
+        for name, size in {"chat": (1280, 800), "chat-phone": (393, 760)}.items():
+            context = browser.new_context(viewport={"width": size[0], "height": size[1]})
+            context.add_init_script(SEEN + STAND_IN)
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            check_chat(page, address)
             context.close()
             print(f"{name}: all checks passed")
         context = browser.new_context()

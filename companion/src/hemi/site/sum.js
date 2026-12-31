@@ -5,7 +5,7 @@
 // put together here, on the device, from that summary and the words that were really said.
 import { ownerHeaders } from "./claude.js";
 import { readNotes } from "./library.js";
-import { wordsSaid } from "./tidy.js";
+import { toRead, wordsSaid } from "./tidy.js";
 
 const PROBLEMS = {
   "used-up": "Hemi's free AI is used up for today. It starts again at midnight UTC. Your session is still here.",
@@ -24,11 +24,11 @@ export async function sumUp(conversation, ask = fetch, projects = []) {
     const response = await ask("/api/sum", {
       method: "POST",
       headers: { "content-type": "application/json", ...ownerHeaders() },
-      body: JSON.stringify({ turns, ...(projects.length ? { projects } : {}) }),
+      body: JSON.stringify({ ...(conversation.talk ? toRead(conversation) : { turns }), ...(projects.length ? { projects } : {}) }),
     });
     const body = await response.json().catch(() => ({}));
     const notes = response.ok ? readNotes(body.notes) : null;
-    return notes ? { notes, by: body.by, continues: projects[body.notes.continues?.at] ? body.notes.continues : null, clean: () => cleanUp(sent, body.notes.fixes) } : { problem: PROBLEMS[body.problem] ?? FAILED };
+    return notes ? { notes, by: body.by, continues: projects[body.notes.continues?.at] ? body.notes.continues : null, clean: () => (conversation.talk ? [] : cleanUp(sent, body.notes.fixes)) } : { problem: PROBLEMS[body.problem] ?? FAILED };
   } catch {
     return { problem: FAILED };
   }
@@ -66,7 +66,7 @@ function cleanUp(sent, fixes) {
 
 function background(notes, conversation, tellTime) {
   return [
-    "Background, from a recording that Hemi wrote down and summed up:",
+    conversation.talk ? "Background, from a chat with Hemi that it summed up:" : "Background, from a recording that Hemi wrote down and summed up:",
     notes.summary,
     ...(notes.decided.length ? ["Decided:", ...notes.decided.map((one) => `- ${one}`)] : []),
     ...(notes.open.length ? ["Still open:", ...notes.open.map((one) => `- ${one}`)] : []),
