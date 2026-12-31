@@ -12,7 +12,7 @@ import { forgetCode, ownerHeaders, useCode, usesClaude } from "../src/hemi/site/
 const CODE = "seven-green-otters-42";
 const NOON = Date.parse("2026-12-31T12:00:00Z");
 const NEXT_DAY = NOON + 86_400_000;
-const NOTES = JSON.stringify({ title: "Hall", summary: "You will call the hall.", points: [], steps: [{ text: "Call the hall", from: 1 }], project: null });
+const NOTES = JSON.stringify({ title: "Hall", summary: "You will call the hall.", points: [], steps: [{ text: "Call the hall", who: "Ana" }], project: null });
 
 function setting({ code = CODE, claude = {}, store = new Map() } = {}) {
   const box = { get: async (key) => structuredClone(store.get(key)), put: async (key, value) => void store.set(key, structuredClone(value)), deleteAll: async () => store.clear() };

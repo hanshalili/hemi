@@ -6,12 +6,12 @@ import test from "node:test";
 import { notesFrom, sum } from "../src/hemi/cloud/sum.js";
 import { linesOf } from "../src/hemi/cloud/prompt.js";
 import { Library, asText, readNotes } from "../src/hemi/site/library.js";
-import { notesText, projectPrompt, stepPrompt, sumUp } from "../src/hemi/site/sum.js";
+import { cleaned, notesText, projectPrompt, stepPrompt, sumUp } from "../src/hemi/site/sum.js";
 
 const SAID = { turns: [{ who: "Ana", text: "I will call the hall tomorrow" }, { who: "", text: "we need a page for tickets" }] };
 const WROTE = {
   title: "Hall and tickets", summary: "You are planning an event.", points: ["The hall is not booked."],
-  steps: [{ text: "Call the hall tomorrow", from: 1 }, { text: "Make a ticket page", from: 2 }, { text: "Odd one", from: 99 }, { text: "" }],
+  steps: [{ text: "Call the hall tomorrow", who: "Ana" }, { text: "Make a ticket page", who: "Someone" }, { text: "Odd one", who: "Zed" }, { text: "" }],
   project: { name: "Ticket page", goal: "A page that sells tickets to the event." },
 };
 const post = (body) => new Request("https://hemi.computer/api/sum", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
@@ -32,7 +32,7 @@ function pretend({ allow = true, text = JSON.stringify(WROTE), fail = false } = 
   };
 }
 
-test("a summary is charged first, and who said a step comes from the line itself", async () => {
+test("a summary is charged first, and a name on a step has to be in the recording", async () => {
   const { env, budget, calls, charges } = pretend({ text: `Here you go:\n${JSON.stringify(WROTE)}` });
   const response = await sum(post(SAID), env, budget);
   assert.equal(response.status, 200);
@@ -63,9 +63,50 @@ test("a used up day calls no model, and an answer that cannot be read is not sho
 test("odd shapes from the model are dropped, not passed on", () => {
   const lines = linesOf(SAID);
   const notes = notesFrom(JSON.stringify({ summary: "Fine.", points: "no", steps: [null, 4, { text: ["x"] }], project: { name: "Only a name" } }), lines);
-  assert.deepEqual(notes, { title: "", summary: "Fine.", points: [], steps: [], project: null });
+  assert.deepEqual(notes, { title: "", summary: "Fine.", decided: [], steps: [], open: [], points: [], project: null, fixes: [] });
   assert.equal(notesFrom("null", lines), null);
   assert.equal(readNotes({ points: ["x"] }), null);
+});
+
+test("only small swaps of words that sound alike may be put right", () => {
+  const lines = linesOf({ turns: [{ who: "Ana", text: "No centers, the land lord said two hundred and Ben owes me" }] });
+  const fix = (heard, meant, line = 1) => notesFrom(JSON.stringify({ summary: "Fine.", fixes: [{ line, heard, meant }] }), lines).fixes.length;
+  assert.equal(fix("centers", "sensors"), 1);
+  assert.equal(fix("land lord", "landlord"), 1);
+  assert.equal(fix("centers", "sensors", "1"), 1);
+  for (const [heard, meant, line] of [
+    ["two hundred", "$200"], ["two hundred", "too hundred"], ["Ben owes me", "I owe Ben"], ["Ben", "Ana"], ["Ben", "Bena"],
+    ["said", "never agreed to any of it"], ["not there", "nowhere"], ["centers", "centers"], ["centers", "sensors", 2], ["", "x"],
+  ]) assert.equal(fix(heard, meant, line), 0, `${heard} to ${meant}`);
+});
+
+test("the notes do not say the same thing twice", () => {
+  const notes = notesFrom(JSON.stringify({
+    summary: "You want the lake cabin from Friday.", steps: [{ text: "Book the lake cabin" }],
+    decided: ["The lake cabin is booked from Friday.", "No dogs this time."], points: ["No dogs this time.", "The hill cabin has no heating."],
+  }), linesOf(SAID));
+  assert.deepEqual([notes.decided, notes.points], [["No dogs this time."], ["The hill cabin has no heating."]]);
+});
+
+test("a line loses its ums and misheard words, and nothing else", () => {
+  assert.equal(cleaned("Um, so uh no centers, just the center.", [{ heard: "centers", meant: "sensors" }]), "So no sensors, just the center.");
+  for (const same of ["Um.", "The umbrella is in Erma's car.", "That that is, is."]) assert.equal(cleaned(same, []), same);
+});
+
+test("cleaning up keeps what was heard, and leaves the person's own words alone", async () => {
+  const talk = conversation();
+  talk.turns = ["", "um no centers", "um mine", "um a note"].map((text, at) => ({ id: `t${at}`, at: talk.startedAt, speaker: "", text, note: at === 3, ...(at === 2 ? { fixed: true } : {}) }));
+  const sent = [];
+  const answer = async (_, { body }) => {
+    sent.push(JSON.parse(body).turns);
+    return Response.json({ notes: { ...WROTE, fixes: [{ line: 1, heard: "centers", meant: "sensors" }] } });
+  };
+  // The empty line is not sent, so line 1 is the first one with words.
+  assert.deepEqual((await sumUp(talk, answer)).clean(), [talk.turns[1]]);
+  assert.deepEqual(talk.turns.map(({ text, heard }) => [text, heard]), [["", undefined], ["no sensors", "um no centers"], ["um mine", undefined], ["um a note", undefined]]);
+  // Again: the words as heard are read, and the result is the same.
+  assert.deepEqual((await sumUp(talk, answer)).clean(), []);
+  assert.equal(sent[1][0].text, "um no centers");
 });
 
 const conversation = () => ({
@@ -97,6 +138,8 @@ test("a saved session keeps its summary", () => {
   const talk = library.start(new Date("2026-12-31T00:00:00Z"));
   talk.turns.push(...conversation().turns);
   talk.notes = readNotes(WROTE);
+  talk.turns[1].heard = "um we need a page";
   assert.equal(library.keepOne(talk), true);
   assert.equal(new Library(disk).conversations[0].notes.summary, "You are planning an event.");
+  assert.equal(new Library(disk).conversations[0].turns[1].heard, "um we need a page");
 });

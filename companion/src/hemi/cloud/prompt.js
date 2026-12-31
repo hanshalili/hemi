@@ -21,12 +21,15 @@ The recording is inside <recording> tags, one line per stretch of speech, as "na
 The words come from speech recognition, so some are wrong ("weak ends" for "weekends"), and people repeat themselves, restart and change their minds. Read for the meaning. Where the speaker changed their mind, the later version counts.
 
 Write the prompt in the speaker's own voice ("I want…"), in plain words:
-1. What they want, in one or two sentences.
-2. The details they gave that matter: what it must do, for whom, limits, examples, things they ruled out.
-3. What they were unsure about, as questions for the assistant to ask them before it starts. Leave this out if there is nothing.
-4. One closing line that says what the assistant should do first.
+1. First, what they want and why, in one or two sentences. Name the result they want in their hands, such as a working page, a message ready to send or a plan for the week.
+2. Then "What matters:" and a list, one short line each, starting with "- ": what it must do, for whom, the names, dates, amounts and examples they gave.
+3. Then "Leave out:" and a list of what they ruled out, with the reason. Skip this part if there is nothing.
+4. Then "I'm not sure about:" and a list of what they doubted or left open. Ask the assistant to suggest an answer for each. Skip this part if there is nothing.
+5. Last, one line that starts with "Start by" and asks for the thing itself, such as the working page or the written message, not a design or an outline of it. Never ask for a summary of what is already in the prompt.
 
-Add nothing the speaker did not say, and do not answer or carry out the request yourself. If several people spoke, say who suggested what where it matters. If the recording holds no request or idea at all, write a prompt that asks the assistant to sum up what was said and ask what the speaker wants to do with it.
+Keep it under 250 words. Use exact names, dates and numbers, and no filler such as "various" or "a seamless experience".
+
+Add nothing the speaker did not say, and do not answer or carry out the request yourself. If several people spoke, say who suggested what where it matters. If the recording holds no request or idea at all, write a prompt of one or two sentences that says what was on their mind and asks for a second view on it.
 Answer with the prompt only: no title, no introduction, no quotation marks around it.`;
 
 const answer = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
