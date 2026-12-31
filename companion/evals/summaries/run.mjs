@@ -3,23 +3,25 @@
 //   node evals/summaries/run.mjs ask                 prints the messages for each talk, as JSON
 //   node evals/summaries/run.mjs score answers.json  scores what a model wrote:
 //                                                    { "sum": { "talk id": "its text" }, "prompt": { … },
-//                                                      "project": { "talk id": { "sum": …, "prompt": … } } }
+//                                                      "project": { "talk id": { "sum": …, "prompt": … } },
+//                                                      "question": { "talk id": "its text" } }
 import { readFileSync } from "node:fs";
 import { ask as askPrompt } from "../../src/hemi/cloud/prompt.js";
 import { ask as askSum } from "../../src/hemi/cloud/sum.js";
-import { askAboutProject, checkProject, checkPrompt, checkSum, linesFor } from "./checks.mjs";
+import { askAboutProject, askQuestion, checkProject, checkPrompt, checkQuestion, checkSum, linesFor } from "./checks.mjs";
 
 const talks = JSON.parse(readFileSync(new URL("talks.json", import.meta.url), "utf8"));
 const known = JSON.parse(readFileSync(new URL("projects.json", import.meta.url), "utf8"));
+const questions = JSON.parse(readFileSync(new URL("questions.json", import.meta.url), "utf8"));
 const [step, file] = process.argv.slice(2);
 const asked = { sum: (talk) => askSum(linesFor(talk)), prompt: (talk) => askPrompt(linesFor(talk), talk.kind) };
 
 if (step === "ask") {
   const messages = Object.fromEntries(Object.entries(asked).map(([what, ask]) => [what, Object.fromEntries(talks.map((talk) => [talk.id, ask(talk)]))]));
-  console.log(JSON.stringify({ ...messages, project: Object.fromEntries(known.talks.map((talk) => [talk.id, askAboutProject(known, talk)])) }));
+  console.log(JSON.stringify({ ...messages, project: Object.fromEntries(known.talks.map((talk) => [talk.id, askAboutProject(known, talk)])), question: Object.fromEntries(questions.map((talk) => [talk.id, askQuestion(talk)])) }));
 } else {
   const answers = JSON.parse(readFileSync(file, "utf8"));
-  for (const [what, check, which] of [["sum", checkSum, talks], ["prompt", checkPrompt, talks], ["project", (talk, wrote) => checkProject(known, talk, wrote || { sum: "", prompt: "" }), known.talks]]) {
+  for (const [what, check, which] of [["sum", checkSum, talks], ["prompt", checkPrompt, talks], ["project", (talk, wrote) => checkProject(known, talk, wrote || { sum: "", prompt: "" }), known.talks], ["question", checkQuestion, questions]]) {
     if (!answers[what]) continue;
     let passed = 0;
     let all = 0;

@@ -49,3 +49,10 @@ export function checkProject({ projects }, talk, wrote) {
     ...talk.lacks.map((one) => [`lacks ${one}`, !new RegExp(one, "i").test(prompt)]),
   ];
 }
+
+// Talks where one question would help, and talks where Hemi has to stay quiet (questions.json).
+const spoken = (talk) => linesOf({ turns: [{ who: "", text: talk.text }] });
+export const askQuestion = (talk) => askSum(spoken(talk));
+export const questionIn = (talk, wrote) => notesFrom(wrote, spoken(talk))?.missing ?? null;
+export const askAnswered = (talk, missing) => askPrompt(spoken(talk), talk.kind, null, { ask: missing.ask, answer: missing.options[0] });
+export const checkQuestion = (talk, wrote) => [[`${talk.asks ? "asks" : "stays quiet"}, not ${JSON.stringify(questionIn(talk, wrote))}`, Boolean(questionIn(talk, wrote)) === talk.asks]];

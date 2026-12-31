@@ -63,7 +63,7 @@ test("a used up day calls no model, and an answer that cannot be read is not sho
 test("odd shapes from the model are dropped, not passed on", () => {
   const lines = linesOf(SAID);
   const notes = notesFrom(JSON.stringify({ summary: "Fine.", points: "no", steps: [null, 4, { text: ["x"] }], project: { name: "Only a name" } }), lines);
-  assert.deepEqual(notes, { kind: "", title: "", summary: "Fine.", decided: [], steps: [], open: [], points: [], project: null, fixes: [] });
+  assert.deepEqual(notes, { kind: "", title: "", summary: "Fine.", decided: [], steps: [], open: [], points: [], project: null, missing: null, fixes: [] });
   assert.equal(notesFrom("null", lines), null);
   // Steps as plain words still count, a kind Hemi does not know does not, and a wrong price goes.
   const other = notesFrom(JSON.stringify({ kind: "poem", summary: "Fine.", steps: ["Call the vet"], points: ["It costs 3.80"] }), linesOf({ turns: [{ text: "It's three eighty" }] }));
@@ -156,4 +156,17 @@ test("a saved session keeps its summary", () => {
   assert.equal(new Library(disk).conversations.length, 1);
   assert.equal(new Library(disk).conversations[0].notes.summary, "You are planning an event.");
   assert.equal(new Library(disk).conversations[0].turns[1].heard, "um we need a page");
+});
+
+test("one question is asked only when the thing was not said", () => {
+  const missing = (text, kind, said) => notesFrom(JSON.stringify({ kind, summary: "Fine.", said }), [{ who: "", text }]).missing?.ask ?? null;
+  assert.equal(missing("I want an app that counts my plants", "build"), "Is this for a phone or a computer?");
+  assert.equal(missing("I want an app on my phone that counts my plants", "build"), null);
+  assert.equal(missing("a box for my bike lights", "build"), null);
+  assert.equal(missing("say I can't come on Saturday", "write", { to: null, people: null }), "Who is it for?");
+  assert.equal(missing("tell Hanne I can't come", "write", { to: "Hanne", people: null }), null);
+  // An answer without the facts is no reason to ask.
+  assert.equal(missing("say I can't come on Saturday", "write"), null);
+  assert.equal(missing("a barbecue in June", "plan", { to: null, people: null }), "How many people will come?");
+  assert.equal(missing("funny how the light is nicest at seven", "think", { to: null, people: null }), null);
 });

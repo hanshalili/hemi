@@ -36,6 +36,8 @@ Rules for every prompt:
 
 {BACKGROUND}
 
+{ANSWERED}
+
 {LENGTH}
 
 {EXAMPLE}
@@ -89,20 +91,29 @@ const BACKGROUND = `This talk is about a project they talked about before. What 
 - Where the recording and an earlier fact differ, the recording counts. Leave the old one out.
 - Use the exact name of a part when the earlier facts have it, and only when it is clearly the part they mean.`;
 
+// The question Hemi asked after the talk with the person's answer, as the page sent it, or null.
+export function answeredOf(raw) {
+  const question = flat(typeof raw?.ask === "string" ? raw.ask : "", 120);
+  const reply = flat(typeof raw?.answer === "string" ? raw.answer : "", 80);
+  return question && reply ? { ask: question, answer: reply } : null;
+}
+const ANSWERED = `After the recording they were asked one question. It is inside <answered> tags with their answer. The answer counts as something they said and settles that point: put it in the sentence or list where it matters most, never in a line about being unsure, and do not mention that a question was asked.`;
+
 // What is sent to the model. `kind` is what the summary said this talk was (kinds.js). Without
 // one the prompt is written as for something to build when that fits, and as a plain request if not.
-export function ask(lines, kind = "", background = null) {
+export function ask(lines, kind = "", background = null, answered = null) {
   const spoken = lines.reduce((sum, line) => sum + wordsIn(line.text), 0);
   const { write: how, example } = KINDS[kindOf(kind)] ?? { write: PLAIN };
   const task = TASK.replace("{KIND}", () => how)
     .replace("{BACKGROUND}", () => (background ? BACKGROUND : ""))
+    .replace("{ANSWERED}", () => (answered ? ANSWERED : ""))
     .replace("{LENGTH}", () => `${lengthFor(spoken)}${background ? " The one or two sentences about the project come on top of that." : ""}`)
     .replace("{EXAMPLE}", () => (example ? `An example of the same kind, about something else. Take its shape, never its content:\n<example>\n<said>${example[0]}</said>\n<prompt>\n${example[1]}\n</prompt>\n</example>` : ""));
   const recording = lines.map((line) => `${line.who || "Someone"}: ${line.text}`).join("\n");
   const known = background ? `<project_so_far>\n${background.name}${background.goal ? `: ${background.goal}` : ""}\n${background.facts.map((fact) => `- ${fact}`).join("\n")}\n</project_so_far>\n` : "";
   return [
     { role: "system", content: task.replace(/\n{3,}/g, "\n\n") },
-    { role: "user", content: `${known}<recording>\n${recording}\n</recording>` },
+    { role: "user", content: `${known}<recording>\n${recording}\n</recording>${answered ? `\n<answered>\n${answered.ask} ${answered.answer}\n</answered>` : ""}` },
   ];
 }
 
@@ -189,7 +200,8 @@ export async function prompt(request, env, budget) {
   if (!lines) return answer({ problem: "not-speech" }, 400);
 
   const background = backgroundOf(body.background);
-  const known = background ? [...lines, ...saidEarlier(background).map((text) => ({ who: "", text }))] : lines;
-  const wrote = await write({ kind: "prompt", messages: ask(lines, body.kind, background), maxOut: MAX_OUT, read: (text) => promptFrom(text, known), request, env, budget });
+  const answered = answeredOf(body.answered);
+  const known = [...lines, ...[...(background ? saidEarlier(background) : []), ...(answered ? [answered.answer] : [])].map((text) => ({ who: "", text }))];
+  const wrote = await write({ kind: "prompt", messages: ask(lines, body.kind, background, answered), maxOut: MAX_OUT, read: (text) => promptFrom(text, known), request, env, budget });
   return wrote.found ? answer({ prompt: wrote.found, by: wrote.by }) : answer({ problem: wrote.problem }, wrote.status);
 }

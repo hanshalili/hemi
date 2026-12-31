@@ -6,7 +6,7 @@ import test from "node:test";
 import { DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
 import { MODEL, worstCase } from "../src/hemi/cloud/gemma.js";
 import { KINDS } from "../src/hemi/cloud/kinds.js";
-import { ask, linesOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
+import { answeredOf, ask, linesOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
 import { Library, alone, handOff, summary } from "../src/hemi/site/library.js";
 import { tidied, tidy } from "../src/hemi/site/tidy.js";
 
@@ -226,4 +226,15 @@ test("an empty session, or a browser with no storage, saves nothing", () => {
   one.turns.push({ id: "t", at: new Date(NOON).toISOString(), speaker: "", text: "x", note: false });
   assert.equal(none.keepOne(one), false);
   assert.equal(one.kept, false);
+});
+
+test("the answer to Hemi's question goes into the prompt, and a skipped question does not", () => {
+  const lines = [{ who: "", text: "I want an app that counts my plants" }];
+  const answered = answeredOf({ ask: "Phone or computer?", answer: "Phone", options: [] });
+  const [system, user] = ask(lines, "build", null, answered);
+  assert.match(user.content, /<answered>\nPhone or computer\? Phone\n<\/answered>/);
+  assert.match(system.content, /counts as something they said/);
+  assert.equal(answeredOf({ ask: "Phone or computer?", answer: "" }), null);
+  const without = ask(lines, "build");
+  assert.doesNotMatch(without[0].content + without[1].content, /answered|\{ANSWERED\}/);
 });
