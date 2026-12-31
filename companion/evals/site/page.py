@@ -351,7 +351,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
-    # The two pinned sections go through their steps while the page scrolls under them, the
+    # The pinned sections go through their steps while the page scrolls under them, the
     # example is said word by word, and a button to the app stays in reach.
     page.add_style_tag(content="html { scroll-behavior: auto !important; }")
     expect(page.locator(".dock")).to_be_hidden()
@@ -369,6 +369,19 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             if (name, step) == ("talk", 0):
                 said = page.locator("#talk .said span.is-said").count()
                 assert 0 < said < page.locator("#talk .said span").count(), said
+    # Hemi is closed at the start of the exploded view, apart in the middle and closed at the end.
+    for along, step, apart in ((0, "0", 0), (0.5, "3", 1), (1, "6", 0)):
+        page.evaluate(
+            "(along) => { const it = document.getElementById('inside');"
+            " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
+            along,
+        )
+        expect(page.locator("#inside")).to_have_attribute("data-step", step)
+        expect(page.locator("#inside .step.is-on")).to_have_count(1)
+        open_by = page.evaluate(
+            "+document.getElementById('inside').style.getPropertyValue('--apart')"
+        )
+        assert abs(open_by - apart) < 0.02, (along, open_by)
     page.click("#features .step-tabs >> text=Thin")
     expect(page.locator("#features .step.is-on h2")).to_have_text("Just over 4 mm thin")
     page.evaluate("scrollTo(0, 0)")

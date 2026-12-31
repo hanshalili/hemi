@@ -138,6 +138,54 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .scrolly[data-step="4"] .eye { background: #3a3a3a; box-shadow: none; }
 
 
+/* Hemi comes apart. Seven layers in millimetres times --mm, like the model above. --open goes
+   from 0, one closed Hemi seen from the front, to 1, a tower of parts. intro.js sets it; without
+   the script it stays apart. Colours are dimmed on the leaves, because a filter on a layer would
+   flatten it. */
+.inside.is-live { height: 680svh; }
+.apart { --mm: min(0.52svh, 0.6vw); --open: var(--apart, 1); display: grid; place-items: center; width: calc(var(--mm) * 90); height: calc(var(--mm) * 150); perspective: calc(var(--mm) * 700); }
+.apart-rig {
+  position: relative; width: calc(var(--mm) * 64); height: calc(var(--mm) * 64); transform-style: preserve-3d;
+  transform: scale(calc(1.35 - 0.35 * var(--open))) rotateX(calc(6deg + 56deg * var(--open))) rotateZ(calc(-32deg * var(--open)));
+}
+.layer { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--mm) * (var(--z) + var(--open) * (var(--at) - 3) * 20))); }
+.apart-rig, .layer { transition: transform 0.3s ease-out; }
+.layer > * { position: absolute; inset: var(--in, 0); border-radius: 50%; transition: filter 0.4s; }
+.layer > i { background: var(--side); transform: translateZ(calc(var(--mm) * var(--i) * 0.28)); }
+.layer > i:nth-child(1) { --i: 0; } .layer > i:nth-child(2) { --i: 1; } .layer > i:nth-child(3) { --i: 2; }
+.layer > i:nth-child(4) { --i: 3; } .layer > i:nth-child(5) { --i: 4; } .layer > i:nth-child(6) { --i: 5; }
+.layer > i:nth-child(7) { --i: 6; } .layer > i:nth-child(8) { --i: 7; } .layer > i:nth-child(9) { --i: 8; }
+.layer > :last-child { transform: translateZ(calc(var(--mm) * var(--top) * 0.28)); }
+.layer > svg { width: 100%; height: 100%; inset: 0; overflow: visible; fill-rule: evenodd; }
+/* Rings are open in the middle, their sides too. */
+.layer-magnet > i, .layer-board > i, .layer-rim > i { background: none; border: calc(var(--mm) * var(--wide)) solid var(--side); }
+.layer-back { --side: #1d1d1f; --top: 4; }
+.layer-back .disc { background: radial-gradient(circle at 34% 26%, #3a3a3d, #1b1b1d 60%, #101011); box-shadow: inset 0 0 0 1px #6a6b70; }
+.layer-magnet { --side: #55575c; --top: 3; --wide: 4.5; }
+.layer-magnet > i { inset: calc(var(--mm) * 4.5); }
+.layer-board { --side: #0f2a22; --top: 3; --wide: 7.6; }
+.layer-board > i { inset: calc(var(--mm) * 2); }
+.layer-battery { --side: #8f9196; --top: 8; --in: calc(var(--mm) * 10.5); }
+.layer-battery .disc { background: conic-gradient(from 40deg, #e9e9ec, #a9abb1, #f4f4f6, #b3b5ba, #e9e9ec); box-shadow: inset 0 0 0 calc(var(--mm) * 0.9) #c9cbd0, inset 0 0 0 calc(var(--mm) * 1.2) #85878c; }
+.layer-rim { --side: #242427; --top: 9; --wide: 3.4; }
+.layer-rim > i:nth-child(5) { border-color: #000; }
+.layer-steel { --side: #6f7176; --top: 2; --in: calc(var(--mm) * 3.5); }
+.layer-steel .disc { background: conic-gradient(from 10deg, #8c8e94, #55575c, #9a9ca2, #5c5e63, #a3a5ab, #55575c, #8c8e94); box-shadow: inset 0 0 0 1px #c4c6cb; }
+.feel { position: absolute; left: calc(var(--mm) * 14.3); top: calc(var(--mm) * 18.3); width: calc(var(--mm) * 9); height: calc(var(--mm) * 20); border-radius: calc(var(--mm) * 4.5); background: #d8a657; box-shadow: inset 0 0 0 calc(var(--mm) * 0.8) #7c5a22; }
+.feel + .feel { left: calc(var(--mm) * 33.7); }
+.layer-face { --side: #0a0a0a; --top: 3; }
+.layer-face .puck-face { inset: 0 !important; }
+.layer svg * { stroke: none; }
+.layer .metal { fill: #c3c5ca; } .layer .cuts path { stroke: #3c3d41; stroke-width: 0.5; }
+.layer .green { fill: #17483a; } .layer .gold rect { fill: #d8a657; } .layer .chips rect { fill: #0c0c0d; stroke: #4c4d51; stroke-width: 0.2; }
+.layer .speaker { fill: #6f7176; stroke: #d6d7db; stroke-width: 0.4; }
+.layer .edge { fill: #38383b; } .layer .mics circle { fill: #fff; }
+/* The part being described is lit and the others wait in the dark. */
+.inside.is-live[data-step="1"] .layer:not([data-part="eyes"]) > *, .inside.is-live[data-step="2"] .layer:not([data-part="ears"]) > *,
+.inside.is-live[data-step="3"] .layer:not([data-part="battery"]) > *, .inside.is-live[data-step="4"] .layer:not([data-part="board"]) > *,
+.inside.is-live[data-step="5"] .layer:not([data-part="magnet"]) > * { filter: brightness(0.3); }
+.inside-note { color: var(--soft); font-size: 0.88rem; }
+
 /* From talk to prompt. The words light up as they are "said", then turn into a summary and a prompt. */
 .talk.is-live { height: 380svh; }
 .stage { display: grid; gap: 2rem; width: 100%; max-width: 42rem; }
@@ -268,6 +316,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .scrolly-view { width: 100%; }
   /* Room for the button that stays in reach. */
   .scrolly-pin { padding-bottom: 5.25rem; }
+  .apart { --mm: min(0.29svh, 1vw); }
   .dock { right: 50%; transform: translate(50%, 1rem); white-space: nowrap; }
   .dock.is-shown { transform: translate(50%, 0); }
   .foot { padding-bottom: 5.5rem; }
