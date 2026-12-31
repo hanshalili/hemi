@@ -351,6 +351,27 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
+    # The two pinned sections go through their steps while the page scrolls under them, the
+    # example is said word by word, and a button to the app stays in reach.
+    page.add_style_tag(content="html { scroll-behavior: auto !important; }")
+    expect(page.locator(".dock")).to_be_hidden()
+    for name, steps in (("talk", 3), ("features", 5)):
+        for step in range(steps):
+            page.evaluate(
+                "([name, along]) => { const it = document.getElementById(name);"
+                " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
+                [name, (step + 0.5) / steps],
+            )
+            expect(page.locator(f"#{name}")).to_have_attribute("data-step", str(step))
+            expect(page.locator(f"#{name} .step.is-on")).to_have_count(1)
+            expect(page.locator(f"#{name} .step-tabs")).to_be_in_viewport(ratio=1)
+            expect(page.locator(".dock")).to_be_visible()
+            if (name, step) == ("talk", 0):
+                said = page.locator("#talk .said span.is-said").count()
+                assert 0 < said < page.locator("#talk .said span").count(), said
+    page.click("#features .step-tabs >> text=Thin")
+    expect(page.locator("#features .step.is-on h2")).to_have_text("Just over 4 mm thin")
+    page.evaluate("scrollTo(0, 0)")
     # Home's example day starts in the order it happened and sorts itself by urgency.
     day = "[...document.querySelectorAll('.day li')].sort((a, b) => a.getBoundingClientRect().top"
     day += " - b.getBoundingClientRect().top).map((card) => card.querySelector('time').textContent)"

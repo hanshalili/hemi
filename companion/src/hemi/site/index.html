@@ -45,12 +45,12 @@
       <h1>Your whole day, sorted out.</h1>
       <p>Hemi is a small AI you can put anywhere. Talk to it all day. It remembers, sorts and sums up everything for you.</p>
       <a class="cta" href="app">Open Hemi</a>
-      <p class="fine">Listening and summaries work today in your browser. All-day sorting and the Hemi accessory are coming soon.</p>
+      <p class="fine">Listening, summaries and prompts work today in your browser. All-day sorting and the Hemi accessory are coming soon.</p>
     </div>
   </section>
 
-  <section class="plain" id="anywhere">
-    <svg class="shared" aria-hidden="true">
+  <!-- Shapes and shades the drawings below share. -->
+  <svg class="shared" aria-hidden="true">
       <defs>
         <radialGradient id="body" cx="0.35" cy="0.25" r="0.95"><stop offset="0" stop-color="#3a3a3c"/><stop offset="0.5" stop-color="#141415"/><stop offset="1" stop-color="#050505"/></radialGradient>
         <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#47484c"/><stop offset="0.5" stop-color="#2a2a2d"/><stop offset="1" stop-color="#18181a"/></linearGradient>
@@ -60,6 +60,105 @@
         <symbol id="phone-back" viewBox="0 0 120 246"><rect x="1" y="1" width="118" height="244" rx="21" fill="url(#metal)" stroke="#85868b" stroke-width="1.6"/><rect x="9" y="9" width="102" height="50" rx="14" fill="#1b1b1d" stroke="#505156"/><g fill="#060607" stroke="#5e5f65" stroke-width="1.5"><circle cx="24" cy="23" r="9.5"/><circle cx="24" cy="45" r="9.5"/><circle cx="46" cy="34" r="9.5"/></g><circle cx="96" cy="24" r="3.5" fill="#a5a59d"/></symbol>
       </defs>
     </svg>
+
+  <section class="scrolly talk" id="talk" data-step="0">
+    <div class="scrolly-pin">
+      <div class="scrolly-view" aria-hidden="true">
+        <div class="stage">
+          <div class="stage-part stage-said">
+            <span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <p class="said">Okay so, nobody ever knows whose turn it is to cook. What if an app just told us? The names go round in order. Oh, and two people can swap if someone is busy. One screen, nothing fancy.</p>
+          </div>
+          <div class="stage-part stage-sum">
+            <b>You want an app that shows whose turn it is to cook.</b>
+            <ul><li>Names go round in order</li><li>Two people can swap days</li><li>Everything on one screen</li></ul>
+          </div>
+          <div class="stage-part stage-prompt">
+            <p><b>Build a small web app that shows whose turn it is to cook.</b> Names go round in order, and two people can swap days. Keep it to one screen. Ask me who is in the house first.</p>
+            <span class="sheet-to"><span>Claude</span><span>ChatGPT</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="scrolly-text">
+        <span class="tag is-now">Works today · Example</span>
+        <ol class="steps">
+          <li class="step is-on"><h2>Just talk</h2><p>Press the microphone and think out loud. Half sentences and second thoughts are fine.</p></li>
+          <li class="step"><h2>Hemi gets the point</h2><p>Press stop. Hemi sums up what you meant and lists what comes next.</p></li>
+          <li class="step"><h2>Your prompt is ready</h2><p>Take it to Claude, ChatGPT or any AI you use, and start making the thing you talked about.</p></li>
+        </ol>
+        <div class="step-tabs" role="group" aria-label="From talk to prompt">
+          <button type="button" class="is-on">Talk</button><button type="button">Summary</button><button type="button">Prompt</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen screen-side" id="projects">
+    <ol class="scene later" aria-label="An example, three days apart">
+      <li><time>Monday</time><p>“An app that tells us whose turn it is to cook.”</p></li>
+      <li><time>Thursday</time><p>“Make the names bigger.”</p></li>
+      <li class="later-prompt"><time>Your prompt</time><p>In <mark>the cooking turns app</mark>, make the names bigger. Keep <mark>everything on one screen</mark> and the <mark>names in order</mark>.</p></li>
+    </ol>
+    <div class="say">
+      <span class="tag is-now">Works today · Example</span>
+      <h2>It remembers your project</h2>
+      <p>Come back days later and say one small thing. Hemi knows what you are working on and fills in what you already decided. When it is not sure which project you mean, it asks.</p>
+      <p class="fine">What it knows is saved in your browser. You can read it and delete it.</p>
+    </div>
+  </section>
+
+  <section class="screen screen-side" id="devices">
+    <div class="scene scene-devices" aria-hidden="true">
+      <svg viewBox="0 0 640 400">
+        <defs><symbol id="hemi-face" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="2.5"/><rect x="23" y="25" width="6" height="14" rx="3" fill="#fff"/><rect x="35" y="25" width="6" height="14" rx="3" fill="#fff"/></symbol></defs>
+        <g fill="#050505" stroke="#77787d" stroke-width="3">
+          <path style="fill: #2a2a2d; stroke: none" d="M262 236h76l8 52h-92z"/><rect x="236" y="286" width="128" height="8" rx="4" fill="#55565a" stroke="none"/>
+          <rect x="130" y="20" width="340" height="218" rx="12"/>
+          <rect x="24" y="190" width="226" height="146" rx="10"/><path style="fill: #55565a; stroke: none" d="M4 338h266l-10 14H14z"/>
+          <rect x="392" y="146" width="154" height="206" rx="14"/>
+          <rect x="532" y="214" width="76" height="154" rx="15"/>
+        </g>
+        <use href="#hemi-face" x="262" y="76" width="76" height="76"/><use href="#hemi-face" x="107" y="232" width="60" height="60"/><use href="#hemi-face" x="441" y="221" width="56" height="56"/><use href="#hemi-face" x="553" y="274" width="34" height="34"/>
+      </svg>
+    </div>
+    <div class="say">
+      <span class="tag is-now">Works today · early version</span>
+      <h2>Works with your devices</h2>
+      <p>Computer, laptop, iPad or phone. Open Hemi in the browser and talk. There is nothing to install.</p>
+    </div>
+  </section>
+
+  <section class="scrolly" id="features" data-step="0">
+    <div class="scrolly-pin">
+      <div class="scrolly-view" aria-hidden="true">
+        <div class="model">
+          <div class="rig">
+            <div class="slab stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <div class="slab-back"><span class="lens-block"><span class="lens"></span><span class="lens"></span><span class="lens"></span><span class="flash"></span></span><span class="puck-shadow"></span></div>
+            </div>
+            <div class="puck stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <div class="puck-face"><span class="eye"></span><span class="eye"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="scrolly-text">
+        <span class="tag">Coming soon · design goals</span>
+        <ol class="steps">
+          <li class="step is-on"><h2>Snaps on, stays on</h2><p>Magnets hold Hemi to the back of your phone. No case, no clip, nothing to set up.</p></li>
+          <li class="step"><h2>Just over 4 mm thin</h2><p>Our design goal is 4.15 mm thin and about 24 g, so your phone still slides into a pocket.</p></li>
+          <li class="step"><h2>Charge it and forget it</h2><p>Designed for about a week and a half per charge, at five hours of listening a day, without storing your audio. Lift it off and it sits face up on the table.</p></li>
+          <li class="step"><h2>One eye listens, one eye talks</h2><p>Looking at Hemi's face, press the left eye and it listens and writes the conversation down. Press the right eye to talk with Hemi, which answers through a small speaker. The eyes are designed to sense a firm press, so nothing moves and a bump in your pocket should not count.</p></li>
+          <li class="step"><h2>You can see it listening</h2><p>The eyes are designed to glow only while the microphones are on. Press the eye again and both go dark: no glow, no listening.</p></li>
+        </ol>
+        <div class="step-tabs" role="group" aria-label="Features">
+          <button type="button" class="is-on">Magnetic</button><button type="button">Thin</button><button type="button">Battery</button><button type="button">Eyes</button><button type="button">Glow</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="plain" id="anywhere">
     <div class="plain-head">
       <span class="tag">Accessory coming soon</span>
       <h2>Put it anywhere</h2>
@@ -104,27 +203,6 @@
     </ul>
   </section>
 
-  <section class="screen screen-side" id="devices">
-    <div class="scene scene-devices" aria-hidden="true">
-      <svg viewBox="0 0 640 400">
-        <defs><symbol id="hemi-face" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="none" stroke="#fff" stroke-width="2.5"/><rect x="23" y="25" width="6" height="14" rx="3" fill="#fff"/><rect x="35" y="25" width="6" height="14" rx="3" fill="#fff"/></symbol></defs>
-        <g fill="#050505" stroke="#77787d" stroke-width="3">
-          <path style="fill: #2a2a2d; stroke: none" d="M262 236h76l8 52h-92z"/><rect x="236" y="286" width="128" height="8" rx="4" fill="#55565a" stroke="none"/>
-          <rect x="130" y="20" width="340" height="218" rx="12"/>
-          <rect x="24" y="190" width="226" height="146" rx="10"/><path style="fill: #55565a; stroke: none" d="M4 338h266l-10 14H14z"/>
-          <rect x="392" y="146" width="154" height="206" rx="14"/>
-          <rect x="532" y="214" width="76" height="154" rx="15"/>
-        </g>
-        <use href="#hemi-face" x="262" y="76" width="76" height="76"/><use href="#hemi-face" x="107" y="232" width="60" height="60"/><use href="#hemi-face" x="441" y="221" width="56" height="56"/><use href="#hemi-face" x="553" y="274" width="34" height="34"/>
-      </svg>
-    </div>
-    <div class="say">
-      <span class="tag is-now">Works today · early version</span>
-      <h2>Works with your devices</h2>
-      <p>Computer, laptop, iPad or phone. Open Hemi in the browser and talk. There is nothing to install.</p>
-    </div>
-  </section>
-
   <section class="screen screen-side" id="day">
     <ol class="scene day" aria-label="An example day, most urgent first">
       <li data-time="3"><span class="day-label is-urgent">Urgent</span><time>4:10 PM</time><b>Call with the landlord</b><p>The leak gets fixed tomorrow at 9. Someone has to be home.</p><span class="day-do">Be home at 9</span></li>
@@ -161,22 +239,6 @@
     </div>
   </section>
 
-  <section class="screen screen-side" id="build">
-    <div class="scene scene-build" aria-hidden="true">
-      <div class="sheet">
-        <span class="example">Example</span>
-        <p class="sheet-said">“What if an app just told us whose turn it is to cook?”</p>
-        <p class="sheet-prompt"><b>Build a small web app that shows whose turn it is to cook.</b> Names go round in order. Two people can swap days. Keep it to one screen, and ask me who is in the house first.</p>
-        <p class="sheet-to"><span>Claude</span><span>ChatGPT</span></p>
-      </div>
-    </div>
-    <div class="say">
-      <span class="tag is-now">Works today</span>
-      <h2>From talk to done</h2>
-      <p>You talk. Hemi writes the prompt. Paste it into Claude, ChatGPT or any AI you use, and start making it.</p>
-    </div>
-  </section>
-
   <section class="plain" id="private">
     <div class="plain-head"><h2>Private, and you can see it</h2></div>
     <ul class="facts">
@@ -186,32 +248,14 @@
     </ul>
   </section>
 
-  <section class="screen screen-side" id="phone">
-    <div class="scene scene-phone" aria-hidden="true">
-      <div class="model">
-        <div class="rig">
-          <div class="slab stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <div class="slab-back"><span class="lens-block"><span class="lens"></span><span class="lens"></span><span class="lens"></span><span class="flash"></span></span><span class="puck-shadow"></span></div>
-          </div>
-          <div class="puck stack"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <div class="puck-face"><span class="eye"></span><span class="eye"></span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="say">
-      <span class="tag">Coming soon</span>
-      <h2>Snaps on. Disappears.</h2>
-      <p>Press the left eye and Hemi listens. Press the right eye and it talks with you. The eyes glow only while the microphones are on.</p>
-      <p class="fine">Design goal: 4.15 mm thin. This is a drawing of what we are designing, not a finished product.</p>
-    </div>
-  </section>
-
   <section class="plain last" id="start">
     <h2>Say something</h2>
     <a class="cta" href="app">Open Hemi</a>
   </section>
 </main>
+
+<!-- In reach all the way down, once the first button has scrolled away. -->
+<a class="cta dock" href="app">Open Hemi</a>
 
 <footer class="foot">
   <span>Hemi is an open project</span>
