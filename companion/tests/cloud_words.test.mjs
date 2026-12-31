@@ -93,7 +93,7 @@ const sound = (seconds) => new Request("https://hemi.computer/api/words", { meth
 test("sound becomes words, and is charged by its length first", async () => {
   const { asked, budget, env } = setting();
   const response = await words(sound(6), env, budget);
-  assert.deepEqual(await response.json(), { text: "hello there" });
+  assert.deepEqual(await response.json(), { text: "hello there", by: "whisper" });
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(asked.spent[0][0], "words");
   assert.ok(Math.abs(asked.spent[0][1] - NEURONS_PER_MINUTE / 10) < 1e-9);

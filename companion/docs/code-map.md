@@ -103,7 +103,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `notes.js` | What Hemi works out while it listens: ideas, who raised them and open questions, found with plain rules. |
 | `choices.js` | The choices the page remembers: which AI to send to, and whether to sum up after Stop. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
-| `claude.js` | The owner's switch that lets Claude write summaries and prompts. Shown only at `app?claude`. |
+| `claude.js` | The owner's switch for paid AI: Grok for the words, Claude for summaries and prompts. Shown only at `app?claude`. |
 | `sum.js` | Asks the server for a summary, after Stop or when "Sum up" is pressed, and builds the ready prompt for each next step and for starting the project. |
 | `tidy.js` | Asks the server for a clear prompt when "Tidy with Hemi's AI" is pressed in Send to, and puts the words that were really said under it. |
 
@@ -126,12 +126,13 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `worker.js` | The front door: sends each `/api/` address to its file and gives it the day's budget. |
 | `budget.js` | The hard stop. Counts the AI work done today and refuses more once the free daily amount is used. |
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
-| `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
+| `words.js` | `/api/words`: turns a stretch of speech into words with Whisper, or with Grok for the owner. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
 | `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used only when someone presses "Tidy with Hemi's AI" in Send to. |
 | `sum.js` | `/api/sum`: reads a session and answers with a summary, key points, next steps and the project in it, if there is one. Used only when someone presses "Sum up". |
 | `writer.js` | Chooses who writes a summary or a prompt: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
 | `claude.js` | `/api/owner`, the check of the owner's code, and the call to Claude through Cloudflare, with what it costs. |
+| `grok.js` | Asks Grok, a paid speech model from xAI, for the words, through Cloudflare. Used only for the owner. |
 | `gemma.js` | Asks Gemma, an open model from Google that Cloudflare runs, and says what a call costs. |
 
 ### Who is talking, in the browser

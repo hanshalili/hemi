@@ -622,7 +622,7 @@ window.written = (id, ...turns) => {
 
 
 def check_claude(page: Page, address: str) -> None:
-    """The owner turns Claude on with a code. Nobody else is shown that it exists."""
+    """The owner turns paid AI on with a code. Nobody else is shown that it exists."""
     answers = [(403, {"problem": "wrong-code"}), (200, {"owner": True})]
     page.route(
         "**/api/owner", lambda route: route.fulfill(status=answers[0][0], json=answers.pop(0)[1])
@@ -638,6 +638,8 @@ def check_claude(page: Page, address: str) -> None:
     expect(page.locator("#ask-claude")).to_be_hidden()
     expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
     expect(page.locator("#side-foot")).to_contain_text("Claude at Anthropic")
+    for place in ("#side-foot", "#cloud-line", "#first-listen-text"):
+        expect(page.locator(place)).to_contain_text("xAI")
     expect(page.locator("#hand-tidy-note")).to_contain_text("Anthropic")
     page.reload()
     expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
@@ -645,6 +647,7 @@ def check_claude(page: Page, address: str) -> None:
     page.click("#claude")
     expect(page.locator("#claude-row")).to_be_hidden()
     expect(page.locator("#hand-tidy-note")).not_to_contain_text("Anthropic")
+    expect(page.locator("#side-foot")).not_to_contain_text("xAI")
     assert page.evaluate("localStorage.getItem('hemi.owner')") is None
 
 

@@ -68,6 +68,11 @@ let ready = null;
 let wanted = { light: false, small: false, voices: true, cloud: false, live: true };
 // True once the cloud's free day is used up, until the page is loaded again.
 let cloudStopped = false;
+// What the owner's requests carry so that Grok writes the words, empty for everyone else. The
+// page sends it with each recording, because a worker cannot read what the browser keeps.
+let owner = {};
+// True when Whisper wrote a piece that the owner asked Grok for.
+let missedGrok = false;
 // True after the live words failed, until the next session. The recording goes on without them.
 let liveStopped = false;
 let deviceWords = null;
@@ -83,10 +88,12 @@ let transcribe = null;
 async function cloudWords(samples) {
   const sound = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i += 1) sound[i] = Math.max(-1, Math.min(1, samples[i])) * 32767;
-  const response = await fetch(CLOUD_WORDS, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: sound });
+  const response = await fetch(CLOUD_WORDS, { method: "POST", headers: { "content-type": "application/octet-stream", ...owner }, body: sound });
   if (response.status === 429) throw Object.assign(new Error("used up"), { usedUp: true });
   if (!response.ok) throw new Error(`the server answered ${response.status}`);
-  return String((await response.json()).text ?? "").trim();
+  const { text, by } = await response.json();
+  if (owner["x-hemi-owner"] && by !== "grok") missedGrok = true;
+  return String(text ?? "").trim();
 }
 
 // The words of one piece from the cloud. A bad connection gets three tries.
@@ -536,6 +543,8 @@ async function rewrite(job) {
       rest = samples.slice(at);
     }
     let useCloud = Boolean(job.cloud) && !cloudStopped;
+    owner = job.owner ?? {};
+    missedGrok = false;
     const done = written.get(job.id) ?? written.set(job.id, new Map()).get(job.id);
     const cut = plan({ loud, spoken: hears ? spoken : null, turns: job.marks, most: useCloud ? LONGEST_PIECE : LONGEST_DEVICE_PIECE });
     let finished = 0;
@@ -569,7 +578,7 @@ async function rewrite(job) {
     // One at a time on the device, where a second would only slow the first down.
     await Promise.all(Array.from({ length: useCloud ? CLOUD_AT_ONCE : 1 }, worker));
     tell({
-      type: "rewritten", recording: job.id,
+      type: "rewritten", recording: job.id, missedGrok,
       turns: cut.map((piece) => ({
         at: new Date(job.startedAt + piece.parts[0][0] * 32).toISOString(),
         start: piece.parts[0][0] * 0.032, speaker: piece.speaker, from: piece.from,
@@ -624,6 +633,7 @@ addEventListener("message", async ({ data }) => {
   if (data.type === "load") {
     if (data.ears?.live) liveStopped = false;
     wanted = data.ears ?? wanted;
+    owner = data.owner ?? owner;
     ready ??= load(wanted);
     // The person may switch the cloud on or off between sessions without loading the page again.
     const prepared = ready.then(async () => {

@@ -63,7 +63,7 @@
     <div class="keep" id="claude-row" hidden>
       <button class="switch" id="claude" type="button" role="switch" aria-checked="false" aria-describedby="side-foot">
         <span class="switch-track" aria-hidden="true"><i></i></span>
-        <span>Claude writes summaries</span>
+        <span>Paid AI</span>
       </button>
     </div>
     <div class="keep" id="ears-row" hidden>
@@ -196,13 +196,13 @@
 
 <dialog class="ask-everyone" id="ask-claude" aria-labelledby="ask-claude-title">
   <form method="dialog" id="claude-form">
-    <h2 id="ask-claude-title">Use Claude in this browser</h2>
-    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser, and Claude then writes the summaries and prompts, paid from your credit. The words go to Anthropic when a session is summed up or you press Tidy.</p>
+    <h2 id="ask-claude-title">Use paid AI in this browser</h2>
+    <p>For Hemi's owner. Type the code you saved in Cloudflare. It is kept in this browser. Grok, made by xAI, then writes your recordings down, and Claude writes the summaries and prompts, paid from your credit and at most 50 cents a day. Your sound goes to xAI. The words go to Anthropic when a session is summed up or you press Tidy.</p>
     <input class="field" id="claude-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Owner's code">
     <p id="claude-problem" role="alert"></p>
     <div class="dialog-actions">
       <button class="button" value="no" type="submit" formnovalidate>Cancel</button>
-      <button class="button button-main" value="yes" type="submit" id="claude-yes">Use Claude</button>
+      <button class="button button-main" value="yes" type="submit" id="claude-yes">Use paid AI</button>
     </div>
   </form>
 </dialog>

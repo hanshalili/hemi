@@ -13,6 +13,7 @@ live lines and for the finished ones.
     --reload    reload the page halfway, then write down the recording that was left behind
     --offline   the cloud does not answer the first time; the second try must work
     --used-up   the server says the day's free allowance is gone, so the device must take over
+    --owner     hold an owner's code: every request must carry it, and Grok misses one piece
     --quiet     play everything 40 times quieter, with the browser's own volume control off
     --silenced  the microphone goes silent halfway, as Safari's can; the page must reopen it
     --chrome=   the path of the Chrome to use
@@ -47,6 +48,8 @@ PHONE = "--phone" in OPTIONS
 RELOAD = "--reload" in OPTIONS
 OFFLINE = "--offline" in OPTIONS
 USED_UP = "--used-up" in OPTIONS
+OWNER = "--owner" in OPTIONS
+CODE = "seven-green-otters-42"
 QUIET = "--quiet" in OPTIONS
 SILENCED = "--silenced" in OPTIONS
 NO_MODELS = "--no-models" in OPTIONS
@@ -100,13 +103,16 @@ class Server(http.server.SimpleHTTPRequestHandler):
         sound = self.rfile.read(int(self.headers["content-length"]))
         if self.path != "/api/words":
             return self.answer(404, {"problem": "not-found"})
+        assert self.headers["x-hemi-owner"] == (CODE if OWNER else None)
         if refusing[0]:
             return self.answer(502, {"problem": "failed"})
         posted.append(len(sound) / 2 / RATE)
         if USED_UP:
             return self.answer(429, {"problem": "used-up"})
         if not WORDS:
-            return self.answer(200, {"text": f"{len(sound) / 2 / RATE:.1f} seconds"})
+            missed = len([one for one in posted if one > 4]) == 1
+            by = "grok" if OWNER and not missed else "whisper"
+            return self.answer(200, {"text": f"{len(sound) / 2 / RATE:.1f} seconds", "by": by})
         told = subprocess.run(
             [
                 *["curl", "-s", "-m", "60", "-X", "POST", "--data-binary", "@-", WORDS],
@@ -205,6 +211,8 @@ def main() -> None:
             "localStorage.getItem('hemi-ears')"
             " || localStorage.setItem('hemi-ears', '{\"voices\":false}')"
         )
+        if OWNER:
+            context.add_init_script(f"localStorage.setItem('hemi.owner', '{CODE}')")
         context.add_init_script(MICROPHONE.replace("QUIET", json.dumps(QUIET)))
         if NO_MODELS:
             context.route("https://huggingface.co/**", lambda route: route.abort())
@@ -296,6 +304,9 @@ def main() -> None:
             expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
         elif not OLDER:
             assert not model, "the speech model was downloaded although the cloud answered"
+        if OWNER:
+            expect(page.locator("#cloud-line")).to_contain_text("xAI")
+            expect(page.locator("#alert")).to_contain_text("Whisper wrote the rest")
         print("All checks passed")
         context.close()
 

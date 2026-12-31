@@ -1,6 +1,7 @@
-// The owner's switch that lets Claude write Hemi's summaries and prompts instead of Gemma.
+// The owner's switch for paid AI: Grok writes the words down instead of Whisper, and Claude
+// writes the summaries and prompts instead of Gemma.
 //
-// Claude costs the owner money and the site is public, so the server uses it only for a request
+// Both cost the owner money and the site is public, so the server uses them only for a request
 // that carries the owner's code. The code is typed once per browser, at app?claude, and kept in
 // that browser. Visitors never see any of this.
 const KEY = "hemi.owner";

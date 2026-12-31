@@ -432,6 +432,8 @@ const sumNote = () => `Summary, next steps and prompts. ${usesClaude()
   ? "Sends these words through Cloudflare to Anthropic, where Claude reads them. If Claude cannot answer, Gemma on Cloudflare does."
   : "Sends these words to Cloudflare, where Gemma, an open AI model from Google, reads them."} Nothing is kept there. Press it only if the people who spoke are fine with that.`;
 const NOT_CLAUDE = "Claude could not write this one, so Gemma did. The daily limit may be reached or the credit used up.";
+const NOT_GROK = "Grok could not write all of this down, so Whisper wrote the rest. The daily limit may be reached or the credit used up.";
+let missedGrok = false;
 function sumOffer(conversation) {
   return [sumButton(conversation, "Sum up"), element("p", "work-note", sumNote())];
 }
@@ -456,7 +458,9 @@ function sumIfPromised() {
 async function sumSession(conversation) {
   if (summing) return;
   summing = conversation;
-  tell("");
+  // Summing up starts right after the words are down, so what was said about them stays.
+  tell(missedGrok ? NOT_GROK : "", missedGrok);
+  missedGrok = false;
   drawWork();
   drawBusy();
   const answer = await sumUp(conversation);
@@ -1128,15 +1132,17 @@ const toHemisAI = () => `${sumsUp() ? " To be summed up, or when you press Tidy,
   ? "through Cloudflare to Claude at Anthropic, and neither keeps them."
   : "to Hemi's AI on Cloudflare, which keeps nothing."}`;
 // What happens to the sound, for the lines people read before listening starts.
-const afterStop = () => (!sumsUp() ? "writes the words down and stores nothing"
-  : usesClaude() ? "writes the words down, and Claude at Anthropic sums them up. Neither stores anything"
+const afterStop = () => (usesClaude()
+  ? `passes it to Grok at xAI to be written down${sumsUp() ? ", and the words to Claude at Anthropic to be summed up. None of them stores" : ". Neither stores"} anything`
+  : !sumsUp() ? "writes the words down and stores nothing"
     : "writes the words down, sums them up and stores nothing");
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
   deviceSwitch.setAttribute("aria-checked", String(!usesCloud()));
   $("cloud-line").hidden = !usesCloud();
-  $("cloud-line").textContent = !sumsUp() ? "Sound goes to Cloudflare to be written down, and isn't stored there."
-    : usesClaude() ? "Sound goes to Cloudflare to be written down, then the words go to Claude at Anthropic to be summed up. Neither stores them."
+  $("cloud-line").textContent = usesClaude()
+    ? `Sound goes through Cloudflare to Grok at xAI to be written down${sumsUp() ? ", then the words go to Claude at Anthropic to be summed up. None of them stores" : ". Neither stores"} it.`
+    : !sumsUp() ? "Sound goes to Cloudflare to be written down, and isn't stored there."
       : "Sound goes to Cloudflare to be written down and summed up, and isn't stored there.";
   $("sums-row").hidden = !canTidy || !usesCloud();
   $("sums-up").setAttribute("aria-checked", String(choices.sumsUp));
@@ -1146,7 +1152,9 @@ function drawKeeping() {
     usesCloud() ? `. The sound goes to Cloudflare, which ${afterStop()}` : ", writes the words down when you press Stop"
   }, and then the recording is deleted. Let the people with you know that, and stop if anyone would rather not. Anyone can also say "stop".`;
   if (usesCloud()) {
-    $("side-foot").textContent = `When you press Stop, the recording goes to Cloudflare, which turns it into words with Whisper and keeps nothing. ${UNTIL_WRITTEN}${
+    $("side-foot").textContent = `When you press Stop, the recording goes ${usesClaude()
+      ? "through Cloudflare to xAI, where Grok turns it into words. If Grok cannot, Whisper on Cloudflare does. Nothing is kept there."
+      : "to Cloudflare, which turns it into words with Whisper and keeps nothing."} ${UNTIL_WRITTEN}${
       library.keeping
         ? "The words of new sessions are kept in this browser, on this device only, until you delete them."
         : "The words are not kept, so closing this page forgets them."}`;
@@ -1184,7 +1192,7 @@ deviceSwitch.addEventListener("click", async () => {
   } else {
     hemi.setCloud(true);
     tell(usesCloud()
-      ? "Sound goes to Cloudflare to be written down from now on, and isn't stored there. Tell the people with you."
+      ? `Sound goes ${usesClaude() ? "through Cloudflare to Grok at xAI" : "to Cloudflare"} to be written down from now on, and isn't stored there. Tell the people with you.`
       : "The free cloud allowance is used up for today. Hemi uses the cloud again tomorrow.", true);
   }
   drawKeeping();
@@ -1251,7 +1259,11 @@ function receive(message) {
       break;
     case "playable": offerPlayback(message.file); break;
     case "progress": progress = message; drawHearing(); break;
-    case "rewritten": rewrite(message); break;
+    case "rewritten":
+      rewrite(message);
+      missedGrok = message.missedGrok === true;
+      if (missedGrok) tell(NOT_GROK, true);
+      break;
     case "unfinished":
       left = message;
       promised = null;
@@ -1588,7 +1600,7 @@ setSide(false);
 $("open-side").addEventListener("click", () => setSide(app.dataset.side !== "open"));
 $("scrim").addEventListener("click", () => setSide(false));
 
-// Claude for the owner. Only app?claude shows this, or a browser that already holds the code.
+// Paid AI for the owner: Grok for the words, Claude for the rest. Only app?claude shows this, or a browser that already holds the code.
 const claudeSwitch = $("claude");
 const claudeCode = $("claude-code");
 const tidyNote = $("hand-tidy-note").textContent;
@@ -1604,7 +1616,7 @@ function drawClaude() {
 claudeSwitch.addEventListener("click", () => {
   forgetCode();
   drawClaude();
-  tell("Gemma writes the summaries and prompts again. To use Claude, open the app with ?claude at the end of its address.", true);
+  tell("Paid AI is off. Whisper and Gemma do the work again. To turn it on, open the app with ?claude at the end of its address.", true);
 });
 $("claude-form").addEventListener("submit", async (event) => {
   if (event.submitter?.value === "no") return;
@@ -1617,7 +1629,7 @@ $("claude-form").addEventListener("submit", async (event) => {
   claudeCode.value = "";
   $("ask-claude").close();
   drawClaude();
-  tell("Claude writes your summaries and prompts in this browser from now on.", true);
+  tell("From your next recording on, Grok writes down your words and Claude your summaries and prompts, in this browser.", true);
 });
 
 show(null);

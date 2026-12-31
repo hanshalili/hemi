@@ -27,8 +27,10 @@ const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", p
 // "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
 
-// What Claude may cost in a day, in millionths of a dollar: 50 cents. Only the owner can spend it.
+// What paid AI may cost in a day, in millionths of a dollar: 50 cents. Only the owner can spend it.
 export const MONEY_CAP = 500_000;
+// Paid words stop here, about four hours of talk, so that there is always money left to sum up.
+export const WORDS_MONEY_CAP = 400_000;
 // Wrong owner's codes one visitor may send in a day.
 export const GUESSES = 10;
 
@@ -73,12 +75,13 @@ export async function correct(store, now, kind, estimate, actual, visitor) {
   await store.put(`visitor:${visitor}`, Math.max(0, mine + actual - estimate));
 }
 
-// Charges money for a call to Claude. Answers false, and charges nothing, past the day's cap.
-export async function spendMoney(store, now, amount) {
+// Charges money for a call to a paid model. Answers false, and charges nothing, when the day's
+// spending would pass `most`.
+export async function spendMoney(store, now, amount, most = MONEY_CAP) {
   if (!(amount > 0) || !Number.isFinite(amount)) return false;
   await today(store, now);
   const spent = (await store.get("money")) ?? 0;
-  if (spent + amount > MONEY_CAP) return false;
+  if (spent + amount > Math.min(most, MONEY_CAP)) return false;
   await store.put("money", spent + amount);
   return true;
 }

@@ -6,6 +6,7 @@
 // The words come from the cloud: after Stop the worker sends the recording to Hemi's server,
 // which keeps nothing. The page says so beside the microphone. With "Keep sound on this device"
 // (`setCloud(false)`) nothing is uploaded, and a speech model is downloaded instead.
+import { ownerHeaders, usesClaude } from "./claude.js";
 import { Recording, forget, playable, unfinished } from "./recording.js";
 
 let receive = () => {};
@@ -161,7 +162,7 @@ function writeDown(one, marks) {
   // Its sound goes to the cloud only if the people in it were told so when it was made.
   hearing().postMessage({
     type: "rewrite", id: one.id, startedAt: one.talk.startedAt, spare: one.spare, marks,
-    cloud: one.talk.cloud && cloud(),
+    cloud: one.talk.cloud && cloud(), owner: one.talk.paid ? ownerHeaders() : {},
   });
 }
 
@@ -357,7 +358,7 @@ export const transport = {
       await audio.audioWorklet.addModule(new URL("capture.js", import.meta.url));
       const capture = new AudioWorkletNode(audio, "hemi-capture");
       const listener = hearing();
-      recording = new Recording(cloud());
+      recording = new Recording(cloud(), usesClaude());
       const one = recording;
       frame = 0;
       let loudest = 0; // in the last second
@@ -397,7 +398,7 @@ export const transport = {
       // Recording has begun. Live words follow when the speech model is ready.
       receive({ type: "state", state: "listening" });
       stage(cloud() ? "listening" : "loading speech");
-      listener.postMessage({ type: "load", ears: ears() });
+      listener.postMessage({ type: "load", ears: ears(), owner: ownerHeaders() });
     } catch (error) {
       console.error(error);
       fail(`This browser could not set up listening. A recent Chrome, Edge or Safari should work. To report this, send: "setup: ${String(error?.message ?? error).slice(0, 140)}".`);

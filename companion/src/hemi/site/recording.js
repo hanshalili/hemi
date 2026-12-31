@@ -36,9 +36,10 @@ const all = (id) => IDBKeyRange.bound([id, 0], [id, Infinity]);
 
 // The recording being made. `cloud` is whether the people were told that its sound goes to
 // Cloudflare: a recording made without that is never sent there later.
+// `paid` is the same for Grok at xAI, which writes the words down for the owner.
 export class Recording {
-  constructor(cloud) {
-    this.talk = { id: crypto.randomUUID(), startedAt: Date.now(), cloud };
+  constructor(cloud, paid = false) {
+    this.talk = { id: crypto.randomUUID(), startedAt: Date.now(), cloud, paid };
     // Pieces the browser would not store, such as in a private window or on a full device.
     // They are only in memory, so they do not survive a reload.
     this.spare = new Map();

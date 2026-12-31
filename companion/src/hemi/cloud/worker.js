@@ -22,7 +22,7 @@ const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt
 export class Budget extends DurableObject {
   spend(kind, neurons, visitor) { return spend(this.ctx.storage, Date.now(), kind, neurons, visitor); }
   correct(kind, estimate, actual, visitor) { return correct(this.ctx.storage, Date.now(), kind, estimate, actual, visitor); }
-  spendMoney(amount) { return spendMoney(this.ctx.storage, Date.now(), amount); }
+  spendMoney(amount, most) { return spendMoney(this.ctx.storage, Date.now(), amount, most); }
   correctMoney(estimate, actual) { return correctMoney(this.ctx.storage, Date.now(), estimate, actual); }
   wrongCode(visitor) { return wrongCode(this.ctx.storage, Date.now(), visitor); }
   locked(visitor) { return locked(this.ctx.storage, Date.now(), visitor); }
@@ -39,7 +39,7 @@ export default {
     const budget = {
       spend: (kind, neurons) => counts.spend(kind, neurons, visitor),
       correct: (kind, estimate, actual) => counts.correct(kind, estimate, actual, visitor),
-      spendMoney: (amount) => counts.spendMoney(amount),
+      spendMoney: (amount, most) => counts.spendMoney(amount, most),
       correctMoney: (estimate, actual) => counts.correctMoney(estimate, actual),
       wrongCode: () => counts.wrongCode(visitor),
       locked: () => counts.locked(visitor),
