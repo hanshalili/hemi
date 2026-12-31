@@ -18,8 +18,8 @@ export const THINK_CAP = 3000;
 // cannot spend the whole day's allowance from one address.
 export const VISITOR_CAP = 3000;
 
-const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", prompt: "write" };
-// "write" is writing for a person who asked, such as a prompt from what they said. It is
+const GROUPS = { words: "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write" };
+// "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
 
 const day = (now) => new Date(now).toISOString().slice(0, 10);

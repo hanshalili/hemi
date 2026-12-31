@@ -21,6 +21,7 @@ import {
 } from "./choices.js";
 import { notesAsText, workOut } from "./notes.js";
 import { Library, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
 import { tidied, tidy } from "./tidy.js";
 
 const $ = (id) => document.getElementById(id);
@@ -147,6 +148,7 @@ function setState(state) {
   // The state itself changes at once; only the drawing waits for the change of shape, and
   // it reads the state as it is by then, so two quick changes cannot land out of order.
   app.dataset.state = state;
+  stayAwake();
   morph(drawComposer, hearingWanted(state) !== !$("hearing").hidden);
   $("status-text").textContent =
     { idle: "Not listening", starting: "Waking up", listening: "Listening" }[state];
@@ -163,8 +165,30 @@ function setState(state) {
   if (state !== "listening") showPreview("");
   if (state === "listening") tell("");
   if (state === "listening") heardVoices = [];
-  if (state === "idle") { lastHeard = live ?? lastHeard; live = null; drawSide(); }
+  if (state === "idle") { lastHeard = live ?? lastHeard; live = null; drawSide(); if (shown) drawWork(); }
 }
+
+// A phone that dims and locks its screen closes the microphone, which would cut a long
+// recording short. While Hemi listens the screen is asked to stay on; where the device does
+// not allow that, listening works as before.
+let awake = null;
+async function stayAwake() {
+  const wanted = app.dataset.state === "listening" && document.visibilityState === "visible";
+  if (!wanted) {
+    awake?.release().catch(() => {});
+    awake = null;
+    return;
+  }
+  if (awake && !awake.released) return;
+  try {
+    const lock = await navigator.wakeLock?.request("screen");
+    if (app.dataset.state === "listening") awake = lock ?? null;
+    else lock?.release().catch(() => {});
+  } catch {
+    // Low battery mode, or a browser without it.
+  }
+}
+document.addEventListener("visibilitychange", stayAwake);
 
 let fading = 0;
 function tell(text, notice = false, brief = false) {
@@ -413,6 +437,8 @@ function drawWork(away = false) {
     $("sketch").replaceChildren();
     return;
   }
+  // Once Hemi's AI has summed the session up, that takes the place of what the rules found.
+  if (canTidy && shown.notes) return drawSummary(shown);
   const notes = workOut(shown.turns);
   const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
   const waiting = notes.ideas.filter((idea) => idea.standing === "open");
@@ -434,25 +460,9 @@ function drawWork(away = false) {
     work.push(element("h2", "", "No answer yet"), list);
   }
   if (notes.ideas.length) work.push(element("p", "work-state", notes.settled ? "It sounds settled." : shown === live ? "Still being worked out." : ""));
-  // People Hemi told apart in the session that just ended and has no name for. Remembering
-  // one is that person's choice, asked in the Voices dialog; nothing is kept from here.
-  if (shown === lastHeard && shown !== live && heardVoices.length) {
-    const list = element("ul", "ideas");
-    list.append(...heardVoices.map((voice) => {
-      const row = element("li", "idea");
-      const go = element("button", "button button-small", `Remember ${voice.speaker}`);
-      go.type = "button";
-      go.addEventListener("click", () => openVoices(voice.speaker));
-      row.append(element("span", "idea-text", voice.speaker), element("small", "idea-who", `Spoke for about ${Math.round(voice.seconds)} seconds`), go);
-      return row;
-    }));
-    // First in the window: it is the one thing here that goes away, when listening starts again.
-    work.unshift(
-      element("h2", "", "People Hemi can remember"),
-      element("p", "work-note", "Only with that person's yes. Hemi then knows their voice in later sessions, on this device."),
-      list,
-    );
-  }
+  // First the summary, once listening has stopped: it is what most people come back for.
+  if (canTidy && shown !== live && shown.turns.length) work.unshift(...sumOffer(shown));
+  work.unshift(...peopleToRemember());
   $("work").replaceChildren(...work);
 
   const card = element("div", "sketch-card");
@@ -477,6 +487,106 @@ function drawWork(away = false) {
     element("p", "work-note", `Hemi writes this for the AI you use. Nothing is sent: Hand off shows all of it, and you copy it to ${partner} once the people who spoke agree.`),
     pass,
   );
+}
+
+// People Hemi told apart in the session that just ended and has no name for. Remembering one
+// is that person's choice, asked in the Voices dialog; nothing is kept from here.
+function peopleToRemember() {
+  if (shown === lastHeard && shown !== live && heardVoices.length) {
+    const list = element("ul", "ideas");
+    list.append(...heardVoices.map((voice) => {
+      const row = element("li", "idea");
+      const go = element("button", "button button-small", `Remember ${voice.speaker}`);
+      go.type = "button";
+      go.addEventListener("click", () => openVoices(voice.speaker));
+      row.append(element("span", "idea-text", voice.speaker), element("small", "idea-who", `Spoke for about ${Math.round(voice.seconds)} seconds`), go);
+      return row;
+    }));
+    // First in the window: it is the one thing here that goes away, when listening starts again.
+    return [
+      element("h2", "", "People Hemi can remember"),
+      element("p", "work-note", "Only with that person's yes. Hemi then knows their voice in later sessions, on this device."),
+      list,
+    ];
+  }
+  return [];
+}
+
+// The offer to sum a session up, and the summary itself. Summing up is the one thing here
+// that sends words, only on the press, and the line beside the button says where they go.
+let summing = null; // the session Hemi's AI is reading now
+function sumButton(conversation, label) {
+  const go = element("button", "button button-main", label);
+  go.type = "button";
+  go.id = "sum-up";
+  go.disabled = summing !== null;
+  if (summing === conversation) go.replaceChildren(element("b", "busy-word", busyWord()));
+  go.addEventListener("click", () => sumSession(conversation));
+  return go;
+}
+const SUM_NOTE = "Summary, next steps and prompts. Sends these words to Cloudflare, where Gemma, an open AI model from Google, reads them. Nothing is kept there. Press it only if the people who spoke are fine with that.";
+function sumOffer(conversation) {
+  return [sumButton(conversation, "Sum up"), element("p", "work-note", SUM_NOTE)];
+}
+async function sumSession(conversation) {
+  if (summing) return;
+  summing = conversation;
+  tell("");
+  drawWork();
+  drawBusy();
+  const answer = await sumUp(conversation);
+  summing = null;
+  if (answer.notes) {
+    conversation.notes = answer.notes;
+    // The first words make a poor title. A name the person gave stays.
+    if (!conversation.named && answer.notes.title) {
+      conversation.title = answer.notes.title;
+      if (conversation === shown) title.textContent = conversation.title;
+    }
+  } else if (conversation === shown) tell(answer.problem);
+  changed(conversation);
+  drawWork(!shown);
+  drawBusy();
+  if (answer.notes && conversation === shown) $("pane-work").scrollTop = 0;
+}
+function drawSummary(conversation) {
+  const { notes } = conversation;
+  const at = (moment) => clock.format(moment);
+  const work = [...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary)];
+  if (notes.points.length) {
+    const points = element("ul", "points");
+    points.append(...notes.points.map((point) => element("li", "", point)));
+    work.push(element("h2", "", "Key points"), points);
+  }
+  work.push(element("h2", "", "Next steps"));
+  if (notes.steps.length) {
+    const steps = element("ul", "ideas");
+    steps.append(...notes.steps.map((step) => {
+      const row = element("li", "idea step");
+      const go = element("button", "button button-small", "Get prompt");
+      go.type = "button";
+      go.setAttribute("aria-label", `Get a prompt for: ${step.text}`);
+      go.addEventListener("click", () => openHand(stepPrompt(step, notes, conversation, at)));
+      row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", `From ${step.by}`)] : []), go);
+      return row;
+    }));
+    work.push(steps);
+  } else work.push(element("p", "work-none", "Nothing to do came up."));
+  $("work").replaceChildren(...work);
+
+  const rest = [];
+  if (notes.project) {
+    const card = element("div", "sketch-card");
+    const go = element("button", "button button-main", "Start this project");
+    go.type = "button";
+    go.addEventListener("click", () => openHand(projectPrompt(notes, conversation, at)));
+    card.append(element("b", "sketch-title", notes.project.name), element("p", "sketch-about", notes.project.goal), go);
+    rest.push(element("h2", "", "Project"), card);
+  }
+  const again = sumButton(conversation, "Sum up again");
+  again.classList.remove("button-main");
+  rest.push(element("p", "work-note", "Hemi's AI wrote this and can get things wrong. The transcript is the record. Summing up again sends the words to Cloudflare again; nothing is kept there."), again);
+  $("sketch").replaceChildren(...rest);
 }
 // An empty conversation that was opened and left is not worth listing.
 function leave() {
@@ -794,7 +904,8 @@ titleEdit.addEventListener("keydown", (event) => {
 });
 titleEdit.addEventListener("blur", () => renameShown(true));
 
-const written = () => asText(shown, (at) => day.format(at), (at) => clock.format(at));
+const written = () =>
+  asText(shown, (at) => day.format(at), (at) => clock.format(at), shown.notes ? notesText(shown.notes) : "");
 
 $("copy").addEventListener("click", async () => {
   if (!shown) return;
@@ -827,14 +938,19 @@ handAgreed.addEventListener("change", drawHandOff);
 $("hand-off").addEventListener("click", () => {
   if (!shown) return;
   if (!shown.turns.length) return tell("There is nothing in this session to hand off yet.", true, true);
-  $("hand-text").value = handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns)));
+  openHand(handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns))), canTidy);
+});
+// Shows a prompt to read, change and take to an AI. One already written from the summary
+// needs no tidying.
+function openHand(prompt, tidyToo = false) {
+  $("hand-text").value = prompt;
   handAgreed.checked = false;
   $("hand-done").hidden = true;
-  $("hand-tidy-row").hidden = !canTidy;
+  $("hand-tidy-row").hidden = !tidyToo;
   drawHandOff();
   hand.showModal();
   $("hand-text").scrollTop = 0;
-});
+}
 
 // The one thing here that sends words: only on this press, and the line beside it says where.
 handTidy.addEventListener("click", async () => {
@@ -925,6 +1041,7 @@ const keep = $("keep");
 // goes to Cloudflare while Hemi listens, so every line that says where things stay must change.
 const cloudSwitch = $("cloud");
 const usesCloud = () => canCloud && hemi.cloud();
+const TO_HEMIS_AI = " When you press Sum up or Tidy, the words go to Hemi's AI on Cloudflare, which keeps nothing.";
 function drawKeeping() {
   keep.setAttribute("aria-checked", String(library.keeping));
   cloudSwitch.setAttribute("aria-checked", String(usesCloud()));
@@ -933,6 +1050,7 @@ function drawKeeping() {
       library.keeping
         ? "The words of new sessions are kept in this browser, on this device only, until you delete them."
         : "The words are not kept, so closing this page forgets them."}`;
+    if (canTidy) $("side-foot").textContent += TO_HEMIS_AI;
     if (!$("voices").hidden) $("side-foot").textContent += " A voice added under Voices stays on this device until you delete it.";
     $("agree-text").textContent = library.keeping
       ? "Hemi will hear everyone in the room, send the sound to Cloudflare to be turned into words, and keep the words on this device. Cloudflare keeps nothing. Start only if each person knows all of that and said yes."
@@ -945,6 +1063,7 @@ function drawKeeping() {
     : library.keeping
       ? "Sound is never saved or sent. The words of new sessions are kept in this browser, on this device only, until you delete them."
       : "Sound and words stay on this device. The words are not kept, so closing this page forgets them.";
+  if (canTidy) $("side-foot").textContent += TO_HEMIS_AI;
   // A session saved by hand stays too.
   if (canKeep && !library.keeping && library.kept.length) $("side-foot").textContent += " Sessions you saved stay on this device until you delete them.";
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
@@ -954,7 +1073,9 @@ function drawKeeping() {
     : "Hemi will hear everyone in the room. Start only if each person knows it is listening and said yes.";
   $("dock-note").textContent = canBuild
     ? "What Hemi hears stays on this device."
-    : "What Hemi hears and what you type stay on this device.";
+    : canTidy
+      ? "What Hemi hears and what you type stay on this device until you press Sum up or Tidy."
+      : "What Hemi hears and what you type stay on this device.";
 }
 
 cloudSwitch.addEventListener("click", async () => {

@@ -36,12 +36,12 @@ export function nameOf(turn) {
   return turn.speaker || (turn.note ? "Note" : "Someone");
 }
 
-// The conversation as plain text, for copying and downloading.
-export function asText(conversation, tellDay, tellTime) {
+// The conversation as plain text, for copying and downloading, under its summary if it has one.
+export function asText(conversation, tellDay, tellTime, summary = "") {
   const lines = conversation.turns.map(
     (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
   );
-  return [conversation.title, tellDay(new Date(conversation.startedAt)), "", ...lines, ""].join("\n");
+  return [conversation.title, tellDay(new Date(conversation.startedAt)), "", ...(summary ? [summary, "Transcript"] : []), ...lines, ""].join("\n");
 }
 
 // Whether one person did the talking, as far as Hemi can tell: it heard a single voice, or
@@ -115,6 +115,25 @@ export function matches(conversation, query) {
 const text = (value, limit) => (typeof value === "string" ? value.slice(0, limit) : "");
 const moment = (value) => (typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null);
 
+// A summary (see sum.js) as data: from the server, or from storage, where it may be old or
+// changed by hand. Anything that is not the expected shape is dropped. Null when there is
+// no summary in it.
+export function readNotes(raw) {
+  const words = (value, limit) => text(value, limit).trim();
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const summary = words(raw?.summary, 1000);
+  if (!summary) return null;
+  const name = words(raw.project?.name, 80);
+  const goal = words(raw.project?.goal, 400);
+  return {
+    title: words(raw.title, 80),
+    summary,
+    points: list(raw.points).map((point) => words(point, 300)).filter(Boolean),
+    steps: list(raw.steps).map((step) => ({ text: words(step?.text, 300), by: words(step?.by, 60) })).filter((step) => step.text),
+    project: name && goal ? { name, goal } : null,
+  };
+}
+
 // What is in storage could have been written by an older Hemi or changed by hand, so it is
 // read as data: anything that is not the expected shape is dropped.
 function readSaved(raw) {
@@ -135,6 +154,7 @@ function readSaved(raw) {
     conversations.push({
       id: item.id, startedAt, turns, kept: true,
       title: text(item.title, 120) || titleFrom(turns[0].text), named: item.named === true,
+      notes: readNotes(item.notes),
     });
   }
   return conversations;
@@ -165,6 +185,8 @@ export class Library {
       id: crypto.randomUUID(), startedAt: at.toISOString(), title: "New conversation", named: false,
       // Decided once, at the start: people agreed to this conversation being kept, or they did not.
       kept: this.keeping, turns: [],
+      // The summary, once the person has asked for one.
+      notes: null,
     };
     this.conversations.push(conversation);
     return conversation;
@@ -194,8 +216,8 @@ export class Library {
       const theirs = readSaved(this.storage.getItem(SAVED)).filter(
         (conversation) => !mine.has(conversation.id) && !this.removed.has(conversation.id),
       );
-      const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, turns }) => ({
-        id, startedAt, title, named,
+      const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, turns }) => ({
+        id, startedAt, title, named, ...(notes ? { notes } : {}),
         turns: turns.map(({ id: turnId, at, speaker, text: words, note }) => ({ id: turnId, at, speaker, text: words, note })),
       }));
       this.storage.setItem(SAVED, JSON.stringify({ version: 1, conversations }));

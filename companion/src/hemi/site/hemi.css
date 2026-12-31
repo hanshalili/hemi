@@ -609,3 +609,11 @@ button.idea-text:hover { text-decoration: underline; }
 @media (max-width: 600px) { .hand-tidy { flex-direction: column; gap: 0.4rem; } }
 /* A main button that is a link keeps the button's dark words, not the colour of a link. */
 a.button-main, a.button-main:visited { color: var(--paper); }
+
+/* The summary: what mattered, what to do, and a prompt for each. */
+.points { padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.step { grid-template-columns: 1fr auto; column-gap: 0.8rem; align-items: center; }
+.step .button { grid-column: 2; grid-row: 1 / span 2; }
+.step .idea-who { grid-column: 1; }
+#sum-up { justify-self: start; align-self: flex-start; }
+.sketch-card .button { justify-self: start; }
