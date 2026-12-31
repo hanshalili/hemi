@@ -47,6 +47,11 @@ window.hear = (conversation, number, text) => window.hemiSay({
 """
 
 
+IPHONE = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+)
+
 # The only thing the page may keep without being asked is the menu choices, which are settings
 # and hold no words anyone said.
 NOTHING_HEARD_IS_KEPT = "Object.keys(localStorage).every((key) => key === 'hemi.choices')"
@@ -594,8 +599,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
 
     # A link for a shortcut opens ready to listen, and asks for the one press a browser needs.
     page.goto(address + "app.html?listen")
-    expect(page.locator("#welcome-line")).to_have_text("Press the microphone to start.")
-    expect(page.locator("#listen-big")).to_be_focused()
+    expect(page.locator("#tap-start")).to_be_visible()
+    expect(page.locator("#tap-start")).to_be_focused()
     expect(page.locator("#status-text")).to_have_text("Not listening")
     shot("4-listen-link")
     page.keyboard.press("Enter")
@@ -856,6 +861,62 @@ def check_projects(page: Page, address: str) -> None:
     expect(row).to_have_count(0)
 
 
+# A microphone that a page may open by itself, and a browser that allows sound without a press
+# (window.soundAllowed) or does not.
+ACTION = """
+window.openings = 0;
+window.hemiDemo.microphone = async () => {
+  if (localStorage.getItem('test.refused')) throw new Error('refused');
+  window.openings += 1;
+  return { getTracks: () => [{ stop() { window.micClosed = true; } }] };
+};
+window.hemiDemo.start = async (opened) => {
+  window.openedBefore = Boolean(opened);
+  window.hemiSay({ type: "state", state: "listening" });
+};
+Object.defineProperty(AudioContext.prototype, 'state', {
+  get: () => localStorage.getItem('test.silent') ? 'suspended' : 'running' });
+"""
+
+
+def check_action(page: Page, address: str) -> None:
+    """An iPhone's Action button opens a link that starts Hemi, or asks for one tap."""
+    page.goto(address + "app.html")
+    page.click("#open-side")
+    page.click("#action-button")
+    page.click("#action-copy")
+    expect(page.locator("#action-copied")).to_have_text("Copied.")
+    link = page.evaluate("navigator.clipboard.readText()")
+    assert re.search(r"/app\?listen=[\w-]{13}$", link), link
+    status = page.locator("#status-text")
+    ready = page.locator("#ready")
+    # The link made here starts by itself, and the code does not stay in the address.
+    page.goto(link)
+    expect(status).to_have_text("Listening")
+    page.wait_for_timeout(600)
+    expect(ready).to_be_hidden()
+    assert page.evaluate("openedBefore") and page.url.endswith("/app"), page.url
+    # Somebody else's link never opens the microphone. One tap anywhere starts it.
+    page.goto(address + "app?listen=somebody-else")
+    expect(ready).to_be_visible()
+    assert page.evaluate("openings") == 0
+    page.mouse.click(60, 120)
+    expect(status).to_have_text("Listening")
+    expect(ready).to_be_hidden()
+    # Without its sound or the microphone Hemi does not start by itself.
+    for reason in ("silent", "refused"):
+        page.evaluate("(reason) => localStorage.setItem(`test.${reason}`, 1)", reason)
+        page.goto(link)
+        expect(ready).to_be_visible()
+        page.wait_for_timeout(1200)
+        expect(status).to_have_text("Not listening")
+        assert reason == "refused" or page.evaluate("micClosed")
+        page.evaluate("(reason) => localStorage.removeItem(`test.${reason}`)", reason)
+    page.click("#ready >> text=Not now")
+    expect(ready).to_be_hidden()
+    expect(status).to_have_text("Not listening")
+
+
 def check_recording(page: Page, address: str, shots: Path | None) -> None:
     """The live words are a preview. After Stop the words of the whole recording replace them."""
 
@@ -1054,6 +1115,17 @@ def main() -> None:
         check_projects(page, address)
         context.close()
         print("projects: all checks passed")
+        context = browser.new_context(
+            viewport={"width": 393, "height": 852},
+            user_agent=IPHONE,
+            permissions=["clipboard-read", "clipboard-write"],
+        )
+        context.add_init_script(STAND_IN + ACTION)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_action(page, address)
+        context.close()
+        print("the Action button: all checks passed")
         context = browser.new_context()
         context.add_init_script(ON_THE_MAC)
         page = context.new_page()
