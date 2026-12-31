@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DAY_CAP, THINK_CAP, VISITOR_CAP, correct, spend, used } from "../src/hemi/cloud/budget.js";
 import { fromHemi, visitorOf } from "../src/hemi/cloud/visitors.js";
+import { prompt } from "../src/hemi/cloud/prompt.js";
+import { sum } from "../src/hemi/cloud/sum.js";
 import { MAX_SECONDS, NEURONS_PER_MINUTE, RATE, wav, words } from "../src/hemi/cloud/words.js";
 
 function store() {
@@ -40,7 +42,7 @@ test("a refused charge charges nothing, and odd amounts are refused", async () =
   for (const amount of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(await spend(counts, NOON, "words", amount, "a"), false);
   assert.equal(await spend(counts, NOON, "something-else", 1, "a"), false);
   assert.equal(await spend(counts, NOON, "words", DAY_CAP + 1, "a"), false);
-  assert.deepEqual(await used(counts, NOON), { day: "2026-12-30", words: 0, think: 0, cap: DAY_CAP });
+  assert.deepEqual(await used(counts, NOON), { day: "2026-12-30", words: 0, think: 0, write: 0, cap: DAY_CAP, money: 0 });
 });
 
 test("a correction replaces the estimate with the real cost", async () => {
@@ -114,6 +116,18 @@ test("a call that fails is given back", async () => {
   const response = await words(sound(3), env, budget);
   assert.equal(response.status, 502);
   assert.equal(asked.corrected[0][2], 0);
+});
+
+test("when Cloudflare itself says the free allowance is gone, the page is told so", async () => {
+  const { asked, budget, env } = setting();
+  env.AI.run = async () => { throw new Error("AiError: 4006: you have used up your daily free allocation of 10,000 neurons"); };
+  const response = await words(sound(3), env, budget);
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).problem, "used-up");
+  assert.equal(asked.corrected[0][2], 0);
+  const said = () => new Request("https://hemi.computer/api/x", { method: "POST", body: JSON.stringify({ turns: [{ who: "", text: "call the hall" }] }) });
+  assert.equal((await sum(said(), env, budget)).status, 429);
+  assert.equal((await prompt(said(), env, budget)).status, 429);
 });
 
 test("what is not a short piece of sound is refused before anything is charged", async () => {

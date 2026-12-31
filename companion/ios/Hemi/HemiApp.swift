@@ -4,7 +4,7 @@ import SwiftUI
 /// its ears.
 @main
 struct HemiApp: App {
-    @State private var model = ListenModel()
+    private let model = ListenModel.shared
 
     var body: some Scene {
         WindowGroup {

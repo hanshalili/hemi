@@ -47,7 +47,13 @@ struct WebScreen: UIViewRepresentable {
           const tell = (message) => window.webkit.messageHandlers.hemi.postMessage(message);
           let receive = () => {};
           // What the app says to the page: the same messages the web ears send.
-          window.hemiNative = { receive: (message) => receive(message) };
+          window.hemiNative = {
+            receive(message) {
+              // The iPhone's Action button presses the page's own button.
+              if (message.type === "press") document.getElementById("mic").click();
+              else receive(message);
+            },
+          };
           window.hemiDemo = {
             canBuild: false,
             canKeep: true,
@@ -59,7 +65,7 @@ struct WebScreen: UIViewRepresentable {
               receive({ type: "state", state: "idle" });
               tell({ do: "ready" });
             },
-            // The page only calls this after the owner said everyone agreed.
+            // Called when the owner presses the microphone.
             async start() { tell({ do: "start" }); },
             async stop() { tell({ do: "stop" }); },
           };

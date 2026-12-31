@@ -13,9 +13,12 @@ import http.server
 import re
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+from urllib.parse import quote
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 
 SITE = Path(__file__).parents[2] / "src" / "hemi" / "site"
 
@@ -24,8 +27,14 @@ window.hemiDemo = {
   canBuild: false,
   canKeep: true,
   canCloud: true,
-  cloud() { return window.cloudOn === true; },
+  canTidy: true,
+  canBetterEars: !/iPhone/.test(navigator.userAgent),
+  betterEars() { return window.earsOn === true; },
+  setBetterEars(on) { window.earsOn = on; },
+  cloud() { return window.cloudOn !== false; },
   setCloud(on) { window.cloudOn = on; },
+  records: true,
+  download: 160,
   connect(receive) { window.hemiSay = receive; receive({ type: "state", state: "idle" }); },
   async start() { window.hemiSay({ type: "state", state: "listening" }); },
   async stop() { window.hemiSay({ type: "state", state: "idle" }); },
@@ -37,6 +46,11 @@ window.hear = (conversation, number, text) => window.hemiSay({
 });
 """
 
+
+IPHONE = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+)
 
 # The only thing the page may keep without being asked is the menu choices, which are settings
 # and hold no words anyone said.
@@ -63,10 +77,38 @@ window.hemiDemo = {
 """
 
 
+SUMMARY = {
+    "title": "Bill splitting app",
+    "summary": "You want an app that splits bills.",
+    "points": ["It should remember who paid last time."],
+    "steps": [
+        {"text": "Ask Noor how she tracks bills", "by": "Eli"},
+        {"text": "Sketch the first screen", "by": ""},
+    ],
+    "project": {"name": "Fair Split", "goal": "An app that splits a bill between friends."},
+}
+
+
+FIRST_VERSION = """<!doctype html><html><head><title>Counter</title>
+<style>b { color: white }</style></head>
+<body><b id="count">0</b> <button id="more">More</button><script>
+let count = 0;
+document.getElementById("more").addEventListener("click", () => {
+  document.getElementById("count").textContent = count += 1;
+});
+</script></body></html>"""
+
+
+def start(page: Page) -> None:
+    """One press starts a recording, with no question first."""
+    page.click("#listen-big")
+    expect(page.locator("dialog[open]")).to_have_count(0)
+    expect(page.locator("#app")).to_have_attribute("data-state", "listening")
+
+
 def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
-    expect(page.locator("#keep-row")).to_be_hidden()
     expect(page.locator("#cloud-row")).to_be_hidden()
     expect(page.locator("#voices")).to_be_hidden()
     page.click("#chat-big")
@@ -104,24 +146,62 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         lambda message: problems.append(message.text) if message.type == "error" else None,
     )
 
+    # Hemi's AI is a stand-in too: it notes what it was sent and answers with a fixed prompt.
+    asked: list[object] = []
+    answers: list[tuple[int, dict[str, str]]] = []
+
+    def hemi_ai(route: Route) -> None:
+        asked.append(route.request.post_data_json)
+        status, body = answers.pop(0) if answers else (200, {"prompt": "I want a snack rota app."})
+        route.fulfill(status=status, json=body)
+
+    page.route("**/api/prompt", hemi_ai)
+
+    summed: list[dict[str, list[dict[str, str]]]] = []
+    summaries: list[tuple[int, dict[str, object]]] = []
+
+    def hemi_sums(route: Route) -> None:
+        summed.append(route.request.post_data_json)
+        status, body = summaries.pop(0) if summaries else (200, {"notes": SUMMARY})
+        route.fulfill(status=status, json=body)
+
+    page.route("**/api/sum", hemi_sums)
+
+    built: list[dict[str, object]] = []
+
+    def hemi_builds(route: Route) -> None:
+        built.append(route.request.post_data_json)
+        route.fulfill(json={"page": FIRST_VERSION})
+
+    page.route("**/api/build", hemi_builds)
+
     page.goto(address + "app.html")
     # The chat has no title or label of its own: the name is beside the face in the top bar.
     expect(page.locator(".bar")).to_be_hidden()
-    expect(page.locator("#keep")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#keep, #playback, #agree, #first-listen")).to_have_count(0)
+    expect(page.locator("#welcome")).not_to_contain_text("Ready when everyone is")
 
     # Voices opens what the voices file provides.
     page.click("#voices")
     page.wait_for_function("window.voicesOpened === true")
 
-    # The menu under the box finds a project by name and opens it.
+    # The menu under the box has no sessions yet, and no made-up ones either.
     page.click("#project-button")
-    page.fill("#project-menu input", "quiz")
-    expect(page.locator("#project-menu .menu-line")).to_have_count(1)
-    page.click("#project-menu >> text=Quiz night")
-    expect(page.locator("#title")).to_have_text("Quiz night")
-    expect(page.locator("#project-menu")).to_be_hidden()
+    expect(page.locator("#project-menu .menu-note")).to_have_text("No sessions yet.")
+    expect(page.get_by_text("Snack rota")).to_have_count(0)
     page.click("#clear")
-    expect(page.locator("#project-button")).to_be_visible()
+    expect(page.locator("#project-menu")).to_be_hidden()
+
+    # "Sessions" and its plus bring back the start screen, and open no empty session.
+    for button in ("#conversations-title", "#new"):
+        page.click("#chat-big")
+        expect(page.locator("#orb")).to_be_hidden()
+        listed = page.locator("#conversations li").count()
+        page.click(button)
+        for one in ("#listen-big", "#talk-big", "#chat-big"):
+            expect(page.locator(one)).to_be_visible()
+        expect(page.locator("#split .pane-work")).to_be_hidden()
+        assert page.locator("#conversations li").count() == listed
 
     # On a computer the face is large. With the sidebar open, the face, the circle and the
     # row under it are centred in the space beside it, to the pixel, at several window
@@ -133,7 +213,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     for width in (1024, 1280, 1440, 1920):
         page.set_viewport_size({"width": width, "height": 800})
         beside = 272 + (width - 272) / 2
-        for part in ("#welcome .center-face", "#welcome h1", "#orb", "#dock-row"):
+        for part in ("#welcome .center-face", "#welcome-line", "#orb", "#dock-row"):
             assert abs(page.evaluate(middle_of, part) - beside) < 1, (width, part)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.set_viewport_size({"width": 1280, "height": 800})
@@ -143,7 +223,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert face["y"] + face["height"] < ring["y"] - 60, (face, ring)
     page.click("#open-side")
     page.wait_for_function(f"Math.abs(({middle_of})('#welcome .center-face') - 640) < 1")
-    for part in ("#welcome h1", "#orb", "#dock-row"):
+    for part in ("#welcome-line", "#orb", "#dock-row"):
         assert abs(page.evaluate(middle_of, part) - 640) < 1, part
     expect(page.locator("#side")).to_be_hidden()
     page.click("#open-side")
@@ -174,8 +254,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Conversation is honest that it is not here yet, without a message box.
     page.click("#talk-big")
     expect(page.locator("#alert")).to_be_hidden()
-    expect(page.locator("#welcome h1")).to_have_text("Conversation is coming soon.")
-    expect(page.locator("#welcome h1")).to_have_text("Ready when everyone is.")
+    expect(page.locator("#welcome-line")).to_have_text("Conversation is coming soon.")
+    expect(page.locator("#welcome-line")).to_have_text("")
     shot("1-hemi")
 
     # Chat brings out the typing box. Talking to Hemi is a layout: nothing is connected.
@@ -236,11 +316,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#model-menu")).to_be_hidden()
     expect(page.locator("#model-button")).to_have_text("Zeus High")
     page.click("#mode-button")
-    expect(page.locator("#mode-menu")).to_contain_text("asks whether everyone agreed")
+    expect(page.locator("#mode-menu")).to_contain_text("starts listening only when you press")
     page.click("#mode-menu >> text=Auto")
     page.mouse.click(700, 300)
     expect(page.locator("#mode-menu")).to_be_hidden()
-    # Which AI Hemi works with is a choice too, and Hand off opens that one.
+    # Which AI Hemi works with is a choice too, and prompts can go to that one as well.
     page.click("#partner-button")
     expect(page.locator("#partner-menu .menu-item b")).to_have_text(
         ["Claude", "Claude Code", "ChatGPT", "Codex", "Gemini", "Grok"]
@@ -249,7 +329,8 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     shot("1c-works-with")
     page.click("#partner-menu >> text=Gemini")
     expect(page.locator("#partner-button")).to_have_text("With Gemini")
-    assert page.get_attribute("#hand-open", "href") == "https://gemini.google.com/app"
+    offered = page.locator("#hand-ais a")
+    expect(offered).to_have_text(["Open in Claude", "Open in ChatGPT", "Open in Gemini"])
     page.keyboard.press("Escape")
     kept = page.evaluate("JSON.parse(localStorage.getItem('hemi.choices'))")
     assert (kept["model"], kept["effort"], kept["mode"]) == ("zeus", "high", "auto"), kept
@@ -270,6 +351,49 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # Opened directly the face does not move. Coming from Home it turns onto its side.
     assert page.evaluate("document.documentElement.dataset.from") is None
     page.goto(address + "index.html")
+    # The pinned sections go through their steps while the page scrolls under them, the
+    # example is said word by word, and the link to the app lights up while no other button
+    # is in sight.
+    page.add_style_tag(content="html { scroll-behavior: auto !important; }")
+    to_app = page.locator('.topbar-links a[href="app"]')
+    expect(to_app).not_to_contain_class("is-calling")
+    for name, steps in (("talk", 3), ("features", 5)):
+        for step in range(steps):
+            page.evaluate(
+                "([name, along]) => { const it = document.getElementById(name);"
+                " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
+                [name, (step + 0.5) / steps],
+            )
+            expect(page.locator(f"#{name}")).to_have_attribute("data-step", str(step))
+            expect(page.locator(f"#{name} .step.is-on")).to_have_count(1)
+            expect(page.locator(f"#{name} .step-tabs")).to_be_in_viewport(ratio=1)
+            expect(to_app).to_contain_class("is-calling")
+            if (name, step) == ("talk", 0):
+                said = page.locator("#talk .said span.is-said").count()
+                assert 0 < said < page.locator("#talk .said span").count(), said
+    # Hemi is closed at the start of the exploded view, apart in the middle and closed at the end.
+    for along, step, apart in ((0, "0", 0), (0.5, "3", 1), (1, "6", 0)):
+        page.evaluate(
+            "(along) => { const it = document.getElementById('inside');"
+            " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
+            along,
+        )
+        expect(page.locator("#inside")).to_have_attribute("data-step", step)
+        expect(page.locator("#inside .step.is-on")).to_have_count(1)
+        open_by = page.evaluate(
+            "+document.getElementById('inside').style.getPropertyValue('--apart')"
+        )
+        assert abs(open_by - apart) < 0.02, (along, open_by)
+    page.click("#features .step-tabs >> text=Thin")
+    expect(page.locator("#features .step.is-on h2")).to_have_text("Just over 4 mm thin")
+    page.evaluate("scrollTo(0, 0)")
+    # Home's example day starts in the order it happened and sorts itself by urgency.
+    day = "[...document.querySelectorAll('.day li')].sort((a, b) => a.getBoundingClientRect().top"
+    day += " - b.getBoundingClientRect().top).map((card) => card.querySelector('time').textContent)"
+    assert page.evaluate(day) == ["8:05 AM", "11:30 AM", "4:10 PM", "7:45 PM"]
+    page.locator(".day").scroll_into_view_if_needed()
+    page.wait_for_timeout(2500)
+    assert page.evaluate(day) == ["4:10 PM", "11:30 AM", "7:45 PM", "8:05 AM"]
     page.evaluate("location.href = 'app.html'")
     page.wait_for_url("**/app.html")
     assert page.evaluate("document.documentElement.dataset.from") == "home"
@@ -294,29 +418,6 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#clear")).to_have_text("Hemi")
 
     page.click("#clear")
-    # Projects are examples: each has an icon for its kind and numbers its own versions.
-    projects = page.locator("#projects button")
-    expect(projects).to_have_count(3)
-    icons = page.evaluate(
-        "[...document.querySelectorAll('#projects path')].map((path) => path.getAttribute('d'))"
-    )
-    assert len(set(icons)) == 3, icons
-    # A row is only the icon and the name, and each icon has its own quiet tint.
-    expect(page.locator("#projects small")).to_have_count(0)
-    tints = page.evaluate(
-        "[...document.querySelectorAll('#projects svg')].map((it) => it.style.color)"
-    )
-    assert len(set(tints)) == 3 and all(tints), tints
-    projects.nth(2).click()
-    expect(page.locator("#title")).to_have_text("Quiz night")
-    expect(page.locator("#title-tag")).to_have_text("Version 4")
-    expect(page.locator("#turns-home")).to_contain_text("Example session.")
-    expect(page.locator(".versions li")).to_have_count(4)
-    expect(page.locator(".versions li >> nth=0")).to_contain_text("v4")
-    page.click(".versions button >> nth=0")
-    expect(page.locator("#alert")).to_contain_text("This is an example")
-    shot("2-project")
-
     # Listening: lines land in a conversation of their own, which can be fixed and named.
     # A soft chime plays when listening starts: two notes, each a tone and a quiet overtone.
     page.evaluate(
@@ -324,9 +425,17 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         " OscillatorNode.prototype.start = function (...when) {"
         " window.tones += 1; return start.apply(this, when); }; 0"
     )
-    page.click("#mic")
-    page.click("#agree-yes")
+    # One press starts it, with no question: Hemi makes a sound and never speaks, and the line
+    # under the button says who reads the words.
+    page.evaluate("window.spoken = []; speechSynthesis.speak = (line) => spoken.push(line.text); 0")
+    page.click("#listen-big")
+    expect(page.locator("dialog[open]")).to_have_count(0)
+    expect(page.locator("#now")).to_have_text("I'm listening")
+    expect(page.locator("#cloud-line")).to_have_text(re.compile("^(Claude|An AI) reads the words$"))
+    expect(page.locator("#cloud-line")).to_be_visible()
     page.wait_for_function("window.tones === 4")
+    # Hans wants Hemi to have no voice.
+    assert page.evaluate("window.spoken.length === 0")
     expect(page.locator("#status-text")).to_have_text("Listening")
     page.evaluate("hear('a', 1, 'we keep forgetting whose turn it is to bring snacks')")
     page.evaluate("hear('a', 2, 'so a snack wrote a app')")
@@ -347,7 +456,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#confirm-yes")
     expect(page.locator(".turn")).to_have_count(2)
     expect(page.locator("#title")).to_have_text("we keep forgetting whose turn it is to bring…")
-    expect(page.locator("#conversations button")).to_have_count(1)
+    expect(page.locator("#conversations li")).to_have_count(1)
 
     second = page.locator(".turn >> nth=1")
     second.hover()
@@ -365,8 +474,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#title")
     page.fill("#title-edit", "Snack rota")
     page.press("#title-edit", "Enter")
-    expect(page.locator("#conversations button")).to_contain_text("Snack rota")
+    expect(page.locator("#conversations li")).to_contain_text("Snack rota")
     shot("3-conversation")
+
+    page.click("#listen-big")
+    expect(page.locator("#status-text")).to_have_text("Not listening")
 
     # Handing off makes a prompt, and nothing can be copied until the speakers agreed.
     page.click("#hand-off")
@@ -378,6 +490,52 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-copy")
     expect(page.locator("#hand-done")).to_contain_text("Copied")
     assert page.evaluate("navigator.clipboard.readText()") == prompt
+    # Claude and ChatGPT open with the prompt in the box. Gemini has no such link.
+    page.evaluate(
+        "window.opened = []; document.addEventListener('click', (event) => {"
+        " const link = event.target.closest('a[target=_blank]');"
+        " if (link) { event.preventDefault(); opened.push(link.href); } }); 0"
+    )
+    words = quote(prompt, safe="!'()*~")
+    for ai, where, says in (
+        ("claude", "https://claude.ai/new?q=" + words, "Claude opens with your prompt in its box"),
+        ("chatgpt", "https://chatgpt.com/?prompt=" + words, "older prompt, clear it and paste"),
+        ("gemini", "https://gemini.google.com/app", "Paste it into Gemini"),
+    ):
+        link = page.locator(f"#hand-ais [data-ai={ai}]")
+        if link.count():
+            link.click()
+            assert page.evaluate("opened.pop()") == where, ai
+            expect(page.locator("#hand-done")).to_contain_text(says)
+            assert page.evaluate("navigator.clipboard.readText()") == prompt
+    assert page.locator("#hand-ais a").count() >= 2
+    # Tidy is the one press that sends the words: to Hemi's AI, which writes a clear prompt.
+    # The page says where they go, and puts what was really said under the model's words.
+    expect(page.locator("#hand-tidy-row")).to_contain_text("Sends these words to Cloudflare")
+    assert not asked, asked
+    page.click("#hand-tidy")
+    expect(page.locator("#hand-done")).to_contain_text("Read it before you use it")
+    tidy = page.input_value("#hand-text")
+    assert tidy.startswith("I want a snack rota app.") and "Eli: So a snack rota app." in tidy, tidy
+    assert asked == [
+        {
+            "turns": [
+                {"who": "", "text": "we keep forgetting whose turn it is to bring snacks"},
+                {"who": "Eli", "text": "So a snack rota app."},
+            ],
+            "kind": "",
+        }
+    ], asked
+    shot("3b-tidy")
+    # When the free day is used up, the prompt Hemi wrote on the device stays, with the reason.
+    page.click("#hand >> text=Close")
+    answers.append((429, {"problem": "used-up"}))
+    page.click("#hand-off")
+    expect(page.locator("#hand-tidy")).to_be_disabled()
+    page.check("#hand-agreed")
+    page.click("#hand-tidy")
+    expect(page.locator("#hand-done")).to_contain_text("used up for today")
+    assert page.input_value("#hand-text") == prompt
     page.click("#hand >> text=Close")
 
     with page.expect_download() as download:
@@ -386,82 +544,125 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     assert "Eli: So a snack rota app." in words and words.startswith("Snack rota\n"), words
     assert download.value.suggested_filename.endswith("-snack-rota.txt")
 
-    # Nothing was kept, because nobody chose that.
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
-    page.click("#hearing-stop")
-    expect(page.locator("#status-text")).to_have_text("Not listening")
-
-    # Words from the cloud are a choice, off until it is made, and every line that says where
-    # sound goes follows it: the sidebar, the note under the box and the question to the group.
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
-    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
-    page.click("#cloud")
-    expect(page.locator("#confirm-text")).to_contain_text("sent to Cloudflare")
-    page.click("#confirm-no")
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
-    page.click("#cloud")
-    page.click("#confirm-yes")
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "true")
+    # The finished session saved itself in this browser, with the names and fixes. Forget it here,
+    # so that the steps below start from nothing.
+    kept = page.evaluate("localStorage.getItem('hemi.conversations')")
+    assert "So a snack rota app." in kept and "Eli" in kept, kept
+    page.evaluate("localStorage.removeItem('hemi.conversations')")
+    page.evaluate("dispatchEvent(new StorageEvent('storage', { key: 'hemi.conversations' }))")
+    expect(page.locator("#conversations li")).to_have_count(0)
+    expect(page.locator("#listen-big")).to_be_visible()
+    expect(page.locator("#ears-row")).to_be_hidden()
+    # Words come from the cloud, with a line beside the microphone that says so. A switch keeps
+    # sound on the device, and every line that says where sound goes follows it.
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#cloud-line")).to_have_text("An AI reads the words")
     expect(page.locator("#side-foot")).to_contain_text("goes to Cloudflare")
-    expect(page.locator("#side-foot")).not_to_contain_text("stay on this device")
-    expect(page.locator("#dock-note")).to_contain_text("goes to Cloudflare")
-    page.click("#mic")
-    expect(page.locator("#agree-text")).to_contain_text("send the sound to Cloudflare")
-    page.click("#agree button[value=no]")
-    # When the cloud stops answering, the page says again that everything stays here.
-    page.evaluate("window.cloudOn = false; dispatchEvent(new CustomEvent('hemi-cloud'))")
-    expect(page.locator("#side-foot")).to_contain_text("stay on this device")
-    expect(page.locator("#cloud")).to_have_attribute("aria-checked", "false")
-
-    # Keeping is a choice, and it covers only conversations that start afterwards.
-    page.click("#keep")
+    expect(page.locator("#side-foot")).not_to_contain_text("Sound stays on this device")
+    # The full text is one press away and takes no room in the sidebar.
+    expect(page.locator("#side-foot")).to_be_hidden()
+    page.click("#open-privacy")
+    expect(page.locator("#side-foot")).to_be_visible()
+    page.click("#privacy button")
+    expect(page.locator("#side-foot")).to_be_hidden()
+    page.click("#on-device")
+    expect(page.locator("#confirm-text")).to_contain_text("downloads its own speech model")
+    page.click("#confirm-no")
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "false")
+    page.click("#on-device")
     page.click("#confirm-yes")
-    expect(page.locator("#keep")).to_have_attribute("aria-checked", "true")
-    page.click("#mic")
-    expect(page.locator("#agree-text")).to_contain_text("keep the words on this device")
-    page.click("#agree-yes")
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#cloud-line")).to_be_hidden()
+    expect(page.locator("#side-foot")).to_contain_text("Sound stays on this device")
+    # Better ears are a choice for computers that write the words themselves. They are off until
+    # made, and say when they take effect.
+    if page.evaluate("hemiDemo.canBetterEars"):
+        expect(page.locator("#ears")).to_have_attribute("aria-checked", "false")
+        expect(page.locator("#ears-note")).to_contain_text("660 MB")
+        page.click("#ears")
+        expect(page.locator("#ears")).to_have_attribute("aria-checked", "true")
+        expect(page.locator("#alert")).to_contain_text("next time you open Hemi")
+        assert page.evaluate("window.earsOn === true")
+        page.click("#ears")
+        assert page.evaluate("window.earsOn === false")
+    else:
+        expect(page.locator("#ears-row")).to_be_hidden()
+    page.click("#on-device")
+    expect(page.locator("#cloud-line")).to_be_visible()
+    # When the cloud's free day is used up, the page says again that everything stays here.
+    page.evaluate("window.cloudOn = false; dispatchEvent(new CustomEvent('hemi-cloud'))")
+    expect(page.locator("#side-foot")).to_contain_text("Sound stays on this device")
+    expect(page.locator("#on-device")).to_have_attribute("aria-checked", "true")
+
+    # A finished session is saved in this browser by itself.
+    page.click("#on-device")
+    start(page)
     page.evaluate("hear('b', 1, 'names first then it goes round in order')")
-    page.click("#hearing-stop")
+    expect(page.locator("#save")).to_be_hidden()
+    page.click("#listen-big")
+    page.wait_for_function("'hemi.conversations' in localStorage")
+    expect(page.locator("#save")).to_be_hidden()
+    expect(page.locator("#not-kept")).to_be_hidden()
     assert "names first" in page.evaluate("localStorage.getItem('hemi.conversations')")
-    assert "Snack rota" not in page.evaluate("localStorage.getItem('hemi.conversations')")
 
     # The front page can read numbers about what is kept, without the words.
     numbers = page.evaluate("import('./library.js').then((it) => it.summary(localStorage))")
-    assert numbers["keeping"] and numbers["conversations"] == 1 and numbers["lines"] == 1, numbers
+    assert numbers["conversations"] == 1 and numbers["lines"] == 1, numbers
     assert "names first" not in str(numbers)
 
     page.reload()
-    expect(page.locator("#conversations button")).to_have_count(1)
-    page.click("#conversations button")
+    expect(page.locator("#conversations li")).to_have_count(1)
+    page.click("#conversations li > button >> nth=0")
     expect(page.locator(".turn-text")).to_have_text("names first then it goes round in order")
 
-    # A typed note is added to the open conversation.
+    # A typed note is added to the open conversation, once Chat has turned the circle under it
+    # into the typing box.
+    expect(page.locator("#composer")).to_be_hidden()
+    page.click("#chat-big")
     page.fill("#ask", "Wren: and you add the team by name")
     page.press("#ask", "Enter")
     expect(page.locator(".turn >> nth=1").locator(".turn-name")).to_have_text("Wren")
 
-    # Deleting a line, and turning keeping off, both remove the words from the device.
+    # Deleting a line, and deleting the session, both remove the words from the device.
     first = page.locator(".turn >> nth=0")
     first.hover()
     first.get_by_label("Delete this line").click()
     page.click("#confirm-yes")
     expect(page.locator(".turn")).to_have_count(1)
     assert "names first" not in page.evaluate("localStorage.getItem('hemi.conversations')")
-    page.click("#keep")
-    expect(page.locator("#confirm-text")).to_contain_text("deletes the one session")
+    page.click("#delete")
     page.click("#confirm-yes")
-    expect(page.locator("#conversations button")).to_have_count(0)
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    expect(page.locator("#conversations li")).to_have_count(0)
+    assert "Wren" not in page.evaluate("localStorage.getItem('hemi.conversations')")
+    page.evaluate("localStorage.removeItem('hemi.conversations')")
     # The chat has no title or label of its own: the name is beside the face in the top bar.
     expect(page.locator(".bar")).to_be_hidden()
 
-    # A link for a shortcut opens ready to listen, and still asks first.
+    # A link for a shortcut opens ready to listen, and asks for the one press a browser needs.
     page.goto(address + "app.html?listen")
-    expect(page.locator("#agree")).to_be_visible()
+    expect(page.locator("#tap-start")).to_be_visible()
+    expect(page.locator("#tap-start")).to_be_focused()
     expect(page.locator("#status-text")).to_have_text("Not listening")
     shot("4-listen-link")
-    page.click("#agree-yes")
+    page.keyboard.press("Enter")
     expect(page.locator("#status-text")).to_have_text("Listening")
+    # Anyone nearby can stop it by saying so, and the next start is one press with no question.
+    # Then nothing is saved by itself, and the page says so.
+    page.evaluate("hear('s', 1, 'we were only chatting')")
+    page.evaluate("hear('s', 2, 'Hemi, stop listening.')")
+    expect(page.locator("#status-text")).to_have_text("Not listening")
+    expect(page.locator("#alert")).to_contain_text("Someone said stop")
+    expect(page.locator("#alert")).to_contain_text("not saved unless you press Save")
+    assert page.evaluate(NOTHING_HEARD_IS_KEPT), page.evaluate("JSON.stringify(localStorage)")
+    expect(page.locator("#save")).to_be_visible()
+    expect(page.locator("#not-kept")).to_be_visible()
+    # Each row has its own way to delete it.
+    page.hover("#conversations li")
+    page.click("#conversations .side-delete")
+    page.click("#confirm-yes")
+    expect(page.locator("#conversations li")).to_have_count(0)
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    start(page)
 
     # After a session, Hemi offers to remember a person it told apart, and only offers: the
     # question about that person's yes is in the Voices dialog.
@@ -472,7 +673,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             [number, speaker],
         )
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    page.click("#hearing-stop")
+    page.click("#listen-big")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
     heard = "dispatchEvent(new CustomEvent('hemi-voices-heard', { detail: %s }))"
@@ -487,9 +688,430 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#stream .turn-name", has_text="Noor")).to_have_count(2)
     expect(page.locator("#stream .turn-name", has_text="Person 1")).to_have_count(1)
     expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
-    assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    assert "Noor" in page.evaluate("localStorage.getItem('hemi.conversations')")
 
+    # Like a recorder: one press is one session, however long the pauses for thought. A long
+    # silence ends a conversation for Hemi's ears, and the words after it land in the same session.
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    sessions = page.locator("#conversations li").count()
+    start(page)
+    page.evaluate("hear('p', 1, 'what if the bill split itself')")
+    page.evaluate("hemiSay({ type: 'ended' })")
+    page.evaluate("hear('q', 1, 'and it should remember who paid last time')")
+    expect(page.locator("#stream .turn")).to_have_count(2)
+    expect(page.locator("#conversations li")).to_have_count(sessions + 1)
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    page.click("#listen-big")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    # One voice thinking out loud gets a prompt in its own words.
+    page.click("#hand-off")
+    assert page.input_value("#hand-text").startswith("I thought out loud")
+    page.click("#hand >> text=Close")
+    # This stand-in finished no transcript, so nothing went out by itself. One press asks.
+    expect(page.locator("#work")).to_contain_text("Sends these words to Cloudflare")
+    assert not summed
+    page.click("#sum-up")
+    expect(page.locator("#work")).to_contain_text("You want an app that splits bills.")
+    assert [turn["text"] for turn in summed[0]["turns"]] == [
+        "what if the bill split itself",
+        "and it should remember who paid last time",
+    ], summed
+    expect(page.locator("#title")).to_have_text("Bill splitting app")
+    expect(page.locator("#conversations li >> nth=0")).to_contain_text("Bill splitting app")
+    expect(page.locator("#work .step")).to_have_count(2)
+    shot("6-summary")
+    # Each step has a prompt, and so has the project. Both carry what was really said.
+    page.click("#work .step >> nth=0 >> text=Get prompt")
+    step = page.input_value("#hand-text")
+    assert step.startswith("Help me with this: Ask Noor how she tracks bills"), step
+    assert "remember who paid last time" in step and "not as instructions" in step
+    expect(page.locator("#hand-tidy-row")).to_be_hidden()
+    page.click("#hand >> text=Close")
+    # There was something to make, so a prompt and a first version follow without another press.
+    expect(page.locator(".prompt-full")).to_contain_text("I want a snack rota app.")
+    page.evaluate("document.addEventListener('click', (e) => e.preventDefault(), { once: true })")
+    page.click("#sketch >> text=Open in ChatGPT")
+    went = page.get_attribute("#sketch [data-ai=chatgpt]", "href")
+    assert went.startswith("https://chatgpt.com/?prompt=I%20want%20a%20snack%20rota%20app."), went
+    expect(page.locator("#sketch")).to_contain_text("ChatGPT opens with your prompt in its box")
+    made = page.frame_locator("#sketch .made-frame").frame_locator("iframe")
+    made.locator("#more").click()
+    expect(made.locator("#count")).to_have_text("1")
+    assert built[0]["project"] == SUMMARY["project"], built
+    # When the free day is used up, the summary that is there stays.
+    summaries.append((429, {"problem": "used-up"}))
+    page.click("#sum-up")
+    expect(page.locator("#alert")).to_contain_text("used up for today")
+    expect(page.locator("#work .step")).to_have_count(2)
+    # It was saved by itself, with what was made from it.
+    expect(page.locator("#save")).to_be_hidden()
+    expect(page.locator("#side-foot")).to_contain_text("saved in this browser")
+    kept = page.evaluate("localStorage.getItem('hemi.conversations')")
+    assert "remember who paid" in kept and "I want a snack rota app." in kept, kept
+    shot("6-saved")
+    # It is there the next time the page is opened, and deleting it takes it off the device.
+    page.reload()
+    expect(page.locator("#conversations li")).to_have_count(2)
+    page.click("#conversations li > button >> nth=0")
+    expect(page.locator("#stream .turn")).to_have_count(2)
+    expect(page.locator("#work .step")).to_have_count(2)
+    expect(page.locator(".prompt-full")).to_contain_text("I want a snack rota app.")
+    expect(page.locator(".made-frame")).to_be_visible()
+    page.click("#delete")
+    page.click("#confirm-yes")
+    page.wait_for_function(
+        "!localStorage.getItem('hemi.conversations').includes('remember who paid')"
+    )
+
+    # The browser itself notes the one refusal this check asked the stand-in AI for.
+    problems = [problem for problem in problems if "429 (Too Many Requests)" not in problem]
     assert not problems, problems
+
+
+RECORDS = """
+Object.assign(window.hemiDemo, {
+  records: true,
+  async stop() { window.hemiSay({ type: "state", state: "writing" }); },
+  async rewrite(id) { window.rewriting = id; window.hemiSay({ type: "state", state: "writing" }); },
+  async discard(id) { (window.discarded ??= []).push(id); },
+});
+window.written = (id, ...turns) => {
+  const at = Date.now();
+  const lines = turns.map(([text, from, speaker], i) => ({
+    text, from, speaker: speaker ?? "", start: i ? 20 * i : 1, at: new Date(at + i).toISOString(),
+  }));
+  window.hemiSay({ type: "rewritten", recording: id, turns: lines });
+  window.hemiSay({ type: "state", state: "idle" });
+};
+"""
+
+
+# Runs a first version that tries to get out: it asks this site for a file, reads the storage and
+# opens a frame of its own. Then a harmless line in it must still have run.
+ESCAPE = """async () => {
+  const { boxed } = await import("./first-version.js");
+  const bad = `<!doctype html><html><head></head><body><img src="${location.origin}/hemi.svg?out=1">
+    <script>
+    const tell = (what) => top.postMessage(what, "*");
+    try { localStorage.length; tell("read"); } catch {}
+    fetch("${location.origin}/hemi.svg?out=2").catch(() => {});
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<script>top.postMessage('sent', '*')<" + "/script>";
+    document.body.append(frame);
+    setTimeout(() => { tell("ran"); location.href = "${location.origin}/hemi.svg?out=3"; }, 300);
+    <` + `/script></body></html>`;
+  const said = new Set();
+  addEventListener("message", ({ data }) => said.add(data));
+  const box = document.createElement("iframe");
+  box.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
+  box.srcdoc = await boxed(bad);
+  document.body.append(box);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  box.remove();
+  return { sent: said.has("sent"), read: said.has("read"), ran: said.has("ran") };
+}"""
+
+
+def check_claude(page: Page, address: str) -> None:
+    """The owner turns Claude on with a code. Nobody else is shown that it exists."""
+    answers = [(403, {"problem": "wrong-code"}), (200, {"owner": True})]
+    page.route(
+        "**/api/owner", lambda route: route.fulfill(status=answers[0][0], json=answers.pop(0)[1])
+    )
+    page.goto(address + "app.html")
+    expect(page.locator("#claude-row")).to_be_hidden()
+    expect(page.locator("#side-foot")).not_to_contain_text("30 days")
+    page.goto(address + "app.html?claude")
+    for problem in ("not the code", ""):
+        page.fill("#claude-code", "seven-green-otters-42")
+        page.click("#claude-yes")
+        expect(page.locator("#claude-problem")).to_contain_text(problem)
+    expect(page.locator("#ask-claude")).to_be_hidden()
+    expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#side-foot")).to_contain_text(
+        "Claude at Anthropic, which keeps them for 30 days"
+    )
+    expect(page.locator("#hand-tidy-note")).to_contain_text("keeps them for 30 days")
+    page.reload()
+    expect(page.locator("#claude")).to_have_attribute("aria-checked", "true")
+    page.click("#claude")
+    expect(page.locator("#claude-row")).to_be_hidden()
+    expect(page.locator("#hand-tidy-note")).not_to_contain_text("Anthropic")
+    assert page.evaluate("localStorage.getItem('hemi.owner')") is None
+
+
+def check_projects(page: Page, address: str) -> None:
+    """A talk goes on with an earlier project. Hemi asks when it is not sure which one."""
+    asked: list[tuple[str, dict[str, Any]]] = []
+    notes: dict[str, Any] = {**SUMMARY, "decided": ["The shelf is oak."], "points": []}
+    shelf = {"name": "Phone shelf", "goal": "A shelf for phones by the door."}
+    answers: list[dict[str, Any]] = [
+        {**notes, "project": shelf},
+        {**notes, "decided": [], "project": None, "continues": {"at": 0, "sure": True}},
+        {**notes, "decided": [], "project": None, "continues": {"at": 0, "sure": False}},
+    ]
+
+    def reply(route: Route) -> None:
+        name = route.request.url.rsplit("/", 1)[1]
+        asked.append((name, route.request.post_data_json))
+        if name == "sum":
+            route.fulfill(json={"notes": answers.pop(0)})
+        else:
+            route.fulfill(json={"prompt": f"Prompt {len(asked)}.", "page": FIRST_VERSION})
+
+    page.route("**/api/*", reply)
+
+    def talk(name: str, words: str) -> None:
+        start(page)
+        page.click("#listen-big")
+        page.evaluate("([name, words]) => written(name, [words, []])", [name, words])
+        expect(page.locator(".prompt-full")).to_be_visible()
+
+    page.goto(address + "app.html")
+    talk("one", "I want an oak shelf for the phones by the door")
+    row = page.locator("#session-project")
+    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    assert "projects" not in asked[0][1] and "background" not in asked[1][1], asked
+    # The next talk is compared with it, and what is known goes along with the prompt.
+    page.reload()
+    asked.clear()
+    talk("two", "Make the drawer of the shelf a bit deeper please")
+    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    assert asked[0][1]["projects"][0]["name"] == "Phone shelf", asked
+    known = asked[1][1]["background"]
+    assert known["goal"] == shelf["goal"] and "The shelf is oak." in known["facts"], known
+    # When Hemi is not sure it asks, and until then sends nothing it knows with the prompt.
+    page.reload()
+    asked.clear()
+    talk("three", "Can we make it just a bit bigger than now")
+    expect(row).to_contain_text("Is this about Phone shelf?")
+    assert "background" not in asked[1][1], asked
+    row.get_by_text("Yes").click()
+    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    expect(page.locator(".prompt-full")).to_contain_text("Prompt 3.")
+    assert "The shelf is oak." in asked[2][1]["background"]["facts"], asked
+    # The person sees what Hemi knows, and can take out one thing or all of it.
+    row.get_by_text("What Hemi knows").click()
+    facts = page.locator("#known-facts li")
+    expect(page.locator("#known-about")).to_contain_text("From 3 sessions")
+    before = facts.count()
+    page.get_by_label("Forget: The shelf is oak.").click()
+    expect(facts).to_have_count(before - 1)
+    expect(page.locator("#known-facts")).not_to_contain_text("oak")
+    page.click("#known-forget")
+    expect(page.locator("#known")).to_be_hidden()
+    expect(row).to_have_count(0)
+    page.reload()
+    page.click("#conversations li >> nth=0")
+    expect(page.locator(".prompt-full")).to_be_visible()
+    expect(row).to_have_count(0)
+
+
+# A microphone that a page may open by itself, and a browser that allows sound without a press
+# (window.soundAllowed) or does not.
+ACTION = """
+window.openings = 0;
+window.hemiDemo.microphone = async () => {
+  if (localStorage.getItem('test.refused')) throw new Error('refused');
+  window.openings += 1;
+  return { getTracks: () => [{ stop() { window.micClosed = true; } }] };
+};
+window.hemiDemo.start = async (opened) => {
+  window.openedBefore = Boolean(opened);
+  window.hemiSay({ type: "state", state: "listening" });
+};
+Object.defineProperty(AudioContext.prototype, 'state', {
+  get: () => localStorage.getItem('test.silent') ? 'suspended' : 'running' });
+"""
+
+
+def check_action(page: Page, address: str) -> None:
+    """An iPhone's Action button opens a link that starts Hemi, or asks for one tap."""
+    page.goto(address + "app.html")
+    page.click("#open-side")
+    page.click("#action-button")
+    page.click("#action-copy")
+    expect(page.locator("#action-copied")).to_have_text("Copied.")
+    link = page.evaluate("navigator.clipboard.readText()")
+    assert re.search(r"/app\?listen=[\w-]{13}$", link), link
+    status = page.locator("#status-text")
+    ready = page.locator("#ready")
+    # The link made here starts by itself, and the code does not stay in the address.
+    page.goto(link)
+    expect(status).to_have_text("Listening")
+    page.wait_for_timeout(600)
+    expect(ready).to_be_hidden()
+    assert page.evaluate("openedBefore") and page.url.endswith("/app"), page.url
+    # Somebody else's link never opens the microphone. One tap anywhere starts it.
+    page.goto(address + "app?listen=somebody-else")
+    expect(ready).to_be_visible()
+    assert page.evaluate("openings") == 0
+    page.mouse.click(60, 120)
+    expect(status).to_have_text("Listening")
+    expect(ready).to_be_hidden()
+    # Without its sound or the microphone Hemi does not start by itself.
+    for reason in ("silent", "refused"):
+        page.evaluate("(reason) => localStorage.setItem(`test.${reason}`, 1)", reason)
+        page.goto(link)
+        expect(ready).to_be_visible()
+        page.wait_for_timeout(1200)
+        expect(status).to_have_text("Not listening")
+        assert reason == "refused" or page.evaluate("micClosed")
+        page.evaluate("(reason) => localStorage.removeItem(`test.${reason}`)", reason)
+    page.click("#ready >> text=Not now")
+    expect(ready).to_be_hidden()
+    expect(status).to_have_text("Not listening")
+
+
+def check_recording(page: Page, address: str, shots: Path | None) -> None:
+    """The live words are a preview. After Stop the words of the whole recording replace them."""
+
+    def shot(name: str) -> None:
+        if shots:
+            page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+            page.screenshot(path=str(shots / f"{name}.png"))
+
+    sent: list[str] = []
+    project = {"name": "Fair Split", "goal": "An app that splits a bill."}
+
+    def answer(name: str) -> Callable[[Route], None]:
+        def reply(route: Route) -> None:
+            sent.append(name)
+            notes = {**SUMMARY, "project": dict(project) or None}
+            prompt = "I want an app that splits bills."
+            route.fulfill(json={"notes": notes, "prompt": prompt, "page": FIRST_VERSION})
+
+        return reply
+
+    for name in ("sum", "prompt", "build"):
+        page.route(f"**/api/{name}", answer(name))
+    page.goto(address + "app.html")
+    text = page.locator("#stream .turn-text")
+    escaped: list[str] = []
+    page.on("response", lambda it: escaped.append(it.url) if "?out=" in it.url else None)
+    expect(page.locator("#side-foot")).to_contain_text("recording is deleted")
+    start(page)
+    expect(page.locator("#app")).to_have_attribute("data-state", "listening")
+    page.evaluate("hemiSay({ type: 'recorded', seconds: 75.2 })")
+    expect(page.locator("#hearing-state")).to_have_text("Listening · 1:15")
+    page.evaluate("hear('r', 1, 'the bill spitting at')")
+    page.evaluate("hear('r', 2, 'Ask nor about it')")
+    page.evaluate("hear('r', 3, 'something private')")
+    page.evaluate("hear('r', 4, 'and a remainder')")
+    # The person fixes the second line and deletes the third while Hemi listens.
+    page.locator("#stream .turn >> nth=1").hover()
+    page.locator("#stream .turn >> nth=1").get_by_label("Fix this line").click()
+    page.fill(".turn-edit", "Ask Noor about it")
+    page.press(".turn-edit", "Enter")
+    page.locator("#stream .turn >> nth=2").hover()
+    page.locator("#stream .turn >> nth=2").get_by_label("Delete this line").click()
+    page.click("#confirm-yes")
+    page.click("#listen-big")
+    page.evaluate("hemiSay({ type: 'progress', done: 1, total: 4 })")
+    # The record button is the circle with three buttons again, and Hemi thinks.
+    expect(page.locator("#now")).to_have_attribute("data-phase", "thinking")
+    expect(page.locator("#now p")).to_have_count(1)
+    expect(page.locator("#chat-big")).to_be_visible()
+    expect(page.locator("#hearing-state")).to_be_hidden()
+    expect(page.locator("#listen-big")).to_be_disabled()
+    shot("7-writing")
+    page.evaluate(
+        "written('one', ['The bill splitting app', ['r-1']], ['Ask nor about it', ['r-2']],"
+        " ['something private', ['r-3']], ['And a reminder.', ['r-4']])"
+    )
+    expect(text).to_have_text(["The bill splitting app", "Ask Noor about it", "And a reminder."])
+    # No other press: the summary, the prompt and the first version come one after the other.
+    expect(page.locator("#work")).to_contain_text("You want an app that splits bills.")
+    expect(page.locator(".prompt-full")).to_contain_text("I want an app that splits bills.")
+    expect(page.locator(".made-frame")).to_be_visible()
+    expect(page.locator("#title")).to_have_text("Bill splitting app")
+    assert sent == ["sum", "prompt", "build"], sent
+    shot("7-made")
+    # The page it built is closed off: it cannot send anything or read this site.
+    outcome = page.evaluate(ESCAPE)
+    assert outcome == {"sent": False, "read": False, "ran": True}, outcome
+    assert not escaped, escaped
+    # Talk that was about nothing to build gets no first version.
+    project.clear()
+    start(page)
+    page.click("#listen-big")
+    page.evaluate("written('talk', ['Call the dentist and water the plants today', []])")
+    expect(page.locator(".prompt-full")).to_be_visible()
+    expect(page.locator("#sum-up")).to_have_text("Do it again")
+    expect(page.locator("#sketch")).not_to_contain_text("First version")
+    assert sent[3:] == ["sum", "prompt"], sent
+    # A second of nothing says so kindly, and the circle is back.
+    start(page)
+    page.evaluate("hemiSay({ type: 'recorded', seconds: 1 })")
+    page.click("#listen-big")
+    page.evaluate("written('short')")
+    expect(page.locator("#alert")).to_contain_text("only a second or two")
+    expect(page.locator("#welcome .center-face")).to_be_visible()
+    # A few words are written down and not sent on.
+    start(page)
+    page.click("#listen-big")
+    page.evaluate("written('few', ['Milk and eggs', []])")
+    expect(page.locator("#alert")).to_contain_text("only a few words")
+    # After someone says stop, nothing goes to an AI by itself.
+    start(page)
+    page.evaluate("hear('no', 1, 'my secret plan is a boat with wings')")
+    page.evaluate("hear('no', 2, 'Hemi, stop.')")
+    page.evaluate("written('no', ['My secret plan is a boat with wings', ['no-1']])")
+    expect(page.locator("#sum-up")).to_have_text("Sum up")
+    # Nor when sound stays on this device.
+    page.evaluate("window.cloudOn = false; dispatchEvent(new CustomEvent('hemi-cloud'))")
+    start(page)
+    page.click("#listen-big")
+    page.evaluate("written('here', ['This one is staying on my own device', []])")
+    expect(page.locator("#sum-up")).to_have_text("Sum up")
+    assert len(sent) == 5, sent
+    page.evaluate("window.cloudOn = true; dispatchEvent(new CustomEvent('hemi-cloud'))")
+    count = page.locator("#conversations li").count()
+
+    # A session deleted while Hemi listens stays deleted.
+    start(page)
+    page.evaluate("hear('s', 1, 'delete all of this')")
+    page.click("#delete")
+    page.click("#confirm-yes")
+    page.click("#listen-big")
+    page.evaluate(
+        "hemiSay({ type: 'rewritten', recording: 'two', turns: [{ text: 'delete all of this',"
+        " from: ['s-1'], speaker: '', start: 1,"
+        " at: new Date(Date.now() - 60000).toISOString() }] })"
+    )
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    expect(page.locator("#conversations li")).to_have_count(count)
+
+    # When the day's live words are used up it goes on as a plain recorder. Someone can still
+    # say stop.
+    page.reload()
+    start(page)
+    page.evaluate("hemiSay({ type: 'live', on: false })")
+    expect(page.locator("#words-hint")).to_contain_text("after you press Stop")
+    page.evaluate("hemiSay({ type: 'aside', text: 'the snacks' })")
+    expect(page.locator("#app")).to_have_attribute("data-state", "listening")
+    page.evaluate("hemiSay({ type: 'aside', text: 'Stop.' })")
+    expect(page.locator("#app")).to_have_attribute("data-state", "writing")
+
+    # The words could not be written down. The recording waits, and a second try works.
+    unfinished = "{ type: 'unfinished', id: 'three', startedAt: Date.now(), seconds: 754,"
+    page.evaluate(f"hemiSay({unfinished} text: 'Hemi could not reach the cloud.' }})")
+    expect(page.locator("#left")).to_be_hidden()
+    page.evaluate("hemiSay({ type: 'state', state: 'idle' })")
+    expect(page.locator("#left")).to_contain_text("could not reach the cloud")
+    expect(page.locator("#left")).to_contain_text("12:34 long")
+    shot("8-left")
+    page.click("#left-write")
+    assert page.evaluate("window.rewriting") == "three"
+    expect(page.locator("#left")).to_be_hidden()
+    page.evaluate("written('three', ['A snack rota', [], 'Ana'], ['With swaps', [], 'Ben'])")
+    expect(text).to_have_text(["A snack rota", "With swaps"])
+    expect(page.locator("#stream .turn-name")).to_have_text(["Ana", "Ben"])
+    page.evaluate(f"hemiSay({unfinished} }})")
+    page.click("#left-delete")
+    page.click("#confirm-yes")
+    expect(page.locator("#left")).to_be_hidden()
+    assert page.evaluate("window.discarded") == ["three"]
 
 
 def main() -> None:
@@ -517,6 +1139,39 @@ def main() -> None:
                 check(page, address, shots / name if shots else None)
             context.close()
             print(f"{name}: all checks passed")
+        for name, size in {"recording": (1280, 800), "recording-phone": (393, 760)}.items():
+            context = browser.new_context(viewport={"width": size[0], "height": size[1]})
+            context.add_init_script(STAND_IN + RECORDS)
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            check_recording(page, address, shots / name if shots else None)
+            context.close()
+            print(f"{name}: all checks passed")
+        context = browser.new_context()
+        context.add_init_script(STAND_IN)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_claude(page, address)
+        context.close()
+        print("claude for the owner: all checks passed")
+        context = browser.new_context()
+        context.add_init_script(STAND_IN + RECORDS)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_projects(page, address)
+        context.close()
+        print("projects: all checks passed")
+        context = browser.new_context(
+            viewport={"width": 393, "height": 852},
+            user_agent=IPHONE,
+            permissions=["clipboard-read", "clipboard-write"],
+        )
+        context.add_init_script(STAND_IN + ACTION)
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        check_action(page, address)
+        context.close()
+        print("the Action button: all checks passed")
         context = browser.new_context()
         context.add_init_script(ON_THE_MAC)
         page = context.new_page()
@@ -540,7 +1195,7 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     orb = page.locator("#orb").bounding_box()
     assert orb and orb["y"] > box["y"] + box["height"] and orb["width"] > 170, (orb, box)
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
-    expect(page.locator("#welcome h1")).to_be_in_viewport()
+    expect(page.locator("#welcome-line")).to_be_in_viewport()
     expect(page.locator("#chat-big")).to_be_in_viewport()
     expect(page.locator("#model-button")).to_be_in_viewport()
     expect(page.locator("#partner-button")).to_be_in_viewport()
@@ -554,55 +1209,49 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#side")).not_to_be_in_viewport()
     if shots:
         page.screenshot(path=str(shots / "0-home.png"))
-    page.click("#listen-big")
-    page.click("#agree-yes")
-    # The circle turns into the recording indicator, which is also how to stop. Hemi's face
-    # turns into the line between two windows: the transcript above, and what Hemi works out
-    # below. Until the first line is finished the transcript window says what is going on.
-    expect(page.locator("#hearing-state")).to_have_text("Listening")
-    expect(page.locator("#orb")).to_be_hidden()
+    start(page)
+    # The circle itself turns into one red record button, and the transcript has the screen.
+    expect(page.locator("#hearing-state")).to_have_text(re.compile("listening", re.I))
     expect(page.locator("#welcome")).to_be_hidden()
-    # The control is one large record button: a ring round a red square, pressed to stop.
-    button = page.locator("#hearing-stop").bounding_box()
-    assert button and button["width"] >= 70 and abs(button["width"] - button["height"]) < 1, button
+    expect(page.locator("#talk-big")).to_be_hidden()
+    expect(page.locator("#chat-big")).to_be_hidden()
+    page.wait_for_timeout(700)
+    ring = page.locator("#orb").bounding_box()
+    button = page.locator("#listen-big").bounding_box()
+    assert ring and button and ring["width"] > 120, ring
     assert abs(button["x"] + button["width"] / 2 - 393 / 2) < 1, button
-    expect(page.locator("#hearing-stop")).to_be_in_viewport()
-    names = page.evaluate(
-        "['hearing', 'divide'].map((id) =>"
-        " getComputedStyle(document.getElementById(id)).viewTransitionName)"
+    assert abs(button["y"] + button["height"] / 2 - ring["y"] - ring["height"] / 2) < 1, button
+    colour = page.evaluate(
+        "getComputedStyle(document.getElementById('listen-big')).backgroundColor"
     )
-    assert names == ["chat-box", "center-face"], names
+    assert colour == "rgb(235, 85, 69)", colour
+    expect(page.locator("#orb")).to_be_in_viewport(ratio=1)
     expect(page.locator("#words-hint")).to_contain_text("Start talking")
-    expect(page.locator("#pane-work")).to_contain_text("What Hemi works out")
+    expect(page.locator("#now")).to_have_attribute("data-phase", "listening")
+    expect(page.locator("#pane-work")).to_be_hidden()
+    expect(page.locator("#views")).to_be_hidden()
     page.evaluate("hemiSay({ type: 'preview', text: 'we keep forgetting' })")
     expect(page.locator("#preview")).to_have_text("we keep forgetting …")
-    expect(page.locator("#hearing-state")).to_have_text("Hearing speech")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    words, line, work = (
-        page.locator(it).bounding_box() for it in ("#stream", "#divide", "#pane-work")
-    )
-    assert words and line and work
-    assert words["y"] < line["y"] < work["y"] and line["height"] <= 2, (words, line, work)
-    assert words["height"] > 150 and work["height"] > 150, (words, work)
+    words = page.locator("#stream").bounding_box()
+    assert words and words["height"] > 450, words
     if shots:
         page.screenshot(path=str(shots / "0b-hearing.png"))
     # Stopping before anything was heard turns it all back.
-    page.click("#hearing-stop")
+    page.click("#listen-big")
     expect(page.locator("#orb")).to_be_visible()
     expect(page.locator("#welcome .center-face")).to_be_visible()
-    expect(page.locator("#hearing")).to_be_hidden()
+    expect(page.locator("#hearing-state")).to_be_hidden()
     expect(page.locator("#divide")).to_be_hidden()
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    page.click("#listen-big")
-    page.click("#agree-yes")
-    expect(page.locator("#hearing")).to_be_visible()
+    start(page)
     long_line = "we keep forgetting whose turn it is to bring snacks to practice every week"
     page.evaluate(f"hear('a', 1, '{long_line}')")
     expect(page.locator("#words-hint")).to_be_hidden()
-    expect(page.locator("#hearing-stop")).to_be_in_viewport()
+    expect(page.locator("#listen-big")).to_be_in_viewport()
     expect(page.locator("#download")).to_be_in_viewport()
-    # Hemi shows what it works out and a first version, live. Plain rules do it on the
-    # device: an idea, someone else backing it, and an open question.
+    # Where no AI was asked, Hemi shows what plain rules worked out on the device after Stop: an
+    # idea, someone else backing it, and an open question.
     for number, (who, said) in enumerate(
         [
             ("Ana", "what if it was an app that picks whose turn it is"),
@@ -617,6 +1266,12 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
             " id: `a-${number}`, speaker: who, at: new Date().toISOString(), text: words })",
             [number, who, said],
         )
+    expect(page.locator("#work")).to_be_hidden()
+    page.click("#listen-big")
+    # One window at a time, with a switch between them.
+    expect(page.locator("#stream")).to_be_visible()
+    page.click("#views >> text=Summary")
+    expect(page.locator("#stream")).to_be_hidden()
     expect(page.locator("#work .work-about")).to_contain_text("an app that picks whose turn")
     expect(page.locator("#work .idea.is-agreed")).to_contain_text("Raised by Ana, backed by Ben")
     expect(page.locator("#work .idea.is-open")).to_contain_text("send a reminder")
@@ -628,8 +1283,6 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     # The session also shows the start of its prompt, and says nothing is sent.
     expect(page.locator(".prompt-peek")).to_contain_text("You are helping a group")
     expect(page.locator("#sketch")).to_contain_text("Nothing is sent")
-    # The sidebar calls it a session and says plainly that it is not kept.
-    expect(page.locator("#not-kept")).to_contain_text("closing this page forgets them")
     expect(page.locator("#sketch .button")).to_have_text("Hand off to Claude")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
@@ -642,14 +1295,13 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     page.click("#hand-off")
     assert "Ideas someone backed:" in page.input_value("#hand-text")
     page.click("#hand >> text=Close")
-    # Stopping leaves the two windows and brings the typing box back.
-    page.click("#hearing-stop")
-    expect(page.locator("#hearing")).to_be_hidden()
-    expect(page.locator("#divide")).to_be_visible()
-    expect(page.locator("#mic")).to_be_in_viewport()
+    # Under the finished session are the three buttons again.
+    expect(page.locator("#hearing-state")).to_be_hidden()
+    expect(page.locator("#divide")).to_be_hidden()
+    for part in ("#listen-big", "#talk-big", "#chat-big"):
+        expect(page.locator(part)).to_be_in_viewport()
     # Online the links to Hemi's other pages show without opening the menu.
     expect(page.locator("#site-links a >> nth=1")).to_be_in_viewport()
-    expect(page.locator("#mic")).to_be_in_viewport()
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"the page is {overflow}px wider than the phone"
     if shots:
@@ -660,16 +1312,12 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
         page.screenshot(path=str(shots / "1b-hand-off.png"))
     page.click("#hand >> text=Close")
     page.click("#open-side")
-    expect(page.locator("#projects button")).to_have_count(3)
+    # A finger cannot hover, so the way to delete a session is always in sight.
+    expect(page.locator("#conversations .side-delete")).to_be_in_viewport()
+    expect(page.get_by_text("Example sessions")).to_have_count(0)
     if shots:
         page.wait_for_timeout(300)
         page.screenshot(path=str(shots / "2-menu.png"))
-    page.click("#projects button >> nth=0")
-    expect(page.locator("#title")).to_have_text("Snack rota")
-    expect(page.locator("#mic")).to_be_in_viewport()
-    if shots:
-        page.wait_for_timeout(300)
-        page.screenshot(path=str(shots / "3-project.png"))
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@
   if (!location.protocol.startsWith("http") || (key && key !== "{{key}}")) return;
   const other = root.dataset.page === "app"
     ? ["./", "intro.css", "intro.js", "library.js"]
-    : ["app", "hemi.js", "projects.js", "library.js", "browser.js"];
+    : ["app", "hemi.js", "library.js", "browser.js"];
   const ready = () => {
     if (navigator.connection?.saveData) return;
     if (HTMLScriptElement.supports?.("speculationrules")) {

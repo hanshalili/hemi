@@ -89,7 +89,7 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `intro.css`, `intro.js` | **Home**, the front page that introduces Hemi and the accessory. |
+| `index.html`, `intro.css`, `intro.js` | **Home**, the front page that sells Hemi and says what works today and what is coming soon. `intro.js` runs what moves with the scroll: the talk that turns into a prompt, the features, the accessory coming apart and the example day. |
 | `app.html`, `hemi.css`, `hemi.js` | **App**, where Hemi listens and shows conversations. `hemi.js` draws the page and is the largest file here. |
 | `bar.css`, `bar.js` | The top bar both pages share, and the fast switch between them. |
 | `accessory.html` | A small page that sends old links on to Home. |
@@ -101,19 +101,26 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `library.js` | The conversations the page knows, the choice to keep them in this browser, and the Hand off prompt. |
-| `notes.js` | What Hemi works out while it listens: ideas, who raised them and open questions, found with plain rules. |
-| `projects.js` | The example projects in the sidebar, their icons and versions. |
-| `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to. |
+| `library.js` | The conversations the page knows, saving one in this browser, and the Hand off prompt. |
+| `projects.js` | What Hemi remembers about each project, read from the saved sessions that belong to it, and how to forget it. |
+| `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
+| `choices.js` | What the menus under the typing box offer: model, effort, mode and which AI to hand off to, with the link that opens Claude with the prompt in its box. |
+| `action.js` | The link an iPhone's Action button opens, and the check that it was made in this browser. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
+| `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |
+| `sum.js` | Asks the server for a summary after Stop, cleans up the transcript (no "um", misheard words put right, what was heard kept), and builds the ready prompt for each next step. |
+| `first-version.js` | Asks the server for a first version of what people described, and shows the page it wrote in a closed box that can reach nothing. |
+| `tidy.js` | Asks the server for a clear prompt, after the summary or when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
 
 ### Listening in the browser
 
 | File | What it does |
 | --- | --- |
-| `browser.js` | Opens the microphone and passes sound to the worker below. Used only online. |
+| `browser.js` | Opens the microphone, records, and passes sound to the worker below. Used only online. |
+| `recording.js` | Keeps the sound of a session on this device until its words are written down, then deletes it. |
+| `cutting.js` | Decides where to cut a finished recording: at the quietest moments and where the voice changes, with long silences left out. |
 | `capture.js` | Runs on the browser's sound thread and hands sound on in small pieces. |
-| `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. With "Better words from the cloud" on, it sends each stretch of speech to the server below for its words instead. |
+| `speech-worker.js` | Turns sound into words inside the browser, away from the page, so the page stays smooth. It sends speech to the server below for its words: a rough first pass while people talk, and the whole recording after Stop. With "Keep sound on this device" on, it writes the words itself. |
 
 ### The small server, `src/hemi/cloud/`
 
@@ -124,8 +131,15 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `worker.js` | The front door: sends each `/api/` address to its file and gives it the day's budget. |
 | `budget.js` | The hard stop. Counts the AI work done today and refuses more once the free daily amount is used. |
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
-| `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Used only when someone switched on "Better words from the cloud". |
+| `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
+| `kinds.js` | The eight kinds of talk Hemi tells apart, with how to write a good prompt for each and an example. |
+| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used after the summary, and by "Tidy with Hemi's AI" in Hand off. |
+| `sum.js` | `/api/sum`: reads a session and answers with a summary, next steps, what was decided, what is still open, the project in it, if there is one, and words that were misheard. Used after Stop. |
+| `build.js` | `/api/build`: writes a simple first version of that project as one web page. |
+| `writer.js` | Chooses who writes a summary, a prompt or a first version: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
+| `claude.js` | `/api/owner`, the check of the owner's code, and the call to Claude through Cloudflare, with what it costs. |
+| `gemma.js` | Asks Gemma, an open model from Google that Cloudflare runs, and says what a call costs. |
 
 ### Who is talking, in the browser
 
@@ -149,6 +163,7 @@ Swift. `Hemi/` is the app and `HemiCore/` is the part with the rules, kept apart
 | `Hemi/HemiApp.swift` | Where the app starts. |
 | `Hemi/WebScreen.swift` | The whole screen: shows the web app's pages (`src/hemi/site/`, copied into the app) and swaps their ears for this iPhone's models. Also copy, share and links that leave the app. |
 | `Hemi/ListenModel.swift` | Runs one listening session and tells the page what was heard, in the messages the web app's own ears use. |
+| `Hemi/ActionButton.swift` | Lets the iPhone's Action button, and the Shortcuts app, open Hemi and press its microphone button. |
 | `Hemi/Microphone.swift` | Takes sound from the iPhone's microphone into memory. |
 | `Hemi/Ears.swift` | Runs the speech model and the voice model through FluidAudio. The only file that knows about that library. |
 | `Hemi/Assets.xcassets` | The app icon and its colours. |
@@ -160,13 +175,20 @@ Swift. `Hemi/` is the app and `HemiCore/` is the part with the rules, kept apart
 
 ## Tests, `tests/`
 
-Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are different:
+Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are different:
 
 | File | What it checks |
 | --- | --- |
 | `test_identity.py` | The Python voice tracker, with a pretend voice model. |
 | `site_voices.test.mjs`, `test_site_voices.py` | The browser's copy of the voice tracker. The Python file runs the JavaScript one. |
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
+| `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
+| `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
+| `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
+| `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
+| `action.test.mjs`, `test_action.py` | That only a link made in this browser starts Hemi without a tap. The Python file runs the JavaScript one. |
+| `projects.test.mjs`, `test_projects.py` | What Hemi remembers about a project, how it is forgotten, and that Hemi is only sure of a project when the words say so. The Python file runs the JavaScript one. |
+| `prompt.test.mjs`, `test_prompt.py` | The server's prompt route with a pretend model, the page's side of it, and saving one session afterwards. The Python file runs the JavaScript one. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |
 
 ## Measurements, `evals/`
@@ -176,7 +198,8 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. Three are
 | `evals/listening/` | How fast words appear (`latency.py`) and whether quiet voices survive (`quiet_speech.py`). |
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
-| `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), words from the cloud (`cloud.py`). |
+| `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
+| `evals/summaries/` | Invented talks of every kind (`talks.json`) and ones that go on with an earlier project (`projects.json`), what a good summary and prompt of each must hold (`checks.mjs`), and `run.mjs`, which prints what to ask a model and scores its answers. |
 | `evals/triage/` | Example conversations for ranking what matters (`cases.jsonl`). |
 
 ## Other files in `companion/`

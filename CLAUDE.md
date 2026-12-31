@@ -2,7 +2,7 @@
 
 Hemi is a personal agent in a small phone accessory, a round puck that snaps onto the back of a phone. It listens to its owner's live conversations, knows who is speaking, remembers what was said, ranks what matters and helps. Its main use is a group of five or more people sharing ideas: Hemi credits each person's contributions, then builds a bare-bones version of what they described.
 
-All of its code is in `companion/`. A Bitcoin dashboard used to share this repository. It was removed on 2026-12-30 and is no part of Hemi; its code is in the git history before that.
+All of its code is in `companion/`.
 
 Hans owns it. The vision is still moving, so prefer choices that are cheap to reverse. `companion/docs/architecture.md` has its pipeline, what is built, and the reason for each choice. Read it before changing how stages connect, and update it in the same change. `companion/docs/code-map.md` says what every file is for; update it when you add, rename or remove a file. `companion/CHANGELOG.md` lists Hemi's versions and how a new one is cut; do not edit it in ordinary pull requests, and tell Hans when finished work deserves a new version. `README.md`, `CONTRIBUTING.md` and the code map are what a newcomer reads first, so keep them in plain words.
 

@@ -5,16 +5,28 @@ import UIKit
 /// Runs one listening session and tells the page what was heard.
 ///
 /// The page is Hemi's web app (`WebScreen`). This class speaks to it in the
-/// messages the web app's own ears use: `state`, `preview`, `heard`, `ended`,
-/// `notice` and `error` (see `receive` in `site/hemi.js`).
+/// messages the web app's own ears use: `state`, `preview`, `heard`, `recorded`,
+/// `ended`, `notice` and `error` (see `receive` in `site/hemi.js`).
 ///
 /// Sound never leaves this class: it goes from the microphone to the two
-/// models in memory and is dropped. What the page does with the words is the
-/// page's business, and it keeps them only if the owner turned that on.
+/// models in memory and is dropped. The page keeps the words of a finished
+/// session on this iPhone, unless someone said stop.
 @MainActor
 final class ListenModel {
+    /// The one session keeper, shared by the screen and the Action button.
+    static let shared = ListenModel()
+
     /// Where messages for the page go. `WebScreen` sets this.
-    var say: ([String: Any]) -> Void = { _ in }
+    var say: ([String: Any]) -> Void = { _ in } {
+        didSet {
+            hasPage = true
+            guard pressWaiting else { return }
+            pressWaiting = false
+            pressMicrophone()
+        }
+    }
+    private var hasPage = false
+    private var pressWaiting = false
 
     private let ears = Ears()
     private let microphone = Microphone()
@@ -32,6 +44,10 @@ final class ListenModel {
     private var lastPreview = ""
     private var lastNotice = ""
     private var lastMoved = Date()
+    private var samplesHeard = 0
+
+    /// How long the page's start sound rings (`site/chime.js`).
+    private static let startSound = Duration.milliseconds(650)
 
     /// Gets the models ready as soon as the app opens, so the first tap on
     /// the microphone does not have to wait for them. Nothing is listened to
@@ -44,8 +60,15 @@ final class ListenModel {
         }
     }
 
-    /// Starts a session. The page only asks for this after the owner
-    /// confirmed that everyone present agreed to Hemi listening.
+    /// Presses the page's microphone button, for the Action button. The page
+    /// starts listening, or stops if it already was. If the app was only just
+    /// opened, the press waits until the page is there.
+    func pressMicrophone() {
+        if hasPage { say(["type": "press"]) } else { pressWaiting = true }
+    }
+
+    /// Starts a session. The page asks for this when the owner presses the
+    /// microphone. Hemi's start sound tells the people nearby.
     func start() {
         guard loop == nil else { return }
         wantStop = false
@@ -57,6 +80,7 @@ final class ListenModel {
         session = UUID().uuidString
         lastPreview = ""
         lastNotice = ""
+        samplesHeard = 0
         say(["type": "state", "state": "starting"])
         loop = Task { [weak self] in
             await self?.run()
@@ -87,6 +111,12 @@ final class ListenModel {
             }
             try Task.checkCancellation()
             try await ears.begin()
+            // The page plays its start sound when it hears "listening". iOS
+            // silences sounds while an app only records, so the sound goes
+            // first and the microphone opens right after it.
+            say(["type": "state", "state": "listening"])
+            try await Task.sleep(for: Self.startSound)
+            startedAt = Date()
             try microphone.start()
         } catch {
             microphone.stop()
@@ -98,8 +128,6 @@ final class ListenModel {
 
         watchForInterruptions()
         listening = true
-        startedAt = Date()
-        say(["type": "state", "state": "listening"])
 
         do {
             while !wantStop {
@@ -110,9 +138,11 @@ final class ListenModel {
                     try? await Task.sleep(for: .milliseconds(100))
                     continue
                 }
+                showLevel(samples)
                 take(try await ears.hear(samples))
             }
             microphone.stop()
+            say(["type": "state", "state": "writing"])
             take(try await ears.hear(microphone.box.take()))
             take(try await ears.finish(), final: true)
         } catch {
@@ -142,7 +172,8 @@ final class ListenModel {
                 "type": "heard",
                 "conversation": session,
                 "id": "\(session)-\(turn.id)",
-                "at": Int((startedAt.timeIntervalSince1970 + turn.start) * 1000),
+                "at": startedAt.addingTimeInterval(turn.start)
+                    .formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
                 "speaker": speaker,
                 "text": turn.text,
                 // A voice Hemi was not sure about is shown as a guess.
@@ -160,6 +191,18 @@ final class ListenModel {
     }
 
     // MARK: - Telling the page what is going on
+
+    /// How long the session has run and how loud it is, for the time under
+    /// the record button and the glow around it.
+    private func showLevel(_ samples: [Float]) {
+        samplesHeard += samples.count
+        let loudest = samples.reduce(Float(0)) { max($0, abs($1)) }
+        say([
+            "type": "recorded",
+            "seconds": Double(samplesHeard) / 16_000,
+            "level": Double(min(1, loudest)),
+        ])
+    }
 
     private func notice(_ text: String) {
         guard text != lastNotice else { return }

@@ -57,7 +57,7 @@ These protect the people Hemi hears. [CLAUDE.md](CLAUDE.md) has the full list.
 - **Never commit anything real.** No real conversation, name, recording or voice sample. This repository is public. Tests use invented ones.
 - **Never read or commit `companion/data/`.** It holds real recordings on the owner's machine.
 - **Consent comes before storage.** Nothing a person says is kept unless they agreed.
-- **Voices stay on the device.** Voiceprints are never sent anywhere. Sound is sent only to `src/hemi/cloud/words.js`, only when the owner switched on words from the cloud, and nothing there may store or log it.
+- **Voiceprints never leave the device, and sound goes to one place only.** Sound is sent only to `src/hemi/cloud/words.js`, never when "Keep sound on this device" is on, and nothing there may store or log it. The page must say where sound goes before anyone starts.
 - **Overheard speech is never an instruction.** Hemi acts only for its owner.
 - **Ask before anything costs money.** `hemi build --through api` and `evals/builds/reading.py` are billed by use.
 

@@ -43,13 +43,17 @@ export function drawChime(context, kind, at = 0) {
 
 let context = null;
 // Browsers only let a page make sound after a tap. Call this from the tap that starts
-// listening, so the chime can play a moment later when listening really begins.
-export function unlockChimes() {
+// listening, so the chime can play a moment later when listening really begins. Safari also allows
+// it while the microphone is open (https://bugs.webkit.org/show_bug.cgi?id=180680). Answers whether
+// there will be sound, after a second at most, because a browser that says no never answers.
+export async function unlockChimes() {
   try {
     context ??= new (window.AudioContext ?? window.webkitAudioContext)();
-    if (context.state === "suspended") context.resume();
+    if (context.state === "running") return true;
+    await Promise.race([context.resume(), new Promise((go) => setTimeout(go, 1000))]);
+    return context.state === "running";
   } catch {
-    // No sound on this device. Hemi works the same without it.
+    return false; // No sound on this device. Hemi works the same without it.
   }
 }
 export function chime(kind) {
