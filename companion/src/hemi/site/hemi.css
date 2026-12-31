@@ -53,7 +53,7 @@ button { cursor: pointer; }
 [data-page="app"] body { padding-top: var(--topbar); }
 /* On a computer the sidebar slides away, so what is beside it glides to the middle of the
    window, and back when it opens. Hidden, it cannot be reached by keyboard either. */
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   .side { transition: margin-left 0.32s cubic-bezier(0.3, 0, 0.1, 1), visibility 0s; }
   .app[data-side="closed"] .side { margin-left: -17rem; visibility: hidden; transition-delay: 0s, 0.32s; }
 }
@@ -165,7 +165,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 .setup .button { display: inline-block; margin: 0 0.35rem 0.4rem 0; }
 .side-privacy { align-self: flex-start; padding: 0.4rem 0.6rem; background: none; border: 0; color: var(--soft); font: inherit; font-size: 0.82rem; cursor: pointer; }
 .side-privacy:hover { color: var(--ink); }
-.side-empty, .side-foot { padding: 0 0.6rem; font-size: 0.82rem; color: var(--soft); }
+.side-empty { padding: 0 0.6rem; font-size: 0.82rem; color: var(--soft); }
 .scrim { display: none; }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -340,7 +340,7 @@ button.turn-name:hover { background: var(--hover); }
   border: 1px solid var(--line); border-radius: 0.6rem;
   font: inherit; font-size: 1.05rem;
 }
-.turn-who time { font-weight: 400; color: var(--soft); font-variant-numeric: tabular-nums; }
+.turn-who time { white-space: nowrap; font-weight: 400; color: var(--soft); font-variant-numeric: tabular-nums; }
 .turn-text { font-size: 1.05rem; overflow-wrap: anywhere; }
 .break {
   display: flex; align-items: center; gap: 0.75rem;
@@ -504,6 +504,11 @@ button.turn-name:hover { background: var(--hover); }
 .ask-everyone h2 { font-size: 1.25rem; letter-spacing: -0.01em; }
 .ask-everyone p { margin-top: 0.5rem; color: var(--soft); }
 .ask-everyone .field { margin-top: 0.9rem; }
+/* A long text scrolls between its heading and its button, which stay in sight. */
+#privacy[open] { display: flex; }
+#privacy { max-height: calc(100% - 2rem); overflow: hidden; }
+#privacy form { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.privacy-text { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0.4rem; font-size: 0.95rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
 .chip {
   padding: 0.2rem 0.7rem;
@@ -522,8 +527,8 @@ button.turn-name:hover { background: var(--hover); }
 @media (max-width: 760px) { #hand-text { height: 9rem; } }
 .button-main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
-/* Phones: the sidebar becomes a drawer */
-@media (max-width: 760px) {
+/* Phones and upright tablets: the sidebar becomes a drawer, or the two windows get too narrow */
+@media (max-width: 900px) {
   .app[data-side="closed"] .side { display: flex; }
   .side {
     position: fixed; inset: var(--topbar) auto 0 0; z-index: 2;
@@ -533,6 +538,8 @@ button.turn-name:hover { background: var(--hover); }
   }
   .app[data-side="open"] .side { transform: none; }
   .app[data-side="open"] .scrim { display: block; position: fixed; inset: var(--topbar) 0 0 0; z-index: 1; background: rgb(0 0 0 / 0.45); }
+}
+@media (max-width: 760px) {
   .bar { gap: 0.4rem; padding-inline: 0.6rem; }
   .preview { padding-left: 0; }
 }
@@ -589,14 +596,16 @@ a.button { color: inherit; text-decoration: none; }
 .divide { flex: none; width: 1px; margin-block: 0.5rem 1rem; background: var(--eye); opacity: 0.55; }
 .divide[hidden], .pane-work[hidden], .pane-hint[hidden] { display: none; }
 .is-split .welcome { display: none; }
-.pane-work { flex: 1; min-width: 0; overflow-y: auto; padding: 0.5rem 1.25rem 1.5rem; }
+/* What scrolls fades out above the circle instead of being cut off by it. */
+.is-split .stream, .pane-work { padding-bottom: 2.75rem; mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); }
+.pane-work { flex: 1; min-width: 0; overflow-y: auto; padding: 0.5rem 1.25rem 2.75rem; }
 .pane-work > * { max-width: 34rem; margin-inline: auto; }
 .pane-hint { color: var(--soft); padding-top: 0.5rem; }
 @media (max-width: 760px) {
   .split { flex-direction: column; }
   /* One window at a time, and a switch between them. */
   .divide, .is-split[data-view="words"] .pane-work, .is-split[data-view="work"] .stream { display: none; }
-  .pane-work { padding: 0.5rem 1rem 0.75rem; min-height: 0; }
+  .pane-work { padding: 0.5rem 1rem 2.75rem; min-height: 0; }
   .views:not([hidden]) { display: flex; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -676,6 +685,10 @@ button.idea-text:hover { text-decoration: underline; }
   font: inherit; font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .work-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.points { display: grid; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }
+.points li::marker { color: var(--soft); }
+/* The two AIs and Copy fit on one line of a phone, and of half a tablet. */
+@media (max-width: 1100px) { .work-actions .button { flex: 1 1 auto; padding-inline: 0.7rem; font-size: 0.9rem; text-align: center; white-space: nowrap; } }
 .work-wait { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; padding: 0.8rem 0.9rem; border: 1px dashed var(--line); border-radius: 0.9rem; }
 .work-wait span { color: var(--soft); }
 /* The first version, small beside the prompt and big in its own window. */
@@ -697,9 +710,23 @@ button.idea-text:hover { text-decoration: underline; }
 a.button-main, a.button-main:visited { color: var(--paper); }
 
 /* The summary: what mattered, what to do, and a prompt for each. */
-.points { padding-left: 1.1rem; display: grid; gap: 0.35rem; }
 .step { grid-template-columns: 1fr auto; column-gap: 0.8rem; align-items: center; }
 .step .button { grid-column: 2; grid-row: 1 / span 2; }
 .step .idea-who { grid-column: 1; }
 #sum-up { justify-self: start; align-self: flex-start; }
 .sketch-card .button { justify-self: start; }
+
+/* A phone on its side: the words at the left and the circle at the right, because there is no
+   height for one above the other. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-orb .main { display: grid; grid-template-columns: minmax(0, 1fr) 13rem; grid-template-rows: auto auto minmax(0, 1fr); }
+  .is-orb .main > * { grid-column: 1; }
+  .is-orb .main > .split { grid-row: 3; }
+  .is-orb .main > .dock { grid-column: 2; grid-row: 1 / -1; justify-content: center; padding: 0 1rem 0.5rem 0; }
+  .app:not(.is-orb) .welcome .center-face, .dock-note { display: none; }
+  .is-orb .orb { --orb: min(11rem, 44svh); }
+  .is-orb .welcome { justify-content: center; padding-top: 0; gap: 0.6rem; }
+  .is-orb .welcome .center-face { width: 44svh; height: 44svh; }
+  .now { min-height: 0; }
+  .now-face { width: 34svh; height: 34svh; }
+}
