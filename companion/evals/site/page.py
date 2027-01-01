@@ -1063,6 +1063,7 @@ def check_chat(page: Page, address: str, shot: Callable[[str], None] = lambda na
     shot("8-session-change")
     page.click(".change >> text=Show it")
     expect(page.locator(".prompt-full")).to_contain_text("Paint the hall.")
+    expect(page.locator(".prompt-full")).to_be_in_viewport()
     expect(page.locator(".prompt-full")).to_contain_text("the paint costs forty dollars")
     # What is typed can still join the transcript.
     page.click(f"{'#views' if phone else '#pane-views'} >> text=Chat")

@@ -323,7 +323,8 @@ function drawView() {
   }
 }
 // Goes to one of the windows. The typing box comes with the chat, and the circle with the others.
-function look(view, typing = false) {
+// `then` runs once the new view is drawn, which can be a moment later.
+function look(view, typing = false, then = () => {}) {
   shown.view = view;
   morph(() => {
     chatOpen = inChat(shown) || (chatOpen && !canChat(shown));
@@ -332,6 +333,7 @@ function look(view, typing = false) {
     drawView();
     if (view === "chat" || (shown.talk && view === "words")) toEnd();
     if (typing && chatOpen) ask.focus();
+    then();
   }, chatOpen !== inChat(shown));
 }
 for (const one of document.querySelectorAll("[data-view]:is(button)")) one.addEventListener("click", () => look(one.dataset.view));
@@ -1010,10 +1012,11 @@ function changePart(conversation, message) {
     const open = element("button", "button button-small", "Show it");
     open.type = "button";
     open.addEventListener("click", () => {
-      look("work");
-      $("pane-work").scrollTop = 0;
-      const at = parts[0] === "prompt" ? $("sketch").querySelector(".prompt-full") : parts[0] === "steps" ? $("work").querySelector(".step") : null;
-      at?.scrollIntoView({ block: "center" });
+      look("work", false, () => {
+        $("pane-work").scrollTop = 0;
+        const at = parts[0] === "prompt" ? $("sketch").querySelector(".prompt-full") : parts[0] === "steps" ? $("work").querySelector(".step") : null;
+        at?.scrollIntoView({ block: "center" });
+      });
     });
     actions.append(open);
     if (lastChange(conversation) === message) {
