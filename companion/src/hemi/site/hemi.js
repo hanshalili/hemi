@@ -303,8 +303,14 @@ const chatting = (conversation) => viewOf(conversation) === (conversation.talk ?
 // computer a chat of its own stands at the left, beside its results.
 const phone = matchMedia("(max-width: 760px)");
 const inChat = (conversation) => canChat(conversation) && (chatting(conversation) || (conversation.talk && !phone.matches));
-// A phone that is turned on its side can have the width of a computer.
-phone.addEventListener("change", () => { if (canChat(shown)) look(viewOf(shown)); });
+// A phone that is turned on its side can have the width of a computer. Turning it chooses no window:
+// one that opens by itself later, such as the summary, still does.
+phone.addEventListener("change", () => {
+  if (!canChat(shown)) return;
+  const { view } = shown;
+  look(viewOf(shown));
+  shown.view = view;
+});
 
 // A phone shows one window at a time: the transcript while people talk, then Hemi thinking, then
 // what it made. After that a switch at the top goes between them and the chat. A computer shows
@@ -673,7 +679,8 @@ async function writePrompt(conversation, next) {
   const { notes } = conversation;
   const at = (moment) => clock.format(moment);
   if (!next("prompt")) return;
-  if (conversation === shown) $("pane-work").scrollTop = 0;
+  // The new summary begins at its top. Someone who reads the chat meanwhile stays where they are.
+  if (conversation === shown && viewOf(conversation) !== "chat") $("pane-work").scrollTop = 0;
   const project = conversation.belongs && otherProjects(conversation).find(({ id }) => id === conversation.belongs.id);
   const wrote = await tidy(conversation, fetch, project ? backgroundFor(project) : null);
   // Without an answer there is still a prompt: the one put together here from the summary.
@@ -1274,6 +1281,7 @@ function show(conversation) {
   showPreview("");
   drawSide();
   drawComposer();
+  stream.scrollTop = stream.scrollHeight;
   toEnd();
   pinned = true;
 }

@@ -254,6 +254,8 @@ test("a change can be put back, newest first, and the words that were said stay 
   const was = one.made.prompt;
   one.chat.push({ id: "a", at, by: "hemi", text: "ok", before: applyChange(one, { prompt: "Paint it." }), undone: false });
   assert.ok(one.made.prompt.startsWith("Paint it.\n\nWhat was said, for reference"));
+  // The transcript is not kept a second time for each change: there is little room in a browser.
+  assert.ok(was.startsWith(`${one.chat.at(-1).before.prompt}\n`) && !one.chat.at(-1).before.prompt.includes("What was said"));
   one.chat.push({ id: "b", at, by: "hemi", text: "ok", before: applyChange(one, { summary: "Short.", steps: [{ text: "Paint" }] }), undone: false });
   assert.equal(lastChange(one).id, "b");
   undo(one);

@@ -1164,11 +1164,20 @@ def check_chat_meanwhile(page: Page, address: str) -> None:
     # Everything is written again while an answer is on its way. What the answer would change is
     # gone by then, so the page says so, and asking again changes the new prompt.
     view("Chat")
-    ask("Shorter still")
+    ask("Shorter still. " + "We can leave out what everybody knows. " * 8)
     view("Summary")
     page.click("text=Do it again")
+    # Someone who reads the chat meanwhile stays where they are in it.
+    view("Chat")
+    pane = "(({scrollTop, scrollHeight, clientHeight}) => [scrollTop, scrollHeight - clientHeight])"
+    where = f"{pane}(document.getElementById('pane-work'))"
+    assert page.evaluate(where)[0] > 0, page.evaluate(where)
     answer("sum", {"notes": SUMMARY})
     answer("chat", {"say": "Done.", "change": {"prompt": "Paint."}})
+    expect(page.locator(".change")).to_have_count(0)
+    at, end = page.evaluate(where)
+    assert at > 0 and at >= end - 1, (at, end)
+    view("Summary")
     answer("prompt", {"prompt": "Build a better rota."})
     answer("build", {"page": FIRST_VERSION})
     expect(page.locator(".prompt-full")).to_contain_text("Build a better rota.")
@@ -1249,6 +1258,19 @@ def check_typing(page: Page, address: str) -> None:
     assert page.evaluate(fits) <= 1, page.evaluate(fits)
     box = page.locator("#ask").bounding_box()
     assert box and box["height"] < 60, box
+    # Opened again, a long transcript stands at its newest line, as it did while people talked. On a
+    # phone it is not on screen then.
+    if page.viewport_size is None or page.viewport_size["width"] > 760:
+        fresh()
+        page.fill("#ask", "\n".join(f"{'Ana' if at % 2 else 'Ben'}: line {at}" for at in range(60)))
+        page.press("#ask", "Enter")
+        expect(page.locator("#stream .turn")).to_have_count(60)
+        sessions = page.locator("#conversations li > button:not(.side-delete)")
+        sessions.last.click()
+        sessions.first.click()
+        expect(page.locator("#stream .turn")).to_have_count(60)
+        below = page.evaluate("stream.scrollHeight - stream.scrollTop - stream.clientHeight")
+        assert below <= 1, below
 
 
 def check_projects(page: Page, address: str) -> None:
@@ -1444,9 +1466,24 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     assert not escaped, escaped
     # Talk that was about nothing to build gets no first version.
     project.clear()
+    waiting: list[Route] = []
+
+    def hold(route: Route) -> None:
+        waiting.append(route)
+
+    page.route("**/api/sum", hold)
     start(page)
     page.click("#listen-big")
     page.evaluate("written('talk', ['Call the dentist and water the plants today', []])")
+    # Turned on its side and back while Hemi reads, a phone still opens the results by itself.
+    size = page.viewport_size
+    assert size
+    page.wait_for_timeout(100)
+    page.set_viewport_size({**size, "width": 900 if size["width"] < 760 else 500})
+    page.set_viewport_size(size)
+    page.wait_for_timeout(100)
+    page.unroute("**/api/sum", hold)
+    answer("sum")(waiting[0])
     expect(page.locator(".prompt-full")).to_be_visible()
     expect(page.locator("#sum-up")).to_have_text("Do it again")
     expect(page.locator("#sketch")).not_to_contain_text("First version")

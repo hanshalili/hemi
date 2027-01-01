@@ -81,7 +81,7 @@ export function toAsk(conversation, background = null) {
     message, said,
     ...(turns.length ? { turns: turns.map((turn) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text })) } : {}),
     ...(partly ? { partly } : {}),
-    ...(notes ? { notes: { summary: notes.summary, steps: notes.steps, decided: notes.decided, open: notes.open, points: notes.points, prompt: parted(made.prompt)[0] } } : {}),
+    ...(notes ? { notes: { summary: notes.summary, steps: notes.steps, decided: notes.decided, open: notes.open, points: notes.points, prompt: read.prompt(conversation) } } : {}),
     ...(background ? { background } : {}),
   };
   return { body, turns };
@@ -116,11 +116,12 @@ export async function askHemi(conversation, tellTime, background = null, ask = f
 
 // The parts of a session that chat can change, and their names on the page.
 export const PARTS = { summary: "Summary", steps: "Next steps", prompt: "Your prompt" };
-const read = { summary: ({ notes }) => notes.summary, steps: ({ notes }) => notes.steps, prompt: ({ made }) => made.prompt };
+// Of the prompt only the written part: the words that were really said stay under it.
+const read = { summary: ({ notes }) => notes.summary, steps: ({ notes }) => notes.steps, prompt: ({ made }) => parted(made.prompt)[0] };
 const put = {
   summary: ({ notes }, value) => { notes.summary = value; },
   steps: ({ notes }, value) => { notes.steps = value; },
-  prompt: ({ made }, value) => { made.prompt = value; },
+  prompt: ({ made }, value) => { made.prompt = [parted(value)[0], parted(made.prompt)[1]].filter(Boolean).join("\n\n"); },
 };
 
 // The parts as they stand now. Asked again once an answer is there, it tells whether what the answer
@@ -144,7 +145,7 @@ export function forget(conversation, parts = Object.keys(PARTS)) {
 }
 
 // Puts the new parts into the session and answers how those parts were before, or null when nothing
-// changed. The words that were really said stay under a changed prompt.
+// changed.
 export function applyChange(conversation, change) {
   if (!conversation.notes || !change) return null;
   const before = {};
@@ -152,10 +153,6 @@ export function applyChange(conversation, change) {
     let value = change[part];
     if (part === "steps" ? !Array.isArray(value) || !value.length : typeof value !== "string" || !value.trim()) continue;
     if (part === "steps") value = value.map((step) => ({ text: String(step?.text ?? "").trim(), by: String(step?.by ?? "").trim() })).filter((step) => step.text);
-    if (part === "prompt") {
-      const said = parted(conversation.made.prompt)[1];
-      value = said ? `${value.trim()}\n\n${said}` : value.trim();
-    }
     before[part] = read[part](conversation);
     put[part](conversation, value);
   }
