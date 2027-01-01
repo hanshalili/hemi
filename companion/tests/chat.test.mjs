@@ -118,6 +118,7 @@ test("to show a part again the AI names it, and its exact words come from the se
   assert.deepEqual(read("<say>Hier sind die Schritte.</say><show>steps</show>"), { say: "Hier sind die Schritte:\n\n- Buy paint (Ana)", change: null });
   assert.deepEqual(read("<show>summary, prompt</show>"), { say: "Here it is:\n\nYou want to paint the hall.\n\nHelp me paint a hall blue.", change: null });
   assert.deepEqual(read("<say>Here are the steps: <show>steps</show></say>"), { say: "Here are the steps:\n\n- Buy paint (Ana)", change: null });
+  assert.deepEqual(read("<show>steps</show>\n<show>prompt</show>").say, "Here it is:\n\n- Buy paint (Ana)\n\nHelp me paint a hall blue.");
   assert.deepEqual(read("<say>Shall I change it?</say><show>prompt</show>"), { say: "Shall I change it?\n\nHelp me paint a hall blue.", change: null });
   // Another part can change in the same answer. What changed is shown by its own box, so the old words
   // never stand under "here is the shorter one". A part that is not there cannot be shown.

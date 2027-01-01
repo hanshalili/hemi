@@ -39,7 +39,7 @@ This chat is about something new. Add one useful thought of your own when you ha
 After a few answers you usually know what they want, for whom, and what matters most. Then say in one sentence what you understood, and that you can turn it into next steps and a prompt.
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
-const CHANGES = `- When they ask to change the summary, the next steps or the prompt, write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what you changed, as done and not as a plan, and only when its new version is in this answer.`;
+const CHANGES = `- When they ask to change the summary, the next steps or the prompt, write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what is different now, as done and not as a plan, and only when its new version is in this answer. Which parts changed stands under your answer, so you need not list them.`;
 const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. When they want to see a part, do not write it yourself and do not translate it: name it in <show>, as summary, steps or prompt, and the page puts its exact words under your answer. Add no fact, name or number that is not in the session or in this chat.";
 
 // A session that was recorded or pasted. Right after a recording it has no summary yet.
@@ -185,7 +185,7 @@ export function answerFrom(text, asked) {
     // Only a whole prompt: one that was cut off has no closing tag.
     brokeOff = Boolean(prompt) && !/<\/prompt>/i.test(text);
     if (prompt && !brokeOff && !same(prompt, notes.prompt) && fits(prompt)) change.prompt = prompt;
-    const named = inside(text, "show").toLowerCase();
+    const named = [...text.matchAll(/<show>([^<]*)/gi)].map(([, part]) => part.toLowerCase()).join(" ");
     const copied = !Object.keys(change).length && !dropped && !brokeOff && announces(say);
     const again = [["summary", summary, notes.summary], ["steps", steps.length, notes.steps.map(({ text: words, by }) => `- ${words}${by ? ` (${by})` : ""}`).join("\n")], ["prompt", prompt, notes.prompt]]
       .filter(([part, given, words]) => words && !change[part] && (named.includes(part) || (copied && given)))
