@@ -83,6 +83,18 @@ test("a change needs a whole new part, real names and numbers that were said", (
   assert.ok(answerFrom("<say>Ok</say><prompt>1. Paint\n2. Dry\n3. Hang it</prompt>", asked).change, "a numbered list is not a made-up number");
 });
 
+// Gemma did all three of these on 2027-01-01, with an invented session.
+test("parts that nobody asked to change, copied out again, are no change", () => {
+  const asked = session();
+  const copied = answerFrom("<say>No, it is blue.</say><summary>You want to paint the hall.\nNext steps:\n- Buy paint | Ana\nDecided:\n- Blue</summary><steps>\n- Buy paint | Ana\nDecided:\n- Blue\n</steps><prompt>\nHelp me paint  a hall blue.\n</prompt>", asked);
+  assert.equal(copied.change, null);
+  const one = answerFrom("<say>Done.</say><summary>You want to paint the hall on Sunday.\n\nDecided:\n- Blue</summary><steps>\n- Buy paint | Ana\nStill open:\n</steps>", asked);
+  assert.deepEqual(one.change, { summary: "You want to paint the hall on Sunday." });
+  const again = answerFrom("<prompt>\nHelp me paint a hall blue.\n</prompt>", asked);
+  assert.equal(again.say, "Here it is:\n\nHelp me paint a hall blue.");
+  assert.equal(again.change, null);
+});
+
 test("a new idea has nothing to change, and an answer without tags is still shown", () => {
   const fresh = readAsk({ message: "write the prompt" });
   assert.deepEqual(answerFrom("<say>On it.</say><summary>x</summary><make/>", fresh), { say: "On it.", lines: [], change: null, make: true });

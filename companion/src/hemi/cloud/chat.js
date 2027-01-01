@@ -26,15 +26,15 @@ const TASK = `You are Hemi, a calm and quick thinking partner. You talk in writi
 
 How you write:
 - Plain, warm and short: usually one to three sentences, under 70 words. No headings, no bold, no emoji. Use a short list with "- " only when they ask for several things.
-- Answer first what they said or asked. Add one useful thought of your own when you have one, and say it as a suggestion.
-- When something important is still open, end with one question: the one whose answer changes the most. Never ask two at once, and never ask what they already told you. When nothing important is open, ask nothing.
+- Answer first what they said or asked.
 - Answer simple general questions from what you know. When you are not sure, say so. You cannot look things up, open links, send, book, remind or remember other chats: say so plainly if they ask for it.
 - Never claim to have done something you did not do.
 - Never guess whether someone is a he or a she. Use their name, or "they".`;
 
 const NEW_IDEA = `
 
-This chat is about something new. After a few answers you usually know what they want, for whom, and what matters most. Then say in one sentence what you understood, and that you can turn it into next steps and a prompt.
+This chat is about something new. Add one useful thought of your own when you have one, and say it as a suggestion. When something important is still open, end with one question: the one whose answer changes the most. Never ask two at once, and never ask what they already told you. When nothing important is open, ask nothing.
+After a few answers you usually know what they want, for whom, and what matters most. Then say in one sentence what you understood, and that you can turn it into next steps and a prompt.
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
 const SESSION = `
@@ -121,6 +121,10 @@ const inside = (text, tag) => {
 };
 // Signs that mark up text are taken out: the page shows plain words.
 const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+ /gm, "").replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+// Small models sometimes copy the rest of the notes in behind the part they were asked for, and
+// write out parts that nobody asked to change. The copy is cut off, and what is left is no change.
+const untilNotes = (text) => text.split(/\n\s*(?:Next steps|Decided|Still open|Also said|Prompt):\s*(?=\n|$)/i)[0].trim();
+const same = (one, other) => one.replace(/\s+/g, " ").trim() === other.replace(/\s+/g, " ").trim();
 const NOT_SAID = "I left that change out, because it would have put in a number that nobody said. Tell me the exact number and I will change it.";
 
 // The model's text as { say, lines, change, make }, or null when there is nothing to show. `asked`
@@ -142,10 +146,10 @@ export function answerFrom(text, asked) {
       dropped ||= made;
       return !made;
     };
-    const summary = plain(inside(text, "summary")).replace(/\s+/g, " ").slice(0, 1000);
-    if (summary && summary !== notes.summary && fits(summary)) change.summary = summary;
+    const summary = untilNotes(plain(inside(text, "summary"))).replace(/\s+/g, " ").slice(0, 1000);
+    if (summary && !same(summary, notes.summary) && fits(summary)) change.summary = summary;
     const names = new Set([...asked.lines.map(({ who }) => who), ...notes.steps.map(({ by }) => by)].filter(Boolean).map((name) => name.toLowerCase()));
-    const steps = plain(inside(text, "steps")).split("\n").map((row) => row.replace(/^\s*(?:[-•]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, MOST_STEPS).map((row) => {
+    const steps = untilNotes(plain(inside(text, "steps"))).split("\n").map((row) => row.replace(/^\s*(?:[-•]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, MOST_STEPS).map((row) => {
       const [, words, by] = /^(.*?)(?:\s*\|\s*([^|]*))?$/.exec(row);
       // A name on a step has to be one that is in the session, or that the person typed.
       const real = by && (names.has(by.toLowerCase()) || asked.message.toLowerCase().includes(by.toLowerCase()));
@@ -154,7 +158,9 @@ export function answerFrom(text, asked) {
     if (steps.length && JSON.stringify(steps) !== JSON.stringify(notes.steps) && fits(steps.map((step) => step.text).join(" . "))) change.steps = steps;
     const prompt = plain(inside(text, "prompt")).slice(0, MAX_PROMPT);
     // Only a whole prompt: one that was cut off has no closing tag.
-    if (prompt && /<\/prompt>/i.test(text) && prompt !== notes.prompt && fits(prompt)) change.prompt = prompt;
+    if (prompt && /<\/prompt>/i.test(text) && !same(prompt, notes.prompt) && fits(prompt)) change.prompt = prompt;
+    // Asked to see a part again, the model sometimes writes only that part.
+    if (!say && !dropped && !Object.keys(change).length && (prompt || summary)) say = `Here it is:\n\n${prompt || summary}`;
   }
   const changed = Object.keys(change).length > 0;
   if (dropped && !changed) say = NOT_SAID;

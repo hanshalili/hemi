@@ -25,9 +25,9 @@ export const LIVE_CAP = 3000;
 export const LIVE_VISITOR_CAP = 1000;
 
 // Chat is counted inside what thinking and writing share, and has a smaller share of its own, so
-// that a long chat cannot use up the summaries and prompts that come after a recording. At 15 to 30
-// neurons an answer (an estimate, see architecture.md) that is 13 to 26 answers for one visitor
-// and 40 to 80 for everyone together.
+// that a long chat cannot use up the summaries and prompts that come after a recording. Measured on
+// 2027-01-01, an answer took 5 to 6 neurons at the start of a new chat, 10 to 17 about a short
+// session and 63 about a long one. architecture.md says how many answers that is.
 export const CHAT_CAP = 1200;
 export const CHAT_VISITOR_CAP = 400;
 
