@@ -120,6 +120,7 @@ test("to show a part again the AI names it, and its exact words come from the se
   assert.deepEqual(read("<say>Here are the steps: <show>steps</show></say>"), { say: "Here are the steps:\n\n- Buy paint (Ana)", change: null });
   assert.deepEqual(read("<show>steps</show>\n<show>prompt</show>").say, "Here it is:\n\n- Buy paint (Ana)\n\nHelp me paint a hall blue.");
   assert.deepEqual(read("<say>Shall I change it?</say><show>prompt</show>"), { say: "Shall I change it?\n\nHelp me paint a hall blue.", change: null });
+  assert.deepEqual(read("<say>Die Schritte sind:\n- Farbe kaufen | Ana</say><show>steps</show>"), { say: "Die Schritte sind:\n\n- Buy paint (Ana)", change: null });
   // Shown is not changed, when the AI writes it out in other words as well.
   assert.deepEqual(read("<say>Here is the current prompt.</say><show>prompt</show><prompt>Help me paint.</prompt>"), { say: "Here is the current prompt:\n\nHelp me paint a hall blue.", change: null });
   // What changed is shown by its own box. Another part can change in the same answer, and a part that
@@ -141,14 +142,13 @@ test("a change that is made is not asked about", () => {
 test("to undo a change the AI only says so, and only when there is one", () => {
   const changed = session({ undo: ["summary", "nonsense"] });
   const told = ask(changed)[0].content;
-  assert.match(told, /Your last change was to the summary\./);
+  assert.match(told, /It was to the summary\./);
   assert.match(told, /<undo\/>/);
   assert.deepEqual(answerFrom("<say>It is back.</say><undo/><summary>Something I made up.</summary>", changed), { say: "It is back.", lines: [], change: null, undo: true, make: false });
   assert.equal(answerFrom("<undo/>", changed).say, "It is back the way it was.");
-  const nothing = ask(session())[0].content;
-  assert.match(nothing, /nothing of yours that can be undone/);
-  assert.doesNotMatch(nothing, /<undo\/>/);
-  assert.equal(answerFrom("<say>Ok</say><undo/>", session()).undo, false);
+  // Told that nothing could be undone, Gemma said so about a change it was just making.
+  const nothing = answerFrom("<say>I have restored it.</say><undo/><summary>Something I made up.</summary>", session());
+  assert.deepEqual(nothing, { say: "There is no change left that could be undone.", lines: [], change: null, undo: false, make: false });
 });
 
 test("a new prompt that broke off halfway is not called done", () => {

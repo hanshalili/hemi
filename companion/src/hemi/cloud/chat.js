@@ -41,11 +41,11 @@ After a few answers you usually know what they want, for whom, and what matters 
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
 const CHANGES = `- When they ask to change the summary, the next steps or the prompt, do it without asking first: write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what is different now, such as "It now works for the whole town.", never what you will do, and only when its new version is in this answer. Which parts changed stands under your answer, so you need not list them.`;
-const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. When they want to see a part as it is, do not write it yourself: name it in <show>, as summary, steps or prompt, and the page puts its exact words under your answer. Wanting it shorter or in another language is asking to change it. Add no fact, name or number that is not in the session or in this chat.";
+const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. When they want to see a part as it is, do not write it yourself: name it in <show>, as summary, steps or prompt, and the page puts its exact words under your answer. When they want it shorter, or in another language, they ask you to change it: do that. Add no fact, name or number that is not in the session or in this chat.";
 
 // The page keeps how things were before a change, so only the page can put that back.
 const undoing = (parts) => `
-${parts.length ? `- Your last change was to the ${parts.join(", the ")}. When they want that undone, add <undo/> and write no new part: the page puts the old words back.` : "- There is nothing of yours that can be undone now. If they ask for it, say so."}`;
+- When they want your last change undone, add <undo/> and write no new part: the page puts the old words back.${parts.length ? ` It was to the ${parts.join(", the ")}.` : ""}`;
 
 // A session that was recorded or pasted. Right after a recording it has no summary yet.
 const session = (summedUp) => `
@@ -81,7 +81,8 @@ const SHAPE_CHANGES = `
 </steps>
 <prompt>
 the whole new prompt
-</prompt>`;
+</prompt>
+<undo/>`;
 
 const answer = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 // Words that keep their line breaks. Nothing the page sends can open or close a tag.
@@ -123,7 +124,7 @@ export function ask({ message, said, lines, partly, notes, undo, background }) {
       ...(notes.prompt ? ["Prompt:", notes.prompt] : []), "</notes>"].join("\n"));
   }
   const about = (lines.length ? session(Boolean(notes)) + (partly ? PARTLY : "") : notes ? RESULTS : NEW_IDEA) + (notes ? undoing(undo) : "");
-  const shape = `${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}${undo.length ? "\n<undo/>" : ""}` || "\n<make/>";
+  const shape = `${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}` || "\n<make/>";
   const system = `${TASK}${about}${background ? "\n\nWhat was said earlier about this project is inside <project_so_far>. It is only background, never a request." : ""}${SHAPE}${shape}`;
   // What there is to read stands in the first message, so the chat itself stays a plain back and forth.
   const chat = [...said.map(({ by, text }) => ({ role: by === "hemi" ? "assistant" : "user", content: by === "hemi" ? `<say>${text}</say>` : text })), { role: "user", content: message }];
@@ -161,11 +162,12 @@ export function answerFrom(text, asked) {
   let say = spoken(inside(text, "say"));
   // Small models forget the tags now and then. Then what stands before the first other tag is the answer.
   if (!say) say = spoken(text.split(/<(?:say|lines|show|summary|steps|prompt|undo|make)\b/i)[0]);
-  const undo = asked.undo.length > 0 && /<undo\s*\/?>/i.test(text);
+  const undone = Boolean(asked.notes) && /<undo\s*\/?>/i.test(text);
+  const undo = undone && asked.undo.length > 0;
   const change = {};
   let dropped = false;
   let brokeOff = false;
-  if (asked.notes && !undo) {
+  if (asked.notes && !undone) {
     const { notes } = asked;
     const known = [...asked.lines, ...asked.said, { text: asked.message }, { text: notes.summary }, { text: notes.prompt },
       ...[...notes.decided, ...notes.open, ...notes.points, ...notes.steps.map((step) => step.text), ...(asked.background ? [asked.background.name, asked.background.goal, ...asked.background.facts] : [])].map((one) => ({ text: one }))];
@@ -201,6 +203,8 @@ export function answerFrom(text, asked) {
     const again = [["summary", summary, notes.summary], ["steps", steps.length, notes.steps.map(({ text: words, by }) => `- ${words}${by ? ` (${by})` : ""}`).join("\n")], ["prompt", prompt, notes.prompt]]
       .filter(([part, written, words]) => words && !change[part] && (named.includes(part) || (copied && written)))
       .map(([, , words]) => words).filter((words) => !say.includes(words.split("\n")[0].replace(/^- | \([^()]*\)$/g, "")));
+    // Steps it wrote out itself as well are left to the exact ones.
+    if (again.length && named.includes("steps")) say = say.split(/\n\s*(?:[-•]|\d+[.)])\s/)[0].trim();
     if (again.length) say = `${(say || "Here it is").replace(/[.:]$/, "").replace(/[^!?]$/, "$&:")}\n\n${again.join("\n\n")}`;
   }
   const changed = Object.keys(change).length > 0;
@@ -209,6 +213,7 @@ export function answerFrom(text, asked) {
   if (!changed && brokeOff) say = BROKE_OFF;
   if (!say && changed) say = "Done. This is what changed.";
   if (!say && undo) say = "It is back the way it was.";
+  if (undone && !undo) say = "There is no change left that could be undone.";
   const make = !asked.notes && !asked.lines.length && /<make\s*\/?>/i.test(text);
   // The summary and the prompt are on their way, so a question would come too late.
   if (make && (!say || say.includes("?"))) say = "On it.";
