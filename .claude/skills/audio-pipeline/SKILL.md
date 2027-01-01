@@ -27,7 +27,7 @@ The stage ends when it emits finished `Utterance` objects. Identity, storage and
 
 ## Before you choose or change a provider
 
-Check current docs for price, streaming diarization, what the provider retains, and whether it trains on audio. Record the answer and date in `companion/docs/architecture.md`. A provider that retains or trains on audio by default is not acceptable.
+Check current docs for price, streaming diarization, what the provider retains, and whether it trains on audio. Record the answer and date in `companion/docs/decisions.md`. A provider that retains or trains on audio by default is not acceptable.
 
 ## Done means
 

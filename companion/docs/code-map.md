@@ -1,6 +1,6 @@
 # Code map
 
-One line on what every file in `companion/` is for. Read [the README](../README.md) first for what Hemi does, and [the architecture](architecture.md) for why it is built this way.
+One line on what every file in `companion/` is for. Read [the front page](../../README.md) first for what Hemi does. [The architecture](architecture.md) says how the parts connect, and [the decisions](decisions.md) why they are built this way.
 
 When you add, rename or remove a file, update this page in the same change.
 
@@ -28,7 +28,7 @@ microphone → words → who spoke → may we keep it? → how much does it matt
 | `src/hemi/site/` | The website. Every file in this folder is published as it is, so keep notes and drafts out of it. |
 | `tests/` | Quick checks that run on every change, on GitHub too. They use invented data and stand-ins for the models. |
 | `evals/` | Slower measurements with real models or a real browser: how accurate, how fast, how safe. Run by hand. |
-| `docs/` | This page, the architecture and the logo (`hemi.svg`). |
+| `docs/` | This page, the [architecture](architecture.md), the [decisions](decisions.md), the [measurements](measurements.md), the logo (`hemi.svg`) and the front page's picture (`images/`). |
 | `data/` | Not in the repository. Real recordings and builds on the owner's machine. Never read or commit it. |
 
 ## The Python program, `src/hemi/`

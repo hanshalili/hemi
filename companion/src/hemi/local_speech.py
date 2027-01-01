@@ -31,7 +31,7 @@ END_OF_SPEECH_SECONDS = 0.5
 """A pause this long ends a segment. Shorter answers sooner but cuts sentences in half."""
 MAX_SEGMENT_SECONDS = 20
 SPEECH_THRESHOLD = 0.25
-"""Silero's default of 0.5 missed whole quiet sentences. See docs/architecture.md."""
+"""Silero's default of 0.5 missed whole quiet sentences. See docs/decisions.md."""
 LEAD_IN_SAMPLES = SAMPLE_RATE * 4 // 5
 """Silero notices soft first words late, so each segment also gets the sound just before it."""
 

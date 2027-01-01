@@ -5,7 +5,7 @@
 //
 // It reads 48 clips from the public VOiCES recordings (CC BY 4.0), six for each mix of noise and
 // distance, and compares what each model wrote with what was read aloud. It runs in Node, with
-// the same model files the browser downloads. Results are in docs/architecture.md.
+// the same model files the browser downloads. Results are in docs/measurements.md.
 import fs from "node:fs";
 import { pipeline, env } from "@huggingface/transformers";
 const ROOT = process.argv[2].replace(/\/?$/, "/");
