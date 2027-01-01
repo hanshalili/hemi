@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as counts from "../src/hemi/cloud/budget.js";
 import { answerFrom, ask, chat, readAsk } from "../src/hemi/cloud/chat.js";
-import { applyChange, askHemi, closest, lastChange, toAsk, undo } from "../src/hemi/site/chat.js";
-import { Library, asText, handOff } from "../src/hemi/site/library.js";
+import { applyChange, askHemi, closest, forget, lastChange, toAsk, undo } from "../src/hemi/site/chat.js";
+import { Library, asText, handOff, inPieces, isConversation } from "../src/hemi/site/library.js";
 import { toRead } from "../src/hemi/site/tidy.js";
 
 const TURNS = [
@@ -41,7 +41,7 @@ test("a used up share calls no model, and what is not a chat is refused before i
   assert.equal((await chat(post({ message: "hi" }), full.env, full.budget)).status, 429);
   assert.equal(full.calls.length, 0);
   const long = Array.from({ length: 20 }, () => ({ who: "", text: "word ".repeat(300) }));
-  for (const [body, status] of [["x", 400], [{}, 400], [{ message: "  " }, 400], [{ message: "hi", turns: long }, 413], ["y".repeat(90_000), 413]]) {
+  for (const [body, status] of [["x", 400], [{}, 400], [{ message: "  " }, 400], [{ message: "hi", turns: long }, 413], ["y".repeat(110_000), 413], [{ message: "y".repeat(12_001) }, 413]]) {
     const bad = pretend();
     assert.equal((await chat(post(body), bad.env, bad.budget)).status, status);
     assert.equal(bad.charges.length, 0);
@@ -93,6 +93,26 @@ test("parts that nobody asked to change, copied out again, are no change", () =>
   const again = answerFrom("<prompt>\nHelp me paint a hall blue.\n</prompt>", asked);
   assert.equal(again.say, "Here it is:\n\nHelp me paint a hall blue.");
   assert.equal(again.change, null);
+});
+
+test("asked to see a part again, an answer that holds only that part is still an answer", () => {
+  const { say, change } = answerFrom("<steps>\n- Buy paint | Ana\n</steps>", session());
+  assert.deepEqual({ say, change }, { say: "Here it is:\n\n- Buy paint (Ana)", change: null });
+});
+
+test("what Hemi is told fits what there is: a recording, one not summed up yet, or a typed chat with results", () => {
+  const told = (body) => ask(readAsk({ message: "What did I say?", ...body }))[0].content;
+  const recorded = told({ turns: TURNS, notes: NOTES });
+  assert.match(recorded, /answer from <session> only/);
+  assert.match(recorded, /<lines>3, 7<\/lines>/);
+  const early = told({ turns: TURNS });
+  assert.match(early, /answer from <session> only/);
+  assert.match(early, /not summed up yet/);
+  assert.doesNotMatch(early, /<summary>/);
+  const typed = told({ notes: NOTES });
+  assert.match(typed, /answer from this chat/);
+  assert.match(typed, /<summary>/);
+  assert.doesNotMatch(typed, /<session>|<lines>|<make\/>/);
 });
 
 test("once Hemi writes the prompt it asks nothing more", () => {
@@ -159,6 +179,34 @@ test("the page sends the session with a question, and turns line numbers back in
   assert.match((await askHemi(recorded(), String, null, async () => { throw new Error("offline"); })).problem, /did not answer/);
 });
 
+const typedChat = (texts) => ({ talk: true, notes: null, made: { prompt: "" }, turns: texts.map((text, place) => ({ text, ...(place % 2 ? { by: "hemi" } : {}) })) });
+const letters = (said) => said.reduce((sum, { text }) => sum + text.length, 0);
+
+test("what was written before goes along whole while there is room, and how the chat began always does", () => {
+  const plan = `The plan. ${"Every flat gets a shelf and a key. ".repeat(100)}That is all.`;
+  const short = toAsk(typedChat([plan, "For whom?", "my street"])).body;
+  assert.deepEqual(short.said, [{ by: "you", text: plan }, { by: "hemi", text: "For whom?" }]);
+  const long = toAsk(typedChat(["I want a tool library", ...Array.from({ length: 60 }, (_, at) => `${at} ${"more and ".repeat(70)}`), "why?"])).body;
+  assert.equal(long.said[0].text, "I want a tool library");
+  assert.match(long.said.at(-1).text, /^59 /);
+  assert.ok(letters(long.said) <= 12_100 && letters(long.said) > 11_000, String(letters(long.said)));
+  // The server takes all of it: nothing is cut there that the page did not cut.
+  for (const body of [short, long]) assert.deepEqual(readAsk(body).said.map(({ text }) => text), body.said.map(({ text }) => text.trim()));
+});
+
+test("a long text between short messages is cut to what fits, and says so", () => {
+  const { said } = toAsk(typedChat(["hi", "Hello.", "word ".repeat(2300), ...Array.from({ length: 9 }, () => "ok ".repeat(200)), "and now?"])).body;
+  assert.ok(said.some(({ text }) => text.length > 5000 && text.endsWith("[…]")), JSON.stringify(said.map(({ text }) => text.length)));
+  assert.ok(letters(said) <= 12_100);
+});
+
+test("a server that gets far more chat than the page sends refuses it before it costs anything", async () => {
+  const { env, budget, charges } = pretend();
+  const said = Array.from({ length: 8 }, () => ({ by: "you", text: "word ".repeat(1000) }));
+  assert.equal((await chat(post({ message: "hi", said }), env, budget)).status, 413);
+  assert.equal(charges.length, 0);
+});
+
 test("of a long session only the closest lines go along, in order", () => {
   const long = Array.from({ length: 400 }, (_, place) => ({ id: String(place), speaker: "", text: `${place === 250 ? "the greenhouse key hangs behind the clock" : "we talked about other things for a while longer"} ${"and so on ".repeat(10)}` }));
   const { turns, partly } = closest(long, "Where is the greenhouse key?", 5000);
@@ -182,6 +230,29 @@ test("a change can be put back, newest first, and the words that were said stay 
   assert.equal(one.made.prompt, was);
   assert.equal(undo(one), false);
   assert.equal(applyChange(one, { summary: " ", steps: [] }), null);
+});
+
+test("once a part is written again, an older Undo cannot bring back what stood there before", () => {
+  const one = recorded();
+  one.chat.push({ id: "a", at, by: "hemi", text: "ok", before: applyChange(one, { prompt: "Paint it.", summary: "Short." }), undone: false });
+  forget(one, ["prompt"]);
+  assert.deepEqual(one.chat.at(-1).before, { summary: NOTES.summary });
+  forget(one);
+  assert.equal("before" in one.chat.at(-1), false);
+  assert.equal(lastChange(one), null);
+});
+
+test("headings in front of lines are not people talking", () => {
+  for (const text of ["Ana: A map of the garden\nBen: With a name on every plot", "Goal: a rota\nAna: for the flat\nBen: yes", "Speaker 1: hello\nSpeaker 2: hi"]) assert.equal(isConversation(text), true, text);
+  for (const text of ["Goal: a rota\nUsers: twelve flats\nMust: fit on one page", "Nice to have: reminders\nDeadline: Friday", "- Paint: blue\n- Floor: oak", "Ana: a map of the garden", "one\ntwo"]) assert.equal(isConversation(text), false, text);
+});
+
+test("a long text is cut between sentences, and nothing of it is lost", () => {
+  const text = "We went through the whole plan for the garden again. ".repeat(100).trim();
+  const pieces = inPieces(text);
+  assert.ok(pieces.length === 3 && pieces.every((piece) => piece.length <= 1901 && piece.trim().endsWith("again.")), JSON.stringify(pieces.map((piece) => piece.length)));
+  assert.equal(pieces.join(""), text);
+  assert.equal(inPieces("x".repeat(4000)).join("").length, 4000);
 });
 
 test("chats are saved with their session and read back", () => {

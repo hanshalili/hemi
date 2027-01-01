@@ -533,7 +533,7 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#cloud-line")).to_have_text(re.compile("^(Claude|An AI) reads the words$"))
     expect(page.locator("#cloud-line")).to_be_visible()
     page.wait_for_function("window.tones === 4")
-    # Hans wants Hemi to have no voice.
+    # Hemi has no voice.
     assert page.evaluate("window.spoken.length === 0")
     expect(page.locator("#status-text")).to_have_text("Listening")
     page.evaluate("hear('a', 1, 'we keep forgetting whose turn it is to bring snacks')")
@@ -1082,6 +1082,175 @@ def check_chat(page: Page, address: str, shot: Callable[[str], None] = lambda na
     expect(page.locator("#views button:visible", has_text="Chat")).to_have_count(0)
 
 
+def check_chat_meanwhile(page: Page, address: str) -> None:
+    """Chat works while Hemi is still writing or making something, and loses nothing by it."""
+    phone = page.viewport_size is not None and page.viewport_size["width"] < 760
+    held: dict[str, list[Route]] = {"sum": [], "prompt": [], "build": [], "chat": []}
+
+    def hold(route: Route) -> None:
+        held[route.request.url.rsplit("/", 1)[1]].append(route)
+
+    page.route(re.compile("/api/(sum|prompt|build|chat)$"), hold)
+
+    def answer(name: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Answers the one request to this route, and gives back what the page sent."""
+        for _ in range(150):
+            if held[name]:
+                break
+            page.wait_for_timeout(20)
+        assert len(held[name]) == 1, (name, len(held[name]))
+        route = held[name].pop()
+        sent = route.request.post_data_json
+        plain = (
+            {"lines": [], "change": None, "make": False, "by": "gemma"} if name == "chat" else {}
+        )
+        route.fulfill(json={**plain, **body})
+        return sent
+
+    def still() -> None:
+        page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+
+    def ask(text: str) -> None:
+        still()
+        page.fill("#ask", text)
+        page.press("#ask", "Enter")
+        expect(page.locator(".message.is-you").last).to_contain_text(text)
+        expect(page.locator(".is-thinking .busy-word")).to_be_visible()
+        expect(page.locator("#ask")).to_have_value("")
+
+    def view(name: str) -> None:
+        still()
+        page.click(f"{'#views' if phone else '#pane-views'} >> text={name}")
+        still()
+
+    page.goto(address + "app.html")
+    start(page)
+    page.evaluate("hear('m', 1, 'the paint costs forty dollars')")
+    page.evaluate("hear('m', 2, 'and we start on Saturday')")
+    still()
+    page.click("#listen-big")
+    still()
+    if phone:
+        page.click("#views >> text=Summary")
+    page.click("#sum-up")
+    # While Hemi reads the talk for the first time, a question waits until the results are there.
+    page.click("#chat-big")
+    ask("How much is the paint?")
+    answer("sum", {"notes": SUMMARY})
+    expect(page.locator(".is-thinking")).to_be_visible()
+    assert not held["chat"]
+    answer("prompt", {"prompt": "Build a rota."})
+    sent = answer("chat", {"say": "Forty dollars.", "lines": [0]})
+    assert sent["notes"]["prompt"] == "Build a rota.", sent
+    expect(page.locator(".message.is-hemi")).to_contain_text("Forty dollars.")
+    # The first version is still being made, which a question does not wait for.
+    ask("Make the prompt shorter")
+    answer("chat", {"say": "Done.", "change": {"prompt": "Paint the hall."}})
+    expect(page.locator(".change")).to_contain_text("Your prompt changed")
+    page.click(".change >> text=Show it")
+    still()
+    expect(page.locator(".prompt-full")).to_contain_text("Paint the hall.")
+    view("Chat")
+    # A new prompt that is exactly as long is a new prompt too.
+    ask("It is the wall")
+    answer("chat", {"say": "Done.", "change": {"prompt": "Paint the wall."}})
+    expect(page.locator(".change")).to_have_count(2)
+    view("Summary")
+    expect(page.locator(".prompt-full")).to_contain_text("Paint the wall.")
+    answer("build", {"page": FIRST_VERSION})
+    expect(page.locator(".made-frame").first).to_be_visible()
+    expect(page.locator(".prompt-full")).to_contain_text("Paint the wall.")
+
+    # Everything is written again while an answer is on its way. What the answer would change is
+    # gone by then, so the page says so, and asking again changes the new prompt.
+    view("Chat")
+    ask("Shorter still")
+    view("Summary")
+    page.click("text=Do it again")
+    answer("sum", {"notes": SUMMARY})
+    answer("chat", {"say": "Done.", "change": {"prompt": "Paint."}})
+    answer("prompt", {"prompt": "Build a better rota."})
+    answer("build", {"page": FIRST_VERSION})
+    expect(page.locator(".prompt-full")).to_contain_text("Build a better rota.")
+    view("Chat")
+    expect(page.locator(".chat-next")).to_contain_text("changed meanwhile")
+    # What was there before the new summary cannot come back over it.
+    expect(page.locator(".change")).to_have_count(0)
+    page.click("text=Try again")
+    sent = answer("chat", {"say": "Shorter now.", "change": {"prompt": "A small rota."}})
+    assert sent["notes"]["prompt"] == "Build a better rota.", sent
+    expect(page.locator(".change")).to_have_count(1)
+    view("Summary")
+    expect(page.locator(".prompt-full")).to_contain_text("A small rota.")
+
+    # Closed before the answer came: the question is still there, and can be asked again.
+    view("Chat")
+    ask("When do we start?")
+    page.reload()
+    held["chat"].clear()
+    page.click("#open-side") if phone else None
+    page.click("#conversations li > button")
+    view("Chat")
+    expect(page.locator(".chat-next")).to_contain_text("no answer yet")
+    page.click("text=Try again")
+    sent = answer("chat", {"say": "On Saturday.", "lines": [1]})
+    assert sent["message"] == "When do we start?", sent
+    expect(page.locator(".message.is-hemi").last).to_contain_text("On Saturday.")
+    expect(page.locator(".chat-next")).to_have_count(0)
+
+
+def check_typing(page: Page, address: str) -> None:
+    """What is typed is taken for what it is, and the box fits it."""
+    sent: list[dict[str, Any]] = []
+
+    def reply(route: Route) -> None:
+        sent.append(route.request.post_data_json)
+        route.fulfill(
+            json={"say": "Ok.", "lines": [], "change": None, "make": False, "by": "gemma"}
+        )
+
+    page.route("**/api/chat", reply)
+    fits = (
+        "document.getElementById('ask').scrollHeight - document.getElementById('ask').clientHeight"
+    )
+
+    def fresh() -> None:
+        page.goto(address)
+        page.goto(address + "app.html")
+        page.click("#chat-big")
+        page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+
+    # Before the first word, a line already says who reads the chat.
+    fresh()
+    expect(page.locator("#dock-ai")).to_be_visible()
+    expect(page.locator("#dock-ai")).to_have_text("An AI reads this chat. It can make mistakes.")
+    # A phone zooms in on a box with smaller letters than this.
+    size = page.evaluate("getComputedStyle(document.getElementById('ask')).fontSize")
+    assert float(size.removesuffix("px")) >= 16, size
+    # Headings in front of the lines do not make it a conversation.
+    plan = "Goal: a rota for the laundry room\nUsers: twelve flats\nMust: fit on one page"
+    page.fill("#ask", plan)
+    assert page.evaluate(fits) <= 1
+    page.press("#ask", "Enter")
+    expect(page.locator(".message.is-hemi")).to_have_count(1)
+    assert sent[-1]["message"] == plan, sent
+    # Something very long is not a message but something to read: a session, and nothing is sent.
+    fresh()
+    sent.clear()
+    page.fill("#ask", "We went through the whole plan for the garden again. " * 250)
+    page.press("#ask", "Enter")
+    expect(page.locator("#sum-up")).to_be_visible()
+    expect(page.locator("#stream .turn")).to_have_count(8)
+    assert not sent
+    # The box is the height of its one line again once it comes back.
+    page.click("#chat-big")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+    expect(page.locator("#ask")).to_be_visible()
+    assert page.evaluate(fits) <= 1, page.evaluate(fits)
+    box = page.locator("#ask").bounding_box()
+    assert box and box["height"] < 60, box
+
+
 def check_projects(page: Page, address: str) -> None:
     """A talk goes on with an earlier project. Hemi asks when it is not sure which one."""
     asked: list[tuple[str, dict[str, Any]]] = []
@@ -1498,6 +1667,13 @@ def main() -> None:
             page.set_default_timeout(5000)
             check_chat(page, address)
             context.close()
+            for part in (check_chat_meanwhile, check_typing):
+                context = browser.new_context(viewport={"width": size[0], "height": size[1]})
+                context.add_init_script(SEEN + STAND_IN)
+                page = context.new_page()
+                page.set_default_timeout(5000)
+                part(page, address)
+                context.close()
             print(f"{name}: all checks passed")
         context = browser.new_context()
         context.add_init_script(SEEN + STAND_IN)

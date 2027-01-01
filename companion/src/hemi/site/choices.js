@@ -1,7 +1,7 @@
 // Which AI a prompt can go to, and two menus that wait: which model with how much effort, and how
 // freely Hemi may act. No model of Hemi's own is connected, so those two stay off the page until
-// MODELS_CONNECTED is true: Hans asked on 2026-12-31 to hide what is not finished. The names are kept in this one file
-// so they are easy to change; Hans picked Greek gods: one most powerful and three with a job each.
+// MODELS_CONNECTED is true, because the page shows only what works. The names are kept in this one
+// file so they are easy to change. They are Greek gods: one most powerful and three with a job each.
 export const MODELS_CONNECTED = false;
 export const NOT_CONNECTED_YET =
   "No model is connected yet. Hemi remembers your choice on this device for when one is.";

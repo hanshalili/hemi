@@ -8,7 +8,7 @@
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
 import { actionLink, isIPhone, isOwnLink } from "./action.js";
-import { PARTS, applyChange, askHemi, lastChange, messagesOf, undo } from "./chat.js";
+import { LONGEST_MESSAGE, PARTS, applyChange, askHemi, forget, lastChange, messagesOf, partsOf, stillFits, undo } from "./chat.js";
 import { chime, unlockChimes } from "./chime.js";
 import {
   EFFORTS,
@@ -30,7 +30,7 @@ import { exampleTalk } from "./example.js";
 import { drawer, growFrom, openFrom, worked } from "./feel.js";
 import { notesAsText, workOut } from "./notes.js";
 import { backgroundFor, forgetFact, forgetProject, projectsIn, toCompare } from "./projects.js";
-import { Library, SAVED, asText, fileName, handOff, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { Library, SAVED, asText, fileName, handOff, inPieces, isConversation, matches, nameOf, readLines, titleFrom } from "./library.js";
 import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { boxed, firstVersion } from "./first-version.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
@@ -273,7 +273,8 @@ function drawHearing() {
 function drawNow() {
   const state = app.dataset.state;
   const here = !shown || shown === live;
-  const reading = shown?.doing === "sum" && !shown.notes;
+  // Someone who goes to the chat meanwhile sees the chat.
+  const reading = shown?.doing === "sum" && !shown.notes && !chatting(shown);
   const phase = here && hearingWanted(state) ? "listening" : (here && state === "writing") || reading ? "thinking" : "";
   const now = $("now");
   const was = now.dataset.phase ?? "";
@@ -297,10 +298,13 @@ const viewOf = (conversation) => {
   const view = conversation?.view ?? (conversation?.notes ? "work" : "words");
   return view === "chat" && (conversation.talk || !canChat(conversation)) ? "words" : view;
 };
+const chatting = (conversation) => viewOf(conversation) === (conversation.talk ? "words" : "chat");
 // Whether the chat is what the person is looking at, so that the typing box belongs under it. On a
 // computer a chat of its own stands at the left, beside its results.
 const phone = matchMedia("(max-width: 760px)");
-const inChat = (conversation) => canChat(conversation) && (conversation.talk ? !phone.matches || viewOf(conversation) === "words" : viewOf(conversation) === "chat");
+const inChat = (conversation) => canChat(conversation) && (chatting(conversation) || (conversation.talk && !phone.matches));
+// A phone that is turned on its side can have the width of a computer.
+phone.addEventListener("change", () => { if (canChat(shown)) look(viewOf(shown)); });
 
 // A phone shows one window at a time: the transcript while people talk, then Hemi thinking, then
 // what it made. After that a switch at the top goes between them and the chat. A computer shows
@@ -604,19 +608,24 @@ function sumOffer(conversation) {
   return [sumButton(conversation, "Sum up"), element("p", "work-note", sumNote())];
 }
 
-// `doing` is the step Hemi is at: "sum", "prompt" or "build". A session deleted meanwhile is
-// not sent again.
+// What Hemi is doing with a session: "sum", "prompt", "build" or nothing. Answers false when the
+// session was deleted meanwhile: then nothing of it is sent any more.
+function nowDoing(conversation, step) {
+  conversation.doing = step;
+  if (!isWriting(conversation)) for (const go of conversation.waiting?.splice(0) ?? []) go();
+  if (!library.conversations.includes(conversation)) return false;
+  changed(conversation);
+  drawBusy();
+  return true;
+}
+// A question may be about the summary or the prompt, so it waits while those are being written. It
+// does not wait for the first version, which takes longest and which no answer needs.
+const isWriting = ({ doing }) => doing === "sum" || doing === "prompt";
+const whenWritten = (conversation) => isWriting(conversation) && new Promise((go) => { (conversation.waiting ??= []).push(go); });
+
 async function readSession(conversation) {
   if (conversation.doing) return;
-  const at = (moment) => clock.format(moment);
-  const next = (step) => {
-    conversation.doing = step;
-    if (!library.conversations.includes(conversation)) return false;
-    changed(conversation);
-    drawBusy();
-    refreshSend();
-    return true;
-  };
+  const next = (step) => nowDoing(conversation, step);
   tell("");
   next("sum");
   // Projects are read from saved sessions only, so one that is not saved neither uses nor adds any.
@@ -633,6 +642,8 @@ async function readSession(conversation) {
   }
   const { notes } = summed;
   Object.assign(conversation, { notes, made: { prompt: "", page: "" }, trouble: "", gemma: usesClaude() && summed.by === "gemma" });
+  forget(conversation);
+  redrawChanges(conversation);
   drawCleaned(conversation, summed.clean());
   // The first words make a poor title. A name the person gave stays.
   if (!conversation.named && notes.title) {
@@ -669,6 +680,8 @@ async function writePrompt(conversation, next) {
   conversation.made.prompt = wrote.prompt ? tidied(wrote.prompt, conversation, at)
     : notes.project ? projectPrompt(notes, conversation, at)
       : handOff(conversation, (moment) => day.format(moment), at);
+  forget(conversation, ["prompt"]);
+  redrawChanges(conversation);
 }
 
 // The person says which project a session belongs to, and the prompt is written again with what
@@ -677,14 +690,8 @@ async function putIn(conversation, project) {
   if (conversation.doing) return;
   conversation.maybe = null;
   conversation.belongs = project && { id: project.id, name: project.name };
-  await writePrompt(conversation, (step) => {
-    conversation.doing = step;
-    if (!library.conversations.includes(conversation)) return false;
-    changed(conversation);
-    return true;
-  });
-  conversation.doing = "";
-  if (library.conversations.includes(conversation)) changed(conversation);
+  await writePrompt(conversation, (step) => nowDoing(conversation, step));
+  nowDoing(conversation, "");
 }
 
 // Which project this session goes on with: a question when Hemi is not sure, and otherwise a choice
@@ -878,7 +885,7 @@ function buildPart(conversation) {
 let drawn = "";
 function drawSummary(conversation) {
   const { notes, made, doing } = conversation;
-  const now = JSON.stringify([conversation.id, notes, made.prompt.length, made.page.length, doing, conversation.belongs, conversation.maybe, conversation.kept, otherProjects(conversation).map(({ id }) => id), choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
+  const now = JSON.stringify([conversation.id, notes, made.prompt, made.page, doing, conversation.belongs, conversation.maybe, conversation.kept, otherProjects(conversation).map(({ id }) => id), choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
   if (now === drawn) return;
   drawn = now;
   const at = (moment) => clock.format(moment);
@@ -942,17 +949,23 @@ const readsChat = () => {
   const what = shown && !shown.talk ? "this chat and session" : "this chat";
   return usesClaude() ? `Claude reads ${what}. Anthropic keeps it for 30 days.` : `An AI reads ${what}. It can make mistakes.`;
 };
-// Two lines that start with a name are a conversation someone pasted.
-const isTranscript = (text) => readLines(text).filter((line) => !line.note).length > 1;
+// Anything longer than one message, and a conversation that someone pasted, is something to read.
+const isMessage = (text) => text.length <= LONGEST_MESSAGE && !isConversation(text);
 const talkList = $("talk-list");
 const chatList = (conversation) => (conversation.talk ? listFor(conversation) : talkList);
 
-// The newest message is what someone wants to see, wherever the chat is.
+// The newest message is what someone wants to see. The transcript of a recorded session stays where
+// it is, because the chat about it stands beside it.
 function toEnd() {
-  stream.scrollTop = stream.scrollHeight;
-  // An empty chat starts at its first line; one with messages starts at the newest.
-  if (shown && !shown.talk && viewOf(shown) === "chat") $("pane-work").scrollTop = messagesOf(shown).length ? $("pane-work").scrollHeight : 0;
+  const pane = shown.talk ? stream : chatting(shown) ? $("pane-work") : null;
+  if (!pane) return;
+  const last = [...chatList(shown).querySelectorAll(".message")].at(-1);
+  // An empty chat starts at its first line, and a message that is taller than the window too.
+  pane.scrollTop = last ? pane.scrollHeight : 0;
+  const hidden = last ? pane.getBoundingClientRect().top + ABOVE - last.getBoundingClientRect().top : 0;
+  if (hidden > 0) pane.scrollTop -= hidden;
 }
+const ABOVE = 16; // pixels of room over it
 
 function drawMessage(conversation, message) {
   const fromHemi = message.by === "hemi";
@@ -973,7 +986,7 @@ function drawMessage(conversation, message) {
     add.type = "button";
     add.addEventListener("click", () => {
       add.remove();
-      addLine(conversation, { text: message.text, at: new Date().toISOString(), note: true });
+      for (const words of inPieces(message.text)) addLine(conversation, { text: words.trim(), at: new Date().toISOString(), note: true });
       changed(conversation);
       showLine(conversation.turns.at(-1).id);
     });
@@ -1024,7 +1037,7 @@ function changePart(conversation, message) {
       back.type = "button";
       back.addEventListener("click", () => {
         undo(conversation);
-        redrawChat(conversation);
+        redrawChanges(conversation);
         changed(conversation);
       });
       actions.append(back);
@@ -1049,15 +1062,16 @@ function chatTail(conversation) {
   const messages = messagesOf(conversation);
   if (!messages.length) return [];
   const tail = element("li", "chat-tail chat-next");
-  if (conversation.chatTrouble) {
+  // Without an answer, also when the page was closed before it came, the question can be asked again.
+  if (conversation.chatTrouble || messages.at(-1).by !== "hemi") {
     const again = element("button", "button button-small", "Try again");
     again.type = "button";
     again.addEventListener("click", () => answerIn(conversation));
-    tail.append(element("p", "work-note", conversation.chatTrouble), again);
+    tail.append(element("p", "work-note", conversation.chatTrouble || "This has no answer yet."), again);
     return [tail];
   }
   const typed = messages.filter(({ by }) => by !== "hemi").reduce((sum, { text }) => sum + text.split(/\s+/).length, 0);
-  if (!conversation.talk || conversation.notes || conversation.doing || typed < FEW_WORDS || messages.at(-1).by !== "hemi") return [];
+  if (!conversation.talk || conversation.notes || conversation.doing || typed < FEW_WORDS) return [];
   const make = element("button", "button", "Turn into steps and a prompt");
   make.type = "button";
   make.id = "make";
@@ -1072,14 +1086,15 @@ function drawTail(conversation) {
   list.append(...chatTail(conversation));
   drawBusy();
 }
-// Everything again, after something about an earlier message changed.
-function redrawChat(conversation) {
-  if (conversation.talk) {
-    listFor(conversation).replaceChildren(...conversation.turns.map((turn) => drawMessage(conversation, turn)));
-    return drawTail(conversation);
+// The messages that changed something, again: what can be put back there is different now.
+function redrawChanges(conversation) {
+  if (!conversation.talk && conversation !== shown) return;
+  for (const item of [...chatList(conversation).children].filter((one) => one.querySelector(".change"))) {
+    const message = (conversation.talk ? conversation.turns : conversation.chat).find(({ id }) => id === item.dataset.turn);
+    const again = drawMessage(conversation, message);
+    again.classList.add("is-still");
+    item.replaceWith(again);
   }
-  talkDrawn = "";
-  drawTalk();
 }
 
 // The chat about a recorded session, in Hemi's window. Before the first question it says what
@@ -1121,7 +1136,7 @@ function drawTalk() {
 // this browser like a recording is.
 function say(text) {
   let conversation = canChat(shown) ? shown : null;
-  if (conversation?.asking || conversation?.doing) return;
+  if (conversation?.asking) return;
   const now = new Date();
   // The same box goes from the middle of the page to under the chat, and Hemi's big face becomes the
   // small one beside its first answer.
@@ -1166,24 +1181,31 @@ async function answerIn(conversation) {
     toEnd();
   };
   draw();
+  await whenWritten(conversation);
+  // Deleted meanwhile: then nothing of it is sent, and there is nothing to add to.
+  if (!library.conversations.includes(conversation)) return;
+  const was = partsOf(conversation);
   const project = conversation.belongs && otherProjects(conversation).find(({ id }) => id === conversation.belongs.id);
   const got = await askHemi(conversation, (at) => clock.format(at), project ? backgroundFor(project) : null);
+  await whenWritten(conversation);
   conversation.asking = false;
-  // Deleted while Hemi was thinking: then there is nothing to add to.
   if (!library.conversations.includes(conversation)) return;
-  if (got.problem) {
-    conversation.chatTrouble = got.problem;
+  const problem = got.problem ?? (stillFits(conversation, was, got.change) ? "" : "Your results changed meanwhile, so this change was left out.");
+  if (problem) {
+    conversation.chatTrouble = problem;
     return draw();
   }
-  const earlier = lastChange(conversation);
   const before = applyChange(conversation, got.change);
   const message = { id: crypto.randomUUID(), at: new Date().toISOString(), by: "hemi", text: got.say, lines: got.lines, ...(before ? { before, undone: false } : {}) };
   if (conversation.talk) {
     conversation.turns.push({ ...message, speaker: "Hemi", note: false });
     drawTail(conversation);
+    if (before) redrawChanges(conversation);
     listFor(conversation).append(drawMessage(conversation, conversation.turns.at(-1)));
-  } else conversation.chat.push(message);
-  if (before && earlier) redrawChat(conversation);
+  } else {
+    conversation.chat.push(message);
+    if (before) redrawChanges(conversation);
+  }
   draw();
   if (got.make) makeFrom(conversation);
 }
@@ -1384,7 +1406,7 @@ function hear(message) {
 }
 
 // Online every finished session is saved in this browser by itself, except one that ended because
-// someone said stop. Hans asked for sessions that stay in the list.
+// someone said stop.
 let refused = false;
 function keepFinished(conversation) {
   if (!canKeep || refused || conversation.kept || !conversation.turns.length || !library.conversations.includes(conversation)) return;
@@ -1766,7 +1788,7 @@ function forgetConversation(conversation) {
 
 // Where the sound and the words go
 
-// Hans chose words from the cloud as the usual way: nothing to download, far fewer mistakes. A
+// Words come from the cloud unless the person changes it: nothing to download, far fewer mistakes. A
 // line under the microphone says that sound goes to Cloudflare and which AI reads the words. A
 // switch in the sidebar keeps the sound here instead, and then no AI reads anything without a
 // press. Every line that says where things go must follow it.
@@ -1777,7 +1799,7 @@ function drawKeeping() {
   const claude = usesClaude();
   deviceSwitch.setAttribute("aria-checked", String(!inCloud));
   $("cloud-line").hidden = !inCloud;
-  // Hans wants one short line here. Where the sound and the words go in full is behind "Privacy" in the sidebar.
+  // One short line here. Where the sound and the words go in full is behind "Privacy" in the sidebar.
   $("cloud-line").textContent = !canTidy ? "" : claude ? "Claude reads the words" : "An AI reads the words";
   // The larger speech model only matters where this device writes the words.
   if (hemi.canBetterEars) $("ears-row").hidden = inCloud;
@@ -1882,9 +1904,8 @@ mic.addEventListener("click", () => {
 });
 
 // Listening starts on one press, with no question on the screen: Hemi makes its sound and
-// the red button shows for as long as it listens. Hans wants Hemi to have no voice, so it never
-// speaks. Where the sound
-// and the words go is written under the button, before and during the recording.
+// the red button shows for as long as it listens. Hemi has no voice, so it never speaks. Where the
+// sound and the words go is written under the button, before and during the recording.
 function begin(opened = null) {
   if ($("ready").open) $("ready").close();
   told = willRead() ? { claude: usesClaude() } : null;
@@ -1972,7 +1993,7 @@ let buildHome = null; // the conversation Hemi's build replies go under
 let working = null;
 
 function refreshSend() {
-  send.disabled = (sending() === "build" && buildState !== "idle") || (sending() === "chat" && Boolean(shown?.asking || shown?.doing)) || !ask.value.trim();
+  send.disabled = (sending() === "build" && buildState !== "idle") || (sending() === "chat" && Boolean(shown?.asking)) || !ask.value.trim();
 }
 
 // What sending does depends on what is on screen. On the Mac, typed words are a conversation
@@ -2023,15 +2044,17 @@ function drawComposer() {
   // Chat was pressed and nothing has been said yet: the box stands where the circle was.
   app.classList.toggle("is-fresh", !turns && chatOpen);
   $("composer").classList.toggle("is-slim", slim);
-  $("dock-row").hidden = !slim && !MODELS_CONNECTED;
-  $("dock-ai").hidden = !slim;
+  // Who reads a chat is said before its first message, too.
+  const says = slim || (how === "chat" && chatOpen);
+  $("dock-row").hidden = !says && !MODELS_CONNECTED;
+  $("dock-ai").hidden = !says;
   ask.rows = slim ? 1 : 2;
   if (slim) ask.placeholder = how === "note" ? "Add a note" : shown?.talk ? "Message Hemi" : "Ask about this, or change it";
-  if (slim && how === "chat") $("dock-ai").textContent = readsChat();
+  if (how === "chat") $("dock-ai").textContent = readsChat();
   const label = { build: "Build from this conversation", note: "Add to this conversation", new: "Add this", chat: "Send to Hemi" }[how];
   ask.labels[0].textContent = label;
   send.setAttribute("aria-label", label);
-  refreshSend();
+  fitAsk();
 }
 
 if (!canBuild) {
@@ -2059,12 +2082,14 @@ if (earsChoice.canBetterEars === true) {
   });
 }
 
+// The box is as high as what is written in it. While it is not on screen it has no height to measure.
 function fitAsk() {
-  ask.style.height = "auto";
-  ask.style.height = `${ask.scrollHeight}px`;
+  ask.style.height = "";
+  if (ask.scrollHeight) ask.style.height = `${ask.scrollHeight}px`;
   refreshSend();
 }
 ask.addEventListener("input", fitAsk);
+addEventListener("resize", fitAsk);
 ask.addEventListener("keydown", (event) => {
   const plain = sending() !== "build" && !event.shiftKey && !event.isComposing;
   if (event.key === "Enter" && (event.metaKey || event.ctrlKey || plain)) {
@@ -2127,7 +2152,7 @@ function addTyped(text, conversation) {
   if (!lines.length) return null;
   const into = conversation ?? startConversation(new Date());
   const at = new Date().toISOString();
-  for (const line of lines) addLine(into, { ...line, at });
+  for (const line of lines) for (const words of inPieces(line.text)) addLine(into, { ...line, text: words.trim(), at });
   changed(into);
   stream.scrollTop = stream.scrollHeight;
   pinned = true;
@@ -2197,8 +2222,8 @@ $("composer").addEventListener("submit", (event) => {
   if (send.disabled) return;
   const how = sending();
   if (how === "build") return openFrom(agreeBuild);
-  if (how === "chat" && !isTranscript(ask.value)) {
-    const text = ask.value.trim();
+  const text = ask.value.trim();
+  if (how === "chat" && isMessage(text)) {
     ask.value = "";
     fitAsk();
     return say(text);
@@ -2365,7 +2390,7 @@ drawChoices();
 // where the face's eyes are, as on the accessory, and Type sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
 // The line under the face is empty until there is something to say. Talking with Hemi is not
-// connected, so pressing its button says so for a moment. Hans asked for no message box there.
+// connected, so pressing its button says so for a moment, without a message box.
 let soonTimer;
 $("talk-big").addEventListener("click", () => {
   const soon = "Talking with Hemi is coming soon.";
