@@ -27,7 +27,7 @@ const BETTER_TRANSCRIBER = "parakeet-tdt-0.6b-v2";
 
 const RATE = 16000;
 const PIECE = 512;
-// The same choices as the Mac version, for the same reasons. See docs/architecture.md.
+// As on the Mac, for the reasons in local_speech.py. Only a pause has to be longer here to end a line.
 const SPEECH_THRESHOLD = 0.25;
 const END_OF_SPEECH_PIECES = Math.round((0.9 * RATE) / PIECE);
 const LEAD_IN_PIECES = Math.round((0.8 * RATE) / PIECE);

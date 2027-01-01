@@ -102,6 +102,11 @@ test("a part that someone asked to see again is in the answer, and nothing count
   assert.deepEqual(read("<say>Here are the next steps we have so far.</say>\n<steps>\n- Buy paint | Ana\n</steps>"), { say: "Here are the next steps we have so far:\n\n- Buy paint (Ana)", change: null });
   assert.deepEqual(read("<steps>\n- Buy paint | Ben\n</steps>"), { say: "Here it is:\n\n- Buy paint (Ana)", change: null });
   assert.deepEqual(read("<say>Here it is: Buy paint.</say><steps>\n- Buy paint | Ana\n</steps>"), { say: "Here it is: Buy paint.", change: null });
+  for (const say of ["Hier sind die nächsten Schritte.", "Estos son los próximos pasos:", "Aquí están los pasos.", "Voici les étapes.", "Ecco i passaggi."]) {
+    assert.deepEqual(read(`<say>${say}</say><steps>\n- Buy paint | Ana\n</steps>`), { say: `${say.slice(0, -1)}:\n\n- Buy paint (Ana)`, change: null });
+  }
+  // An answer that is whole without the part stays as it is.
+  assert.equal(read("<say>Ana kauft sie hier.</say><steps>\n- Buy paint | Ana\n</steps>").say, "Ana kauft sie hier.");
   // A name that someone asked for is a change, and so is a part that reads differently.
   assert.deepEqual(read("<say>Ben does it now.</say><steps>\n- Buy paint | Ben\n</steps>").change, { steps: [{ text: "Buy paint", by: "Ben" }] });
   assert.ok(read("<say>Here is a shorter one.</say><summary>Paint the hall.</summary>").change);

@@ -28,7 +28,7 @@ const TASK = `You are Hemi, a calm and quick thinking partner. You talk in writi
 
 How you write:
 - Plain, warm and short: usually one to three sentences, under 70 words. No headings, no bold, no emoji. Use a short list with "- " only when they ask for several things.
-- Answer first what they said or asked.
+- Answer first what they said or asked, in the language of their last message, also when everything before it is in another one.
 - Answer simple general questions from what you know. When you are not sure, say so. You cannot look things up, open links, send, book, remind or remember other chats: say so plainly if they ask for it.
 - Never claim to have done something you did not do.
 - Never guess whether someone is a he or a she. Use their name, or "they".`;
@@ -39,7 +39,7 @@ This chat is about something new. Add one useful thought of your own when you ha
 After a few answers you usually know what they want, for whom, and what matters most. Then say in one sentence what you understood, and that you can turn it into next steps and a prompt.
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
-const CHANGES = `- When they ask to change the summary, the next steps or the prompt, write the whole new version of just that part, in its own tag, and keep everything they did not ask to change. In <say>, tell them in one sentence what you changed, and only when its new version is in this answer.`;
+const CHANGES = `- When they ask to change the summary, the next steps or the prompt, write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what you changed, as done and not as a plan, and only when its new version is in this answer.`;
 const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out, and when they want to see it, write it out as it is in <say>. Add no fact, name or number that is not in the session or in this chat.";
 
 // A session that was recorded or pasted. Right after a recording it has no summary yet.
@@ -141,7 +141,8 @@ const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+
 // write out parts that nobody asked to change. The copy is cut off, and what is left is no change.
 const untilNotes = (text) => text.split(/\n\s*(?:Next steps|Decided|Still open|Also said|Prompt):\s*(?=\n|$)/i)[0].trim();
 // Asked to see a part again, it writes that part in its own tag, with or without a word in front.
-const announces = (say) => !say || /\bhere(?:['’]s| is| are| it is| they are| you go)\b|:$/i.test(say);
+const HERE = /(?:\bhere(?:['’]s| is| are| it is| they are| you go)|\bhier (?:ist|sind|hast)|\bvoici|\bvoilà|\baqu[ií] (?:est|tien)\p{L}*|\becco)(?!\p{L})|:$/iu;
+const announces = (say) => !say || HERE.test(say);
 const same = (one, other) => one.replace(/\s+/g, " ").trim() === other.replace(/\s+/g, " ").trim();
 const NOT_SAID = "I left that change out, because it would have put in a number that nobody said. Tell me the exact number and I will change it.";
 const BROKE_OFF = "My new prompt broke off halfway, so I left yours as it was. Ask me again, or for a shorter one.";
