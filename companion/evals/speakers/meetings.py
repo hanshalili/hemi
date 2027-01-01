@@ -1,14 +1,16 @@
 """Check Hemi on real meetings from the AMI corpus (CC BY 4.0). See README.md in this folder.
 
-    uv run python evals/speakers/meetings.py AMI_FOLDER
+    uv run python evals/speakers/meetings.py AMI_FOLDER [MINUTES ...]
 
 Each of the four people is enrolled from their own headset in a later meeting, then Hemi listens
-to an earlier meeting through one microphone. These meetings must never guide a change.
+to an earlier meeting through one microphone. Give numbers of minutes to hear only the start of
+each meeting. These meetings must never guide a change.
 """
 
 import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -55,8 +57,8 @@ def enrollment(folder: Path, meeting: str) -> dict[str, np.ndarray]:
     return voices
 
 
-def job(args: tuple[Path, str, str, str]) -> str:
-    folder, meeting, later, microphone = args
+def job(args: tuple[Path, str, str, str, float | None]) -> str:
+    folder, meeting, later, microphone, minutes = args
     who = people(folder, meeting)
     spoken = [
         Spoken(name, int(start * SAMPLE_RATE), int(end * SAMPLE_RATE))
@@ -64,8 +66,14 @@ def job(args: tuple[Path, str, str, str]) -> str:
         for start, end in turns(folder, meeting, agent)
     ]
     names = [name for _, name in who.values()]
+    samples = read(folder / f"{meeting}.{microphone}.wav")
+    if minutes is not None:
+        samples = samples[: int(minutes * 60 * SAMPLE_RATE)]
+        spoken = [
+            replace(s, end=min(s.end, len(samples))) for s in spoken if s.start < len(samples)
+        ]
     talk = Conversation(
-        samples=read(folder / f"{meeting}.{microphone}.wav"),
+        samples=samples,
         spoken=spoken,
         members=names,
         guest="",
@@ -78,7 +86,8 @@ def job(args: tuple[Path, str, str, str]) -> str:
     _, final = listen(talk)
     known = final.known_right + final.known_unsure + final.known_wrong + final.known_missed
     return (
-        f"| {meeting} | {dict(MICROPHONES)[microphone]} | {final.accuracy:.1%} "
+        f"| {meeting}{'' if minutes is None else f', first {minutes:g} minutes'} "
+        f"| {dict(MICROPHONES)[microphone]} | {final.accuracy:.1%} "
         f"| {final.known_right / known:.1%} "
         f"| {(final.known_unsure + final.known_missed) / known:.1%} "
         f"| {final.known_wrong / known:.1%} |"
@@ -87,7 +96,13 @@ def job(args: tuple[Path, str, str, str]) -> str:
 
 def main() -> None:
     folder = Path(sys.argv[1])
-    jobs = [(folder, a, b, microphone) for a, b in MEETINGS for microphone, _ in MICROPHONES]
+    lengths = [float(m) for m in sys.argv[2:]] or [None]
+    jobs = [
+        (folder, a, b, microphone, minutes)
+        for minutes in lengths
+        for a, b in MEETINGS
+        for microphone, _ in MICROPHONES
+    ]
     with ProcessPoolExecutor(4) as pool:
         rows = list(pool.map(job, jobs))
     print("| Meeting | Microphone | Names that are right | Named right | Not sure | Wrong name |")

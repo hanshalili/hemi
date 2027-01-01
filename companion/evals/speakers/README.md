@@ -42,6 +42,23 @@ Two meetings of four people from the AMI corpus, 21 and 17 minutes long. Nothing
 
 About a fifth of the speech in these meetings is two people at once. It is left out of the table. On the table microphone Hemi put it down to one of the people talking 59% to 68% of the time and to someone else 1% of the time or less.
 
+### Why so much is "not sure", and how it changes as people talk
+
+In the sample groups each person speaks for about 14 seconds in a conversation of a minute and a half, because the public recordings hold no more per speaker. Of the speech left unnamed there, 59% sat in a voice Hemi had heard for under three seconds, which is too little for it to give a name. A looser rule for those short voices named 2 to 5 points more speech but always added wrong names, so it was not kept.
+
+Real conversations give Hemi more to go on. Hearing only the start of the two real meetings through the table microphone (`meetings.py AMI_FOLDER 1 2 3 5 10`):
+
+| Heard so far | Names that are right | Named right, ES2002a | Named right, ES2004a |
+|---|---|---|---|
+| 1 minute | none given, 94.2% | 0.0% | 26.5% |
+| 2 minutes | 100.0%, 99.2% | 66.0% | 63.6% |
+| 3 minutes | 99.4%, 99.7% | 75.8% | 80.0% |
+| 5 minutes | 99.5%, 99.7% | 68.6% | 67.4% |
+| 10 minutes | 98.9%, 99.9% | 72.5% | 53.1% |
+| Whole meeting | 97.4%, 97.7% | 74.4% | 74.2% |
+
+So Hemi names little in the first minute and most speech from about the third minute on. The share then moves between about half and four fifths with who is talking, and does not keep climbing.
+
 ### Voice samples that grow, as Siri's do
 
 Apple keeps several voice samples per person and adds to them from speech it is sure about. Tried on 2026-12-30 on fifteen real meetings of four groups (AMI, one table microphone, a copy on Hugging Face at `diarizers-community/ami`): everyone enrolled from 30 seconds of one meeting, the sample grew from a second meeting, using only voices heard for 30 seconds or more that matched their sample at 0.6 or better and beat the next person by 0.25, and the remaining meetings were the test.

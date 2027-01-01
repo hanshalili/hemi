@@ -172,6 +172,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `action.test.mjs`, `test_action.py` | That only a link made in this browser starts Hemi without a tap. The Python file runs the JavaScript one. |
 | `projects.test.mjs`, `test_projects.py` | What Hemi remembers about a project, how it is forgotten, and that Hemi is only sure of a project when the words say so. The Python file runs the JavaScript one. |
 | `prompt.test.mjs`, `test_prompt.py` | The server's prompt route with a pretend model, the page's side of it, and saving one session afterwards. The Python file runs the JavaScript one. |
+| `test_compare.py` | The scorer in `evals/compare/` that compares Hemi with another tool. |
 | `test_private_commit_hook.py` | The guard in `.claude/hooks/` that stops private files from being committed. |
 
 ## Measurements, `evals/`
@@ -179,6 +180,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | Folder | What it measures |
 | --- | --- |
 | `evals/listening/` | How fast words appear (`latency.py`) and whether quiet voices survive (`quiet_speech.py`). |
+| `evals/compare/` | Scores Hemi and another tool on the same recording against a short answer key, words and names apart (`score.py`). |
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
 | `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
