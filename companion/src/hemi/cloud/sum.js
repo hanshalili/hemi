@@ -62,7 +62,7 @@ const one = (text, most) => {
 export function ask(lines, projects = [], typed = false) {
   const recording = lines.map((line, at) => `${at + 1} | ${line.who || "Someone"}: ${line.text}`).join("\n");
   return [
-    { role: "system", content: `${TASK}${projects.length ? WHICH : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. "steps" are the two or three first things the person can do to get this going, and each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
+    { role: "system", content: `${TASK}${projects.length ? WHICH : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. This time "steps" is never empty, whatever is said above: give the two or three first things the person can do to get this going, such as asking the others something that is still open. Each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
     { role: "user", content: `${projects.length ? `<projects>\n${projects.map(({ name, about }, at) => `${at + 1} | ${name}: ${about}`).join("\n")}\n</projects>\n` : ""}<recording>\n${recording}\n</recording>` },
   ];
 }
