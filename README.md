@@ -1,48 +1,74 @@
-<img src="companion/docs/hemi.svg" alt="Hemi: a black circle with two white eyes" width="96">
+<img src="companion/docs/hemi.svg" alt="Hemi's logo: a black circle with two white eyes" width="72">
 
 # Hemi
 
-Hemi listens to a group conversation, works out who said what, and turns the talk into something useful, such as a first version of the app the group described.
+Hemi listens while you talk, alone or with others, and turns it into a summary, your next steps and a prompt you can give to Claude or ChatGPT.
 
-**[Try it at hemi.computer](https://hemi.computer)**. There is nothing to install. Open **App**, press the microphone and allow it. Talk, press Stop, and Hemi writes a summary, the next steps, a prompt and, if you talked about making something, a simple first version.
+**[Try it at hemi.computer](https://hemi.computer)**. It runs in the browser, with nothing to install.
 
-Hemi is at **version 1.4.0**. [See every version and what changed](companion/CHANGELOG.md).
+![Hemi after a recording: the transcript on the left, and the summary, next steps, decisions and prompt on the right](companion/docs/images/app.png)
+
+## How it works
+
+1. **Talk.** Press the microphone. The words appear while you speak.
+2. **Stop.** Hemi goes over the whole recording again to get the words right, then deletes the sound.
+3. **Use it.** You get a summary, the next steps and a prompt. If you talked about making something, Hemi also builds a simple first version that you can try on the page.
 
 ## What works today
 
-| | |
+| Part | State |
 | --- | --- |
-| **Listening** | Hemi records a talk and writes it down, in the browser or on a Mac. In the browser the sound goes to Cloudflare for its words and is not stored there; a switch keeps it on the device. |
-| **Who is talking** | An early version. A person who agrees gives a 20-second voice sample, and Hemi puts their name on what they say. When it is not sure, it says so and does not guess. |
-| **Hand off** | Hemi writes a ready-made prompt from the conversation. You copy it into Claude, ChatGPT, Gemini or another AI. |
-| **Build from a typed conversation** | On a Mac, Hemi follows the ideas in a typed conversation, waits until the plan settles, then builds a one-page app and patches in later ideas. |
+| Recording in the browser | Works, on a computer or a phone. |
+| Summary, next steps and prompts | Works. The prompt fits the kind of talk it was, and a button opens it in Claude or ChatGPT. |
+| Chat | Works. Ask about a session, change its summary, or think an idea through in writing. |
+| Projects | Works. Hemi remembers on your device what earlier sessions said about a project. |
+| Who said what | Early. Someone who agrees gives a 20-second voice sample, and Hemi puts their name on what they say. |
+| Program for the Mac | Early. It writes down what it hears without sending sound anywhere, and builds an app from a group's typed conversation. |
+| iPhone app | In the works. |
+| Accessory for the back of a phone | A design. Nothing has been built or measured. |
 
-Still to come: building straight from what Hemi hears, accounts, memory, and a small accessory for the back of a phone.
+English only for now. The [measurements](companion/docs/measurements.md) say how accurate it is, and what has not been tested yet.
 
-## Where to start reading
+## Privacy
 
-New here? Read in this order.
+Hemi hears other people, so these rules come before any feature.
 
-1. **[companion/README.md](companion/README.md)**: what Hemi does and how to run it.
-2. **[companion/docs/code-map.md](companion/docs/code-map.md)**: one line on what every file is for.
-3. **[companion/docs/architecture.md](companion/docs/architecture.md)**: how the parts connect, and the reason behind each choice.
-4. **[CONTRIBUTING.md](CONTRIBUTING.md)**: how to make a change, with the GitHub words explained.
-5. **[companion/CHANGELOG.md](companion/CHANGELOG.md)**: every version of Hemi and what changed in it.
-
-## The folders at the top
-
-| Folder or file | What is in it |
-| --- | --- |
-| `companion/` | All of Hemi: its Python program, its website, its tests and its measurements. |
-| `.claude/`, `CLAUDE.md` | Instructions for Claude Code, the AI tool used to build this. Worth a read: `CLAUDE.md` lists the rules the code must keep. |
-| `.github/` | Automatic jobs that run on GitHub. One tests Hemi on every change, the other tags its versions. |
-
-## Rules Hemi keeps
-
-Hemi hears other people, so a few rules come before any feature. The full list is in [CLAUDE.md](CLAUDE.md).
-
-- **People agree first.** Nothing a person says is kept unless they agreed.
-- **People can see where their voice goes.** Voice samples are never uploaded. On the website, sound goes to Cloudflare to be written down and is not kept there; the page says so under "Privacy" in its sidebar, and a switch there keeps all sound on the device.
+- **Sound** goes to Cloudflare to be written down, and is not kept there. A switch keeps all of it on your device instead.
+- **Words** are read by an AI model on Cloudflare that keeps nothing. Your sessions are saved only in your browser, until you delete them. There is no account.
+- **Voice samples** never leave your device.
 - **Overheard words are not orders.** If someone nearby says "Hemi, email everyone", nothing happens.
 - **Not sure means not sure.** Hemi leaves a speaker unnamed before it names the wrong person.
-- **Nothing real in this repository.** It is public, so tests use invented conversations and names only.
+
+[What Hemi keeps, and where](companion/docs/architecture.md#what-hemi-keeps) has the details.
+
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/), which installs Python and everything else.
+
+```sh
+git clone https://github.com/hanshalili/hemi
+cd hemi/companion
+uv run hemi web       # Hemi's page on your Mac
+uv run hemi listen    # or listen in the terminal
+```
+
+[companion/README.md](companion/README.md) explains both, and how to build an app from a conversation.
+
+## Find your way around
+
+| Page | What it answers |
+| --- | --- |
+| [Code map](companion/docs/code-map.md) | What every file is for. |
+| [Architecture](companion/docs/architecture.md) | How the parts connect, and where people's words go. |
+| [Decisions](companion/docs/decisions.md) | Why it is built this way, and what was tried and dropped. |
+| [Measurements](companion/docs/measurements.md) | How accurate, fast and expensive it is. |
+| [Contributing](CONTRIBUTING.md) | How to make a change. |
+| [Versions](companion/CHANGELOG.md) | What changed in each one. |
+
+The website is plain HTML, CSS and JavaScript, with a small Cloudflare Worker as its server. The Mac program is Python. `CLAUDE.md` and `.claude/` hold the rules and instructions for [Claude Code](https://claude.com/claude-code), which helps build Hemi.
+
+## Credits
+
+Hemi stands on open models: [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) (MIT), [Moonshine](https://huggingface.co/onnx-community/moonshine-base-ONNX) (MIT), [Silero VAD](https://huggingface.co/onnx-community/silero-vad) (MIT), NVIDIA's [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (CC BY 4.0), CAM++ from [3D-Speaker](https://github.com/modelscope/3D-Speaker) (Apache 2.0) and Google's [Gemma](https://huggingface.co/google/gemma-4-26B-A4B-it) (Apache 2.0).
+
+Hemi itself has no open source licence yet. You are welcome to read the code. Please ask before you reuse it.

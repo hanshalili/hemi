@@ -1,17 +1,30 @@
 # Hemi
 
-Hemi is a personal agent in a small phone accessory, a round puck that snaps onto the back of a phone. It listens to its owner's live conversations, knows who is speaking, remembers what was said, ranks what matters and helps. Its main use is a group of five or more people sharing ideas: Hemi credits each person's contributions, then builds a bare-bones version of what they described.
+Hemi is a personal agent that listens to its owner's live conversations, knows who is speaking, remembers what was said, ranks what matters and helps. Today it is a website, hemi.computer, and a Python program for the Mac. A round accessory for the back of a phone is being designed. The common use is one person thinking out loud. The hard one, which every stage is judged on, is a group of five or more people sharing ideas: Hemi credits each person's contributions, then builds a bare-bones version of what they described.
 
 All of its code is in `companion/`.
 
-Hans owns it. The vision is still moving, so prefer choices that are cheap to reverse. `companion/docs/architecture.md` has its pipeline, what is built, and the reason for each choice. Read it before changing how stages connect, and update it in the same change. `companion/docs/code-map.md` says what every file is for; update it when you add, rename or remove a file. `companion/CHANGELOG.md` lists Hemi's versions and how a new one is cut; do not edit it in ordinary pull requests, and tell Hans when finished work deserves a new version. `README.md`, `CONTRIBUTING.md` and the code map are what a newcomer reads first, so keep them in plain words.
+Hans owns it. The vision is still moving, so prefer choices that are cheap to reverse.
+
+## Docs
+
+Update these in the same change as the code. All are in `companion/docs/`.
+
+- `architecture.md`: how the stages connect, what is built, and what is kept where. Read it before changing how stages connect.
+- `decisions.md`: why each choice was made, what it costs, and what was tried and dropped. One short entry per choice. When a choice changes, rewrite its entry.
+- `measurements.md`: every number, with how it was measured. When you measure again, replace the old number.
+- `code-map.md`: what every file is for. Update it when you add, rename or remove a file.
+
+Docs and code comments are public. State the fact and the reason, never who asked for it or what they said. `README.md`, `CONTRIBUTING.md` and the code map are what a newcomer reads first, so keep them in plain words.
+
+`companion/CHANGELOG.md` lists Hemi's versions and how a new one is cut. Do not edit it in ordinary pull requests, and tell Hans when finished work deserves a new version.
 
 ## Commands
 
 Run commands from `companion/`.
 
 - Install: `uv sync`
-- Check everything before you call work done: `uv run ruff check . && uv run pyright && uv run pytest`
+- Check everything before you call work done: `uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest`
 - Hear it work: `uv run hemi listen --file <16 kHz mono WAV>`. Without `--file` it uses the microphone.
 - Build from a typed conversation: `uv run hemi build evals/builds/conversations/trip-planner.txt`. It calls Claude through Claude Code and Hans's plan. `--through api` and `evals/builds/reading.py` are billed by use, so ask Hans before running those.
 - After changing `src/hemi/app.py`: `uv run --with playwright python evals/builds/sandbox.py`

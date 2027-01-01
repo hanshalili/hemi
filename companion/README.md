@@ -1,73 +1,53 @@
-<img src="docs/hemi.svg" alt="Hemi: a black circle with two white eyes" width="96">
+# Using Hemi
 
-# Hemi companion
+How to use Hemi on the web, on a Mac and in the terminal. [The front page](../README.md) says what it is.
 
-A small companion that listens to your conversations, knows who is speaking, remembers what matters and helps. Its main use is a group brainstorm: it credits each person's ideas, then builds a bare-bones version of what they described.
+## On the web
 
-**Status: listening, and building from a typed conversation.** Hemi turns live conversation into text on your Mac, in its own site or in the terminal. Given a typed-out conversation, it works out the group's ideas, waits until the plan settles, builds a one-page app and patches in what people add afterwards. Hemi can tell enrolled voices apart ([results](evals/speakers/README.md)). Online, the app names speakers as they talk, as an early version; on the Mac that is not connected to listening yet.
+Open **[hemi.computer](https://hemi.computer)**, then **App**, press the microphone and allow it. Tell the people around you first: Hemi makes a short sound when it starts, and does not speak.
 
-New to the code? [The code map](docs/code-map.md) says what every file is for, [the architecture](docs/architecture.md) says why it is built this way, and [CONTRIBUTING.md](../CONTRIBUTING.md) says how to make a change.
+- **Stop** ends the recording. Saying "stop" does too. Hemi then writes the summary, the next steps and a prompt, and a first version if you talked about making something.
+- **Sessions** on the left lists every recording. Open one to rename it, fix a line, say who spoke, copy it, download it or delete it. Each one is saved in that browser only. If someone says "stop", that session is not saved unless you press **Save**.
+- **Hand off** opens the prompt so that you can change it, copy it or open it in the AI you use.
+- **Voices** is where someone who agrees gives a voice sample, so that Hemi can put their name on what they say.
+- **Settings** has the switch **Keep sound on this device**. Hemi then downloads a speech model once (about 160 MB, or 70 MB on a phone), makes about twice as many mistakes, and sends no words to an AI unless you press **Sum up**.
 
-## Hemi online
+It is free up to a daily limit that everyone shares. After that, Hemi writes the words on the device until the next day.
 
-Hemi is online at **https://hemi.computer**. The same page is hosted on Cloudflare as plain files (`wrangler.jsonc`), as a project of its own. Open the link, open **App**, press **Listen** and allow the microphone. There is nothing to install.
+To start it from an iPhone's Action button, open Hemi in Safari on that iPhone and choose **Action button** in Settings. It gives you a link and the steps to make a shortcut of it.
 
-Online, the browser records the whole session on the device. While you talk, the sound goes to Cloudflare, where the Whisper speech model turns it into words and nothing is kept. When you press Stop, Hemi goes over the whole recording once more to get the words right, and the recording is deleted. There is no speech model to download. Then an AI reads the words by itself and writes a summary, the next steps and a prompt you can use. If you talked about something to build, it also makes a simple first version you can try on the page. For most people that AI is Gemma on Cloudflare, which keeps nothing; for Hemi's owner it is Claude. If someone says "stop", no AI reads the words unless you press **Sum up**. It is free up to a daily limit shared by everyone; after that Hemi downloads its own speech model and writes the words on the device until the next day.
+## On a Mac
 
-To send no sound at all, switch on "Keep sound on this device" in the app's sidebar. Hemi then downloads a speech model once (about 160 MB, or 70 MB on a phone), makes about twice as many mistakes, and sends no words to an AI unless you press **Sum up** (see `docs/architecture.md`).
-
-Each conversation Hemi hears is listed on the left. Open one to rename it, fix a line, say who spoke, copy it or download it. Each finished one is saved in that browser only, until you delete it. If someone says "stop", that one is not saved unless you press **Save**.
-
-**Hand off** turns a conversation into a ready-made prompt for the AI you use. Hemi sends nothing: you copy the prompt and paste it into Claude, ChatGPT, Gemini or another AI, once the people in the conversation have agreed to that.
-
-Hemi's face at the top left opens and closes the sidebar, and **Home** and **App** stay at the top right. **Hemi** at the top of the sidebar goes back to the start screen, and your **Sessions** are listed under it.
-
-To start from an iPhone's Action button: open Hemi in Safari on that iPhone, open the menu and tap **Action button**. It gives you a link and three steps to make a shortcut of it. Holding the button then opens Hemi, which starts listening, or asks for one tap if your iPhone wants that. Hemi makes a short sound and starts listening, without speaking, so tell the people around you first. It stops when someone says "stop".
-
-## Open Hemi's site on your Mac
-
-You need [uv](https://docs.astral.sh/uv/). In Finder, open this folder and double-click **Hemi.command**. Your browser opens Hemi's site. Tell the people in the room, press **Listen**, and the words appear as people speak. Press **Stop** when you are done.
+You need [uv](https://docs.astral.sh/uv/). Open this folder in Finder and double-click **Hemi.command**, or run `uv run hemi web`. Your browser opens the same page, and this time the Mac does the listening.
 
 The first start downloads the speech model (about 480 MB), and macOS asks to let Terminal use the microphone. A Terminal window stays open while Hemi runs. Close it to stop Hemi.
 
-From a terminal, `uv run hemi web` does the same.
+What the Mac hears is sent nowhere, other devices cannot open the page, and closing it forgets what was said.
 
-To build an app, type or paste a conversation into the box at the bottom, one line per turn as `Name: what they said`, and press the arrow. **Try an example** fills in an invented one. Hemi shows the ideas it found and asks before it builds. The app then appears in the page, and each version is kept in a new folder under `data/builds/`. This needs Claude Code, as described under "Build an app from a conversation" below, and the typed words go to Anthropic.
+### Build an app from a conversation
 
-The site works only on this Mac: it answers at `127.0.0.1` and other devices cannot open it. Hemi saves nothing it hears. Those words are in the open page only, so closing or reloading the page forgets them. Tell the people around you before you start.
+Paste a conversation into the box at the bottom, one line per turn as `Name: what they said`, or press **Try an example**. Hemi lists the ideas it found and asks before it builds a one-page app.
 
-## Listen in the terminal
-
-You need [uv](https://docs.astral.sh/uv/). From this folder:
-
-```sh
-uv run hemi listen
-```
-
-The first run downloads the speech model (about 480 MB). macOS then asks to let your terminal app use the microphone. Press Control-C to stop.
-
-Hemi understands English for now. Sound and words stay on the Mac, and Hemi saves neither. The words do stay in the terminal window until you clear it, and macOS can restore that text when it reopens the window. Tell the people around you before you start.
-
-To try a recording instead, use `uv run hemi listen --file conversation.wav` with a 16 kHz, mono, 16-bit WAV file.
-
-## Build an app from a conversation
-
-Type a conversation into a text file, one line per turn as `Name: what they said`, with a blank line wherever people paused. There are four invented ones in `evals/builds/conversations/`.
+From the terminal:
 
 ```sh
 uv run hemi build evals/builds/conversations/trip-planner.txt
 ```
 
-When the plan sounds finished, Hemi lists the ideas and asks before it builds. The app, each version, the prompt Hemi wrote and who thought of what land in a new folder under `data/builds/`. Open `app.html` in a browser.
+The app, every version of it, the prompt Hemi wrote and who thought of what are saved in a new folder under `data/builds/`. Open `app.html` in a browser.
 
-Hemi reaches Claude through [Claude Code](https://claude.com/claude-code), so you need it installed and signed in with your Claude plan (run `claude` once). There is no charge per use, but it counts against your plan's limits, and your plan's privacy settings apply. The words in the file go to Anthropic either way, so use only conversations whose speakers agreed.
+Hemi asks Claude through [Claude Code](https://claude.com/claude-code), so that has to be installed and signed in (run `claude` once). There is no charge per use, but it counts towards your plan's limits. The words go to Anthropic, so use only conversations whose speakers agreed.
 
-To use Anthropic's API instead, which is billed by use at well under a dollar for one conversation:
+`--through api` uses Anthropic's API instead, which is billed by use. Sign in first with `ant auth login` or set `ANTHROPIC_API_KEY`.
+
+## In the terminal
 
 ```sh
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-uv run hemi build --through api evals/builds/conversations/trip-planner.txt
+uv run hemi listen                          # the microphone
+uv run hemi listen --file conversation.wav  # a 16 kHz, mono, 16-bit WAV file
 ```
+
+Press Control-C to stop. Sound and words stay on the Mac and Hemi saves neither, but the words stay in the terminal window until you clear it.
 
 ## Develop
 
@@ -76,6 +56,4 @@ uv sync
 uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest
 ```
 
-[CONTRIBUTING.md](../CONTRIBUTING.md) walks through making a change, and [the code map](docs/code-map.md) shows where things are.
-
-[CLAUDE.md](../CLAUDE.md) and `.claude/` at the top of the repository set up Claude Code for this project.
+[CONTRIBUTING.md](../CONTRIBUTING.md) walks through making a change, and [the code map](docs/code-map.md) says what every file is for.
