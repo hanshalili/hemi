@@ -170,9 +170,16 @@ Hemi does not guess the project. It believes the model only when the talk shares
 
 ### Chat answers in writing and has a small share
 
-Chat helps to get an idea clear with one question at a time, and answers questions about a session with the lines it used. The session's words go along with a question and only then. A session over about half an hour sends only the lines closest to the question, which can miss an answer said in other words.
+Chat helps to get an idea clear with one question at a time, and answers questions about a session with the lines it used. A chat of its own is saved as a session and can be turned into steps and a prompt. It goes on after that, and a change of mind in it changes the prompt and the summary too.
 
-It has a limit of its own, so that a long chat cannot use up the summaries and prompts that come after a recording.
+The session's words go along with a question and only then. A session over about half an hour sends only the lines closest to the question, which can miss an answer said in other words.
+
+- **A question waits only for what it may be about.** That is the summary and the prompt. The first version takes longest and no answer needs it, so nothing waits for that.
+- **The model says what to show or undo, and the page does it.** When Gemma did it itself, it put English steps into German for someone who only wanted to see them, and said "I have restored it" when nothing had happened.
+- **Nothing is cut off unseen.** A message may have 12,000 letters. A longer text becomes a session or joins the open one. Of an older message that no longer fits, the rest is marked with "[…]".
+- **A pasted conversation joins the transcript.** That takes two or more lines that start with a name. "Goal:" is not taken for one.
+
+Chat has a limit of its own, so that a long one cannot use up the summaries and prompts that come after a recording.
 
 ### The first version is one page in a closed box
 

@@ -29,6 +29,18 @@ export function readLines(text) {
   return lines;
 }
 
+// Words that stand in front of a colon in someone's notes far more often than a person does.
+const HEADINGS = new Set("a about also answer audience background budget cons constraints context cost date deadline design details example examples feature features format for goal goals how idea ideas input issue issues maybe must name need needs next nice note notes option options output place plan platform price problem pros q question questions requirements risks role rules scope should solution stack step steps style subject summary target task tasks tech time title to-do todo tone topic user users version what when where who why".split(" "));
+const isHeading = (name) => !/^\p{L}/u.test(name) || name.toLowerCase().split(/\s+/).some((word) => HEADINGS.has(word));
+// Whether someone pasted a conversation: more than one line starts with the name of a person.
+export const isConversation = (text) => readLines(text).filter((line) => !line.note && !isHeading(line.speaker)).length > 1;
+
+// The server reads at most 2,000 characters of one line (MAX_LINE in cloud/prompt.js).
+const LONGEST_LINE = 1900;
+// A long text in pieces that fit, cut after a sentence where there is one, or else between words.
+export const inPieces = (text, most = LONGEST_LINE) =>
+  text.match(new RegExp(`[\\s\\S]{1,${most}}(?:(?<=[.!?])\\s|$)|[\\s\\S]{1,${most}}\\s|[\\s\\S]{1,${most}}`, "g")) ?? [];
+
 export function nameOf(turn) {
   return turn.speaker || (turn.note ? "Note" : "Someone");
 }
@@ -169,7 +181,7 @@ function readAnswer(raw) {
 // The chat about a recorded session: what the person asked and what Hemi answered.
 const readChat = (raw) => (Array.isArray(raw) ? raw : [])
   .filter((one) => moment(one?.at) && typeof one.id === "string" && typeof one.text === "string")
-  .map((one) => ({ id: one.id, at: one.at, by: one.by === "hemi" ? "hemi" : "you", text: text(one.text, 8000), ...readAnswer(one) }));
+  .map((one) => ({ id: one.id, at: one.at, by: one.by === "hemi" ? "hemi" : "you", text: text(one.text, 20_000), ...readAnswer(one) }));
 
 // What is in storage could have been written by an older Hemi or changed by hand, so it is
 // read as data: anything that is not the expected shape is dropped.

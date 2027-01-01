@@ -4,7 +4,7 @@
 // them. Cloudflare keeps nothing. For the owner Claude does it, and Anthropic keeps the words
 // for 30 days. The page says so beside the button, and never asks by itself.
 import { ownerHeaders } from "./claude.js";
-import { nameOf } from "./library.js";
+import { inPieces, nameOf } from "./library.js";
 
 const PROBLEMS = {
   "used-up": "Hemi's free AI is used up for today, so this is the prompt as Hemi wrote it on this device. It starts again at midnight UTC.",
@@ -29,12 +29,11 @@ export async function tidy(conversation, ask = fetch, background = null) {
 }
 
 // The lines to send for a summary or a prompt. In a chat that was typed with Hemi the server is told so.
-const LONGEST_LINE = 1900;
 export function toRead({ turns, talk }) {
   if (!talk) return { turns: turns.map((turn) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text })) };
   return {
     typed: true,
-    turns: turns.flatMap((turn) => (turn.text.match(new RegExp(`[\\s\\S]{1,${LONGEST_LINE}}(?:\\s|$)|[\\s\\S]{1,${LONGEST_LINE}}`, "g")) ?? []).map((text) => ({ who: turn.by === "hemi" ? "Hemi" : "You", text }))),
+    turns: turns.flatMap((turn) => inPieces(turn.text).map((text) => ({ who: turn.by === "hemi" ? "Hemi" : "You", text }))),
   };
 }
 

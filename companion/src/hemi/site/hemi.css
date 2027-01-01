@@ -780,8 +780,8 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 .change svg { flex: none; width: 1.1rem; height: 1.1rem; }
 .change.is-undone { color: var(--soft); }
 @media (prefers-reduced-motion: no-preference) {
-  .message { animation: rise 0.3s ease-out; }
-  .is-hemi.message .card { animation: come-in 0.35s ease-out; }
+  .message:not(.is-still) { animation: rise 0.3s ease-out; }
+  .is-hemi.message:not(.is-still) .card { animation: come-in 0.35s ease-out; }
   .is-thinking .face-eye { animation: glance 2.4s ease-in-out infinite; }
 }
 @keyframes glance { 0%, 100% { translate: -3px 0; } 50% { translate: 3px 0; } }
