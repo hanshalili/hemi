@@ -1,6 +1,6 @@
 // How the app answers a press or a finger: the small movements that say "that worked", "this came
 // from there" and "there is nothing further". What they are for, and where each is used, is in
-// docs/architecture.md under "Ten design ideas". With reduced motion nothing here moves.
+// companion/docs under "Ten design ideas". With reduced motion nothing here moves.
 
 const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") ?? { matches: true };
 const EASE = "cubic-bezier(0.2, 0, 0, 1)";

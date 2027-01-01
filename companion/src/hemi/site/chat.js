@@ -10,8 +10,11 @@ import { parted } from "./tidy.js";
 // Characters of a session's words that go along: about half an hour of talk. Longer ones cost too
 // much of the day's free share for every question, so only the closest parts are sent.
 const MOST = 24_000;
-const EACH = 1000; // characters of one earlier message
-const EARLIER = 12; // messages
+// The longest message that goes as one. Anything longer is something to read, and begins a session.
+export const LONGEST_MESSAGE = 12_000; // characters, as in cloud/chat.js
+const MOST_SAID = 12_000; // characters of the chat before the question
+const OPENING = 3000; // of those, kept for the first message
+const MESSAGES = 100; // before the question, at most
 
 const SMALL = new Set("a an and are as at be but by can could did do does for from had has have hemi how i if in is it its me my not of on or our said say says she so that the their them then there they this to us was we were what when where which who why will with would you your".split(" "));
 const mainWords = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, ""));
@@ -44,20 +47,43 @@ export function closest(turns, question, most = MOST) {
 
 export const messagesOf = (conversation) => (conversation.talk ? conversation.turns.map((turn) => ({ by: turn.by ?? "you", text: turn.text })) : conversation.chat);
 
+const CUT = " […]";
+// What was written before the question: the newest messages that there is room for, and always the
+// first one, because that is where the person said what the chat is about.
+function earlier([first, ...rest]) {
+  if (!first) return [];
+  const room = Math.min(first.text.length, OPENING);
+  let left = MOST_SAID - room;
+  const kept = [];
+  for (const { by, text } of rest.slice(1 - MESSAGES).reverse()) {
+    if (text.length > left) {
+      // A long one that no longer fits is worth more cut off than left out.
+      if (left > 500) kept.unshift({ by, text: text.slice(0, left) + CUT });
+      left = 0;
+      break;
+    }
+    kept.unshift({ by, text });
+    left -= text.length;
+  }
+  return [{ by: first.by, text: first.text.length > room + left ? first.text.slice(0, room + left) + CUT : first.text }, ...kept];
+}
+
 // What goes to the server. The last message is the question.
 export function toAsk(conversation, background = null) {
-  const messages = messagesOf(conversation);
-  const message = messages.at(-1).text;
-  const said = messages.slice(0, -1).slice(-EARLIER).map(({ by, text }) => ({ by, text: text.slice(0, EACH) }));
+  const messages = messagesOf(conversation).map(({ by, text }) => ({ by, text }));
+  const message = messages.pop().text;
+  const said = earlier(messages);
   const { notes, made, talk } = conversation;
   // "And why?" means something only with the question before it.
   const about = [message, ...said.slice(-2).map(({ text }) => text)].join(" ");
+  const last = lastChange(conversation);
   const { turns, partly } = talk ? { turns: [], partly: false } : closest(conversation.turns.filter((turn) => turn.text.trim()), about);
   const body = {
     message, said,
     ...(turns.length ? { turns: turns.map((turn) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text })) } : {}),
     ...(partly ? { partly } : {}),
-    ...(notes ? { notes: { summary: notes.summary, steps: notes.steps, decided: notes.decided, open: notes.open, points: notes.points, prompt: parted(made.prompt)[0] } } : {}),
+    ...(notes ? { notes: { summary: notes.summary, steps: notes.steps, decided: notes.decided, open: notes.open, points: notes.points, prompt: read.prompt(conversation) } } : {}),
+    ...(last ? { undo: Object.keys(last.before) } : {}),
     ...(background ? { background } : {}),
   };
   return { body, turns };
@@ -71,11 +97,11 @@ const PROBLEMS = {
 };
 const FAILED = "Hemi did not answer. Try again in a moment.";
 
-// Answers { say, lines, change, make, by }, with `lines` the ids of the turns the answer rests on, or
-// { problem } with words to show the person.
+// Answers { say, lines, change, undo, make, by }, with `lines` the ids of the turns the answer rests on
+// and `undo` when the last change is to be put back, or { problem } with words to show the person.
 export async function askHemi(conversation, tellTime, background = null, ask = fetch, now = new Date()) {
-  const { body, turns } = toAsk(conversation, background);
   try {
+    const { body, turns } = toAsk(conversation, background);
     const response = await ask("/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", ...ownerHeaders() },
@@ -84,7 +110,7 @@ export async function askHemi(conversation, tellTime, background = null, ask = f
     const got = await response.json().catch(() => ({}));
     if (!response.ok || typeof got.say !== "string" || !got.say.trim()) return { problem: PROBLEMS[got.problem]?.(tellTime, now) ?? FAILED };
     const lines = (Array.isArray(got.lines) ? got.lines : []).map((at) => turns[at]?.id).filter(Boolean);
-    return { say: got.say.trim(), lines, change: got.change ?? null, make: got.make === true, by: got.by };
+    return { say: got.say.trim(), lines, change: got.change ?? null, undo: got.undo === true, make: got.make === true, by: got.by };
   } catch {
     return { problem: FAILED };
   }
@@ -92,15 +118,36 @@ export async function askHemi(conversation, tellTime, background = null, ask = f
 
 // The parts of a session that chat can change, and their names on the page.
 export const PARTS = { summary: "Summary", steps: "Next steps", prompt: "Your prompt" };
-const read = { summary: ({ notes }) => notes.summary, steps: ({ notes }) => notes.steps, prompt: ({ made }) => made.prompt };
+// Of the prompt only the written part: the words that were really said stay under it.
+const read = { summary: ({ notes }) => notes.summary, steps: ({ notes }) => notes.steps, prompt: ({ made }) => parted(made.prompt)[0] };
 const put = {
   summary: ({ notes }, value) => { notes.summary = value; },
   steps: ({ notes }, value) => { notes.steps = value; },
-  prompt: ({ made }, value) => { made.prompt = value; },
+  prompt: ({ made }, value) => { made.prompt = [parted(value)[0], parted(made.prompt)[1]].filter(Boolean).join("\n\n"); },
 };
 
+// The parts as they stand now. Asked again once an answer is there, it tells whether what the answer
+// would change is still what Hemi was shown.
+export const partsOf = (conversation) => (conversation.notes ? Object.fromEntries(Object.keys(PARTS).map((part) => [part, read[part](conversation)])) : {});
+export const stillFits = (conversation, was, change) => {
+  const now = partsOf(conversation);
+  return Object.keys(change ?? {}).every((part) => now[part] === was[part]);
+};
+
+// Once a part is written again from the words, putting an older change back would bring back something
+// older than what stands there. So those changes can no longer be undone.
+export function forget(conversation, parts = Object.keys(PARTS)) {
+  for (const one of conversation.talk ? conversation.turns : conversation.chat) {
+    if (!one.before) continue;
+    for (const part of parts) delete one.before[part];
+    if (Object.keys(one.before).length) continue;
+    delete one.before;
+    delete one.undone;
+  }
+}
+
 // Puts the new parts into the session and answers how those parts were before, or null when nothing
-// changed. The words that were really said stay under a changed prompt.
+// changed.
 export function applyChange(conversation, change) {
   if (!conversation.notes || !change) return null;
   const before = {};
@@ -108,10 +155,6 @@ export function applyChange(conversation, change) {
     let value = change[part];
     if (part === "steps" ? !Array.isArray(value) || !value.length : typeof value !== "string" || !value.trim()) continue;
     if (part === "steps") value = value.map((step) => ({ text: String(step?.text ?? "").trim(), by: String(step?.by ?? "").trim() })).filter((step) => step.text);
-    if (part === "prompt") {
-      const said = parted(conversation.made.prompt)[1];
-      value = said ? `${value.trim()}\n\n${said}` : value.trim();
-    }
     before[part] = read[part](conversation);
     put[part](conversation, value);
   }
