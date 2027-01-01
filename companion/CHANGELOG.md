@@ -16,7 +16,34 @@ A first number of 0 means "still taking shape": the pieces exist but do not yet 
 
 Each version is also a **tag** on GitHub: a bookmark on the exact state of the code at that moment, so anyone can go back and see or run it. The [Releases page](https://github.com/hanshalili/hemi/releases) lists them.
 
-Hemi is two days old and has not yet been tried by a real group. Read every "works" below as "works in our tests", which use played-in recordings and Chrome. The first try on a real iPhone, before 1.3.0, reloaded the page; 1.3.0 and 1.4.0 hold the fixes, and they are not yet confirmed on a real phone.
+No real group has tried Hemi yet. Read every "works" below as "works in our tests", which use played-in recordings, invented talks and Chrome. The first try on a real iPhone, before 1.3.0, reloaded the page. Later versions hold the fixes, and no test since has been on a real phone.
+
+## 2.0.0, 2027-01-01
+
+**Hemi now does the work that comes after a talk.** Press the microphone, talk and press Stop, and you get a summary, your next steps and a prompt for Claude or ChatGPT.
+
+New:
+
+- **One flow.** One press starts a recording and the next one ends it, however long the pauses are. The results come by themselves.
+- **Prompts that fit.** Hemi tells eight kinds of talk apart, such as a plan, a decision or something to build, and writes the prompt for that kind. One more press opens Claude or ChatGPT with the prompt in its box.
+- **A first version to try.** When someone talked about making something, Hemi builds a simple page that runs right there.
+- **Fewer wrong words.** In our tests, words near the microphone went from 44% wrong to 6%, and words from across a room from 71% to 24%. [Measurements](https://github.com/hanshalili/hemi/blob/main/companion/docs/measurements.md) explains both.
+- **Projects.** Hemi remembers what earlier sessions said about a project, and asks when it is not sure which one you mean. Every fact is listed and can be deleted.
+- **Chat.** Think an idea through in writing, or ask about a session and have its summary, steps or prompt changed. One press undoes a change.
+- **Help at the start.** The first visit has a short tutorial and a finished example.
+- **The iPhone's Action button** can start a recording. This has not been tested on a real iPhone yet.
+- **A new Home.** It leads with what works today, and marks the accessory as a concept: 3 mm thin is the goal, and nothing is built or measured yet.
+
+Different from 1.4.0:
+
+- **Sound goes to Cloudflare** to be written down, so there is no speech model to download first. It is not kept there, and your device deletes its own recording afterwards. Before, no sound was uploaded.
+- **An AI on Cloudflare reads the words** after Stop, to write the results. It keeps nothing.
+- **Keeping everything on your device** is now a switch in Settings, "Keep sound on this device". With it on, no sound is sent, and no words unless you press "Sum up".
+- **No question before each recording.** Hemi used to ask whether everyone had agreed. Now a sound plays, the button turns red and anyone can say "stop". Telling the people nearby is up to the person who records.
+- **Sessions save themselves** in your browser until you delete them, unless someone said "stop". Before, closing the page forgot them unless a switch was on.
+- **The menus for models and modes are hidden** until they do something.
+
+Why this one is 2.0.0: up to 1.4.0 Hemi wrote a conversation down and you worked with the words. Now you get the results, sound goes online unless you say otherwise, and sessions stay until you delete them. The first number is for changes like these.
 
 ## 1.4.0, 2026-12-30
 

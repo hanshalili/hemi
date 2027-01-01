@@ -1,6 +1,6 @@
 [project]
 name = "hemi"
-version = "1.4.0"
+version = "2.0.0"
 description = "A personal agent that listens, remembers who said what, and helps."
 requires-python = ">=3.13"
 dependencies = [
