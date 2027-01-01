@@ -40,7 +40,7 @@ After a few answers you usually know what they want, for whom, and what matters 
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
 const CHANGES = `- When they ask to change the summary, the next steps or the prompt, write the whole new version of just that part, in its own tag, and keep everything they did not ask to change. In <say>, tell them in one sentence what you changed, and only when its new version is in this answer.`;
-const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. Add no fact, name or number that is not in the session or in this chat.";
+const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out, and when they want to see it, write it out as it is in <say>. Add no fact, name or number that is not in the session or in this chat.";
 
 // A session that was recorded or pasted. Right after a recording it has no summary yet.
 const session = (summedUp) => `
@@ -49,7 +49,7 @@ This chat is about a session: a recording, or text that was pasted${summedUp ? "
 The words come from speech recognition, so some are wrong. Where someone changed their mind, the later line counts.
 
 - When they ask what was said, answer from <session> only. In <say>, give just the answer, with no suggestion, no question and no line numbers. Then always add <lines> with the numbers of the one to three lines that show it, because the page shows those lines under your answer. When it is not in there, say plainly that nobody said it. Never fill the gap with a guess.
-${summedUp ? `${CHANGES} Change a part only when the person asks for it in this chat. ${ONLY_ASKED}` : "- It is not summed up yet, so there is no summary, no list of steps and no prompt to show or to change. When they ask for one, say that the button \"Sum up\" makes them."}`;
+${summedUp ? `${CHANGES} Change a part only when the person asks for it in this chat. ${ONLY_ASKED}` : "- It is not summed up yet, so there is no summary, no list of steps and no prompt to show or to change. When they ask for one, tell them to press \"Sum up\" under Summary: that writes all three."}`;
 
 // A chat of its own that was turned into results.
 const RESULTS = `
@@ -140,6 +140,8 @@ const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+
 // Small models sometimes copy the rest of the notes in behind the part they were asked for, and
 // write out parts that nobody asked to change. The copy is cut off, and what is left is no change.
 const untilNotes = (text) => text.split(/\n\s*(?:Next steps|Decided|Still open|Also said|Prompt):\s*(?=\n|$)/i)[0].trim();
+// Asked to see a part again, it writes that part in its own tag, with or without a word in front.
+const announces = (say) => !say || /\bhere(?:['’]s| is| are| it is| they are| you go)\b|:$/i.test(say);
 const same = (one, other) => one.replace(/\s+/g, " ").trim() === other.replace(/\s+/g, " ").trim();
 const NOT_SAID = "I left that change out, because it would have put in a number that nobody said. Tell me the exact number and I will change it.";
 const BROKE_OFF = "My new prompt broke off halfway, so I left yours as it was. Ask me again, or for a shorter one.";
@@ -172,14 +174,20 @@ export function answerFrom(text, asked) {
       const real = by && (names.has(by.toLowerCase()) || asked.message.toLowerCase().includes(by.toLowerCase()));
       return { text: words.trim().slice(0, 200), by: real ? by.slice(0, 40) : "" };
     }).filter((step) => step.text);
-    if (steps.length && JSON.stringify(steps) !== JSON.stringify(notes.steps) && fits(steps.map((step) => step.text).join(" . "))) change.steps = steps;
+    const listed = (all, names) => JSON.stringify(all.map(({ text: words, by }) => (names ? [words, by] : [words])));
+    // A name that turns up when someone only wanted to see the steps is a guess.
+    const newSteps = steps.length > 0 && listed(steps, !announces(say)) !== listed(notes.steps, !announces(say));
+    if (newSteps && fits(steps.map((step) => step.text).join(" . "))) change.steps = steps;
     const prompt = plain(inside(text, "prompt")).slice(0, MAX_PROMPT);
     // Only a whole prompt: one that was cut off has no closing tag.
     brokeOff = Boolean(prompt) && !/<\/prompt>/i.test(text);
     if (prompt && !brokeOff && !same(prompt, notes.prompt) && fits(prompt)) change.prompt = prompt;
-    // Asked to see a part again, the model sometimes writes only that part.
-    const part = prompt || summary || steps.map((step) => `- ${step.text}${step.by ? ` (${step.by})` : ""}`).join("\n");
-    if (!say && !dropped && !brokeOff && !Object.keys(change).length && part) say = `Here it is:\n\n${part}`;
+    if (!Object.keys(change).length && !dropped && !brokeOff && announces(say)) {
+      const again = [[summary, notes.summary], [steps.length, notes.steps.map(({ text: words, by }) => `- ${words}${by ? ` (${by})` : ""}`).join("\n")], [prompt, notes.prompt]]
+        .filter(([given]) => given).map(([, part]) => part).join("\n\n");
+      const first = again.split("\n")[0].replace(/^- | \([^()]*\)$/g, "");
+      if (again && !say.includes(first)) say = `${(say || "Here it is").replace(/[.:]$/, "")}:\n\n${again}`;
+    }
   }
   const changed = Object.keys(change).length > 0;
   // Nothing may be called done that was left out.

@@ -95,9 +95,22 @@ test("parts that nobody asked to change, copied out again, are no change", () =>
   assert.equal(again.change, null);
 });
 
-test("asked to see a part again, an answer that holds only that part is still an answer", () => {
-  const { say, change } = answerFrom("<steps>\n- Buy paint | Ana\n</steps>", session());
-  assert.deepEqual({ say, change }, { say: "Here it is:\n\n- Buy paint (Ana)", change: null });
+// The second and the third are what Gemma did with "Show me the next steps again" on 2027-01-01.
+test("a part that someone asked to see again is in the answer, and nothing counts as changed", () => {
+  const read = (text, notes = NOTES) => { const { say, change } = answerFrom(text, session({ notes })); return { say, change }; };
+  assert.deepEqual(read("<steps>\n- Buy paint | Ana\n</steps>"), { say: "Here it is:\n\n- Buy paint (Ana)", change: null });
+  assert.deepEqual(read("<say>Here are the next steps we have so far.</say>\n<steps>\n- Buy paint | Ana\n</steps>"), { say: "Here are the next steps we have so far:\n\n- Buy paint (Ana)", change: null });
+  assert.deepEqual(read("<steps>\n- Buy paint | Ben\n</steps>"), { say: "Here it is:\n\n- Buy paint (Ana)", change: null });
+  assert.deepEqual(read("<say>Here it is: Buy paint.</say><steps>\n- Buy paint | Ana\n</steps>"), { say: "Here it is: Buy paint.", change: null });
+  // A name that someone asked for is a change, and so is a part that reads differently.
+  assert.deepEqual(read("<say>Ben does it now.</say><steps>\n- Buy paint | Ben\n</steps>").change, { steps: [{ text: "Buy paint", by: "Ben" }] });
+  assert.ok(read("<say>Here is a shorter one.</say><summary>Paint the hall.</summary>").change);
+});
+
+test("a new prompt that broke off halfway is not called done", () => {
+  const { say, change } = answerFrom("<say>I made it longer.</say><prompt>Help me paint the hall. First", session());
+  assert.equal(change, null);
+  assert.match(say, /broke off halfway/);
 });
 
 test("what Hemi is told fits what there is: a recording, one not summed up yet, or a typed chat with results", () => {
