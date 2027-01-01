@@ -29,7 +29,7 @@ const session = (body = {}) => readAsk({ message: "Shorter please", turns: TURNS
 test("a message is charged first and answered, with the chat before it", async () => {
   const { env, budget, calls, charges } = pretend();
   const response = await chat(post({ message: "For my street", said: [{ by: "you", text: "A tool library" }, { by: "hemi", text: "For whom?" }] }), env, budget);
-  assert.deepEqual(await response.json(), { say: "Hello there.", lines: [], change: null, make: false, by: "gemma" });
+  assert.deepEqual(await response.json(), { say: "Hello there.", lines: [], change: null, undo: false, make: false, by: "gemma" });
   assert.deepEqual(calls[0].messages.map(({ role }) => role), ["system", "user", "assistant", "user"]);
   assert.match(calls[0].messages[0].content, /<make\/>/);
   assert.equal(charges[0][0], "chat");
@@ -127,6 +127,28 @@ test("to show a part again the AI names it, and its exact words come from the se
   assert.deepEqual(read("<say>There are none.</say><show>steps</show>", { ...NOTES, steps: [] }), { say: "There are none.", change: null });
 });
 
+// Both as Gemma did them on 2027-01-01: it changed the summary and asked whether it should, and it
+// said "I have restored the summary" when it cannot know what stood there before.
+test("a change that is made is not asked about", () => {
+  const say = (text) => answerFrom(text, session()).say;
+  assert.equal(say("<say>Jedes Werkzeug hat ein Foto. Soll ich den Prompt anpassen?</say><summary>Paint the hall, with a photo.</summary>"), "Jedes Werkzeug hat ein Foto.");
+  assert.equal(say("<say>Shall I make it shorter?</say><summary>Paint the hall.</summary>"), "Done. This is what changed.");
+  assert.equal(say("<say>Blue is calm. Shall I put that in?</say>"), "Blue is calm. Shall I put that in?");
+});
+
+test("to undo a change the AI only says so, and only when there is one", () => {
+  const changed = session({ undo: ["summary", "nonsense"] });
+  const told = ask(changed)[0].content;
+  assert.match(told, /Your last change was to the summary\./);
+  assert.match(told, /<undo\/>/);
+  assert.deepEqual(answerFrom("<say>It is back.</say><undo/><summary>Something I made up.</summary>", changed), { say: "It is back.", lines: [], change: null, undo: true, make: false });
+  assert.equal(answerFrom("<undo/>", changed).say, "It is back the way it was.");
+  const nothing = ask(session())[0].content;
+  assert.match(nothing, /nothing of yours that can be undone/);
+  assert.doesNotMatch(nothing, /<undo\/>/);
+  assert.equal(answerFrom("<say>Ok</say><undo/>", session()).undo, false);
+});
+
 test("a new prompt that broke off halfway is not called done", () => {
   const { say, change } = answerFrom("<say>I made it longer.</say><prompt>Help me paint the hall. First", session());
   assert.equal(change, null);
@@ -155,7 +177,7 @@ test("once Hemi writes the prompt it asks nothing more", () => {
 
 test("a new idea has nothing to change, and an answer without tags is still shown", () => {
   const fresh = readAsk({ message: "write the prompt" });
-  assert.deepEqual(answerFrom("<say>On it.</say><summary>x</summary><make/>", fresh), { say: "On it.", lines: [], change: null, make: true });
+  assert.deepEqual(answerFrom("<say>On it.</say><summary>x</summary><make/>", fresh), { say: "On it.", lines: [], change: null, undo: false, make: true });
   assert.equal(answerFrom("For **whom** is it?", fresh).say, "For whom is it?");
   assert.equal(answerFrom("<say>Ok</say><make/>", session()).make, false);
 });
@@ -265,6 +287,17 @@ test("a change can be put back, newest first, and the words that were said stay 
   assert.equal(one.made.prompt, was);
   assert.equal(undo(one), false);
   assert.equal(applyChange(one, { summary: " ", steps: [] }), null);
+});
+
+test("the server hears which change can be undone, and the page whether it should be", async () => {
+  const one = recorded();
+  assert.equal("undo" in toAsk(one).body, false);
+  one.chat.push({ id: "a", at, by: "hemi", text: "ok", before: applyChange(one, { summary: "Short.", prompt: "Paint it." }), undone: false }, { id: "b", at, by: "you", text: "Undo that" });
+  assert.deepEqual(toAsk(one).body.undo, ["summary", "prompt"]);
+  const reply = async () => Response.json({ say: "It is back.", lines: [], change: null, undo: true, make: false, by: "gemma" });
+  assert.equal((await askHemi(one, String, null, reply)).undo, true);
+  undo(one);
+  assert.equal("undo" in toAsk(one).body, false);
 });
 
 test("once a part is written again, an older Undo cannot bring back what stood there before", () => {

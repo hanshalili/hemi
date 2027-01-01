@@ -76,12 +76,14 @@ export function toAsk(conversation, background = null) {
   const { notes, made, talk } = conversation;
   // "And why?" means something only with the question before it.
   const about = [message, ...said.slice(-2).map(({ text }) => text)].join(" ");
+  const last = lastChange(conversation);
   const { turns, partly } = talk ? { turns: [], partly: false } : closest(conversation.turns.filter((turn) => turn.text.trim()), about);
   const body = {
     message, said,
     ...(turns.length ? { turns: turns.map((turn) => ({ who: turn.speaker || (turn.note ? "Note" : ""), text: turn.text })) } : {}),
     ...(partly ? { partly } : {}),
     ...(notes ? { notes: { summary: notes.summary, steps: notes.steps, decided: notes.decided, open: notes.open, points: notes.points, prompt: read.prompt(conversation) } } : {}),
+    ...(last ? { undo: Object.keys(last.before) } : {}),
     ...(background ? { background } : {}),
   };
   return { body, turns };
@@ -95,8 +97,8 @@ const PROBLEMS = {
 };
 const FAILED = "Hemi did not answer. Try again in a moment.";
 
-// Answers { say, lines, change, make, by }, with `lines` the ids of the turns the answer rests on, or
-// { problem } with words to show the person.
+// Answers { say, lines, change, undo, make, by }, with `lines` the ids of the turns the answer rests on
+// and `undo` when the last change is to be put back, or { problem } with words to show the person.
 export async function askHemi(conversation, tellTime, background = null, ask = fetch, now = new Date()) {
   try {
     const { body, turns } = toAsk(conversation, background);
@@ -108,7 +110,7 @@ export async function askHemi(conversation, tellTime, background = null, ask = f
     const got = await response.json().catch(() => ({}));
     if (!response.ok || typeof got.say !== "string" || !got.say.trim()) return { problem: PROBLEMS[got.problem]?.(tellTime, now) ?? FAILED };
     const lines = (Array.isArray(got.lines) ? got.lines : []).map((at) => turns[at]?.id).filter(Boolean);
-    return { say: got.say.trim(), lines, change: got.change ?? null, make: got.make === true, by: got.by };
+    return { say: got.say.trim(), lines, change: got.change ?? null, undo: got.undo === true, make: got.make === true, by: got.by };
   } catch {
     return { problem: FAILED };
   }

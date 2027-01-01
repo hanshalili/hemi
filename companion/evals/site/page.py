@@ -1161,6 +1161,16 @@ def check_chat_meanwhile(page: Page, address: str) -> None:
     expect(page.locator(".made-frame").first).to_be_visible()
     expect(page.locator(".prompt-full")).to_contain_text("Paint the wall.")
 
+    # Undo can be asked for in words, too.
+    view("Chat")
+    ask("Undo that")
+    sent = answer("chat", {"say": "It is back.", "undo": True})
+    assert sent["undo"] == ["prompt"], sent
+    expect(page.locator(".message.is-hemi").last).to_contain_text("It is back.")
+    expect(page.locator(".change.is-undone")).to_contain_text("Your prompt: put back")
+    view("Summary")
+    expect(page.locator(".prompt-full")).to_contain_text("Paint the hall.")
+
     # Everything is written again while an answer is on its way. What the answer would change is
     # gone by then, so the page says so, and asking again changes the new prompt.
     view("Chat")

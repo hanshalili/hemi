@@ -1192,26 +1192,29 @@ async function answerIn(conversation) {
   // Deleted meanwhile: then nothing of it is sent, and there is nothing to add to.
   if (!library.conversations.includes(conversation)) return;
   const was = partsOf(conversation);
+  const last = lastChange(conversation);
   const project = conversation.belongs && otherProjects(conversation).find(({ id }) => id === conversation.belongs.id);
   const got = await askHemi(conversation, (at) => clock.format(at), project ? backgroundFor(project) : null);
   await whenWritten(conversation);
   conversation.asking = false;
   if (!library.conversations.includes(conversation)) return;
-  const problem = got.problem ?? (stillFits(conversation, was, got.change) ? "" : "Your results changed meanwhile, so this change was left out.");
+  const fits = got.undo ? lastChange(conversation) === last : stillFits(conversation, was, got.change);
+  const problem = got.problem ?? (fits ? "" : "Your results changed meanwhile, so this change was left out.");
   if (problem) {
     conversation.chatTrouble = problem;
     return draw();
   }
+  if (got.undo) undo(conversation);
   const before = applyChange(conversation, got.change);
   const message = { id: crypto.randomUUID(), at: new Date().toISOString(), by: "hemi", text: got.say, lines: got.lines, ...(before ? { before, undone: false } : {}) };
   if (conversation.talk) {
     conversation.turns.push({ ...message, speaker: "Hemi", note: false });
     drawTail(conversation);
-    if (before) redrawChanges(conversation);
+    if (before || got.undo) redrawChanges(conversation);
     listFor(conversation).append(drawMessage(conversation, conversation.turns.at(-1)));
   } else {
     conversation.chat.push(message);
-    if (before) redrawChanges(conversation);
+    if (before || got.undo) redrawChanges(conversation);
   }
   draw();
   if (got.make) makeFrom(conversation);
