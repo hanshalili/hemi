@@ -95,6 +95,11 @@ test("parts that nobody asked to change, copied out again, are no change", () =>
   assert.equal(again.change, null);
 });
 
+test("once Hemi writes the prompt it asks nothing more", () => {
+  const { say, make } = answerFrom("<say>I can do that. Who is it for? <make/></say>", readAsk({ message: "Write the prompt" }));
+  assert.deepEqual({ say, make }, { say: "On it.", make: true });
+});
+
 test("a new idea has nothing to change, and an answer without tags is still shown", () => {
   const fresh = readAsk({ message: "write the prompt" });
   assert.deepEqual(answerFrom("<say>On it.</say><summary>x</summary><make/>", fresh), { say: "On it.", lines: [], change: null, make: true });
