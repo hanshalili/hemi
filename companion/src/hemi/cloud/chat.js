@@ -40,8 +40,8 @@ This chat is about something new. Add one useful thought of your own when you ha
 After a few answers you usually know what they want, for whom, and what matters most. Then say in one sentence what you understood, and that you can turn it into next steps and a prompt.
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
-const CHANGES = `- When they ask to change the summary, the next steps or the prompt, do it without asking first: write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what is different now, as done and not as a plan, and only when its new version is in this answer. Which parts changed stands under your answer, so you need not list them.`;
-const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. When they want to see a part, do not write it yourself and do not translate it: name it in <show>, as summary, steps or prompt, and the page puts its exact words under your answer. Add no fact, name or number that is not in the session or in this chat.";
+const CHANGES = `- When they ask to change the summary, the next steps or the prompt, do it without asking first: write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what is different now, such as "It now works for the whole town.", never what you will do, and only when its new version is in this answer. Which parts changed stands under your answer, so you need not list them.`;
+const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. When they want to see a part as it is, do not write it yourself: name it in <show>, as summary, steps or prompt, and the page puts its exact words under your answer. Wanting it shorter or in another language is asking to change it. Add no fact, name or number that is not in the session or in this chat.";
 
 // The page keeps how things were before a change, so only the page can put that back.
 const undoing = (parts) => `
@@ -160,7 +160,7 @@ export function answerFrom(text, asked) {
   const spoken = (words) => plain(words.replace(/<(show|lines)>[^<]*<\/\1>/gi, " "));
   let say = spoken(inside(text, "say"));
   // Small models forget the tags now and then. Then what stands before the first other tag is the answer.
-  if (!say) say = spoken(text.split(/<(?:say|lines|show|summary|steps|prompt|make)\b/i)[0]);
+  if (!say) say = spoken(text.split(/<(?:say|lines|show|summary|steps|prompt|undo|make)\b/i)[0]);
   const undo = asked.undo.length > 0 && /<undo\s*\/?>/i.test(text);
   const change = {};
   let dropped = false;
@@ -175,10 +175,13 @@ export function answerFrom(text, asked) {
       dropped ||= made;
       return !made;
     };
-    const summary = untilNotes(plain(inside(text, "summary"))).replace(/\s+/g, " ").slice(0, 1000);
+    const named = [...text.matchAll(/<show>([^<]*)/gi)].map(([, part]) => part.toLowerCase()).join(" ");
+    // "Here is the prompt", and then the prompt in other words as well: someone wanted to see it.
+    const given = (part) => (named.includes(part) && announces(say) ? "" : plain(inside(text, part)));
+    const summary = untilNotes(given("summary")).replace(/\s+/g, " ").slice(0, 1000);
     if (summary && !same(summary, notes.summary) && fits(summary)) change.summary = summary;
     const names = new Set([...asked.lines.map(({ who }) => who), ...notes.steps.map(({ by }) => by)].filter(Boolean).map((name) => name.toLowerCase()));
-    const steps = untilNotes(plain(inside(text, "steps"))).split("\n").map((row) => row.replace(/^\s*(?:[-•]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, MOST_STEPS).map((row) => {
+    const steps = untilNotes(given("steps")).split("\n").map((row) => row.replace(/^\s*(?:[-•]|\d+[.)])\s*/, "").trim()).filter(Boolean).slice(0, MOST_STEPS).map((row) => {
       const [, words, by] = /^(.*?)(?:\s*\|\s*([^|]*))?$/.exec(row);
       // A name on a step has to be one that is in the session, or that the person typed.
       const real = by && (names.has(by.toLowerCase()) || asked.message.toLowerCase().includes(by.toLowerCase()));
@@ -188,16 +191,15 @@ export function answerFrom(text, asked) {
     // A name that turns up when someone only wanted to see the steps is a guess.
     const newSteps = steps.length > 0 && listed(steps, !announces(say)) !== listed(notes.steps, !announces(say));
     if (newSteps && fits(steps.map((step) => step.text).join(" . "))) change.steps = steps;
-    const prompt = plain(inside(text, "prompt")).slice(0, MAX_PROMPT);
+    const prompt = given("prompt").slice(0, MAX_PROMPT);
     // Only a whole prompt: one that was cut off has no closing tag.
     brokeOff = Boolean(prompt) && !/<\/prompt>/i.test(text);
     if (prompt && !brokeOff && !same(prompt, notes.prompt) && fits(prompt)) change.prompt = prompt;
     // What is done needs no question whether to do it.
     if (Object.keys(change).length) say = say.replace(/(?:^|(?<=[.!])\s+)[^.!?]*\?$/, "");
-    const named = [...text.matchAll(/<show>([^<]*)/gi)].map(([, part]) => part.toLowerCase()).join(" ");
     const copied = !Object.keys(change).length && !dropped && !brokeOff && announces(say);
     const again = [["summary", summary, notes.summary], ["steps", steps.length, notes.steps.map(({ text: words, by }) => `- ${words}${by ? ` (${by})` : ""}`).join("\n")], ["prompt", prompt, notes.prompt]]
-      .filter(([part, given, words]) => words && !change[part] && (named.includes(part) || (copied && given)))
+      .filter(([part, written, words]) => words && !change[part] && (named.includes(part) || (copied && written)))
       .map(([, , words]) => words).filter((words) => !say.includes(words.split("\n")[0].replace(/^- | \([^()]*\)$/g, "")));
     if (again.length) say = `${(say || "Here it is").replace(/[.:]$/, "").replace(/[^!?]$/, "$&:")}\n\n${again.join("\n\n")}`;
   }
