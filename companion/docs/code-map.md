@@ -136,7 +136,7 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `chat.js` | `/api/chat`: one answer from Hemi, about a new idea or about a session. Checks what the answer may change. |
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
-| `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
+| `think.js` | `/api/think`: finds the ideas in a group's talk, who raised each one and who backed it. The model only points at lines; this file decides who gets the credit. No page asks for it yet. |
 | `kinds.js` | The eight kinds of talk Hemi tells apart, with how to write a good prompt for each and an example. |
 | `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used after the summary, and by "Tidy with Hemi's AI" in Hand off. |
 | `sum.js` | `/api/sum`: reads a session and answers with a summary, next steps, what was decided, what is still open, the project in it, if there is one, and words that were misheard. Used after Stop. |
@@ -166,6 +166,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
 | `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
+| `cloud_think.test.mjs`, `test_cloud_think.py` | Who gets credit for an idea (`cloud/think.js`), with a pretend model. The Python file runs the JavaScript one. |
 | `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
 | `chat.test.mjs`, `test_chat.py` | The written chat: its share of the day, what an answer may change, putting a change back, and what is sent and saved. |
 | `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
@@ -184,6 +185,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
 | `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
+| `evals/ideas/` | Whether Hemi finds a group's ideas and credits the right people: the plain rules against two cloud models, on invented talks. Its own [README](../evals/ideas/README.md) has the results. |
 | `evals/summaries/` | Invented talks of every kind (`talks.json`) and ones that go on with an earlier project (`projects.json`), what a good summary and prompt of each must hold (`checks.mjs`), and `run.mjs`, which prints what to ask a model and scores its answers. |
 | `evals/triage/` | Example conversations for ranking what matters (`cases.jsonl`). |
 
