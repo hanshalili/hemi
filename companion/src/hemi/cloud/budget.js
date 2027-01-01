@@ -24,17 +24,31 @@ export const VISITOR_CAP = 3000;
 export const LIVE_CAP = 3000;
 export const LIVE_VISITOR_CAP = 1000;
 
+// Chat is counted inside what thinking and writing share, and has a smaller share of its own, so
+// that a long chat cannot use up the summaries and prompts that come after a recording. Measured on
+// 2027-01-01, an answer took 5 to 6 neurons at the start of a new chat, 10 to 17 about a short
+// session and 63 about a long one. architecture.md says how many answers that is.
+export const CHAT_CAP = 1200;
+export const CHAT_VISITOR_CAP = 400;
+
 // Whether a model call failed because Cloudflare says the account's own free allowance is gone.
 // That can happen before Hemi's counter is full: other work in the account counts too, and on
 // 2026-12-31 Cloudflare still seemed to count work from 18 hours before, across midnight UTC.
 export const allowanceGone = (error) => /\b(4006|3036)\b|daily free allocation/i.test(String(error?.message ?? error));
 
-const GROUPS = { words: "words", "words-live": "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write", build: "write" };
+const GROUPS = { words: "words", "words-live": "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write", build: "write", chat: "write" };
+// The kinds of work with a share of their own inside their group.
+const SHARES = {
+  "words-live": { key: "live", all: LIVE_CAP, each: LIVE_VISITOR_CAP },
+  chat: { key: "chat", all: CHAT_CAP, each: CHAT_VISITOR_CAP },
+};
 // "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
 
 // What Claude may cost in a day, in millionths of a dollar: 50 cents. Only the owner can spend it.
 export const MONEY_CAP = 500_000;
+// Of that, chat may cost at most this much: 20 cents. Gemma answers after that.
+export const CHAT_MONEY_CAP = 200_000;
 // Wrong owner's codes one visitor may send in a day.
 export const GUESSES = 10;
 
@@ -51,11 +65,11 @@ async function today(store, now) {
   return { words: 0, think: 0, write: 0, ...(await store.get("spent")) };
 }
 
-const live = async (store, visitor) => [(await store.get("live")) ?? 0, (await store.get(`live:${visitor}`)) ?? 0];
+const shareUsed = async (store, key, visitor) => [(await store.get(key)) ?? 0, (await store.get(`${key}:${visitor}`)) ?? 0];
 
 // Charges `neurons` of work of this kind to this visitor. Answers false, and charges nothing,
-// when that would pass the day's cap, the cap that thinking and writing share, the visitor's cap or,
-// for words written while people talk, the caps on those.
+// when that would pass the day's cap, the cap that thinking and writing share, the visitor's cap or
+// the smaller share of its own that this kind of work has.
 export async function spend(store, now, kind, neurons, visitor) {
   const group = GROUPS[kind];
   if (!group || !(neurons > 0) || !Number.isFinite(neurons)) return false;
@@ -64,11 +78,12 @@ export async function spend(store, now, kind, neurons, visitor) {
   if (spent.words + spent.think + spent.write + neurons > DAY_CAP) return false;
   if (group !== "words" && spent.think + spent.write + neurons > THINK_CAP) return false;
   if (mine + neurons > VISITOR_CAP) return false;
-  if (kind === "words-live") {
-    const [all, ours] = await live(store, visitor);
-    if (all + neurons > LIVE_CAP || ours + neurons > LIVE_VISITOR_CAP) return false;
-    await store.put("live", all + neurons);
-    await store.put(`live:${visitor}`, ours + neurons);
+  const share = SHARES[kind];
+  if (share) {
+    const [all, ours] = await shareUsed(store, share.key, visitor);
+    if (all + neurons > share.all || ours + neurons > share.each) return false;
+    await store.put(share.key, all + neurons);
+    await store.put(`${share.key}:${visitor}`, ours + neurons);
   }
   spent[group] += neurons;
   await store.put("spent", spent);
@@ -86,26 +101,34 @@ export async function correct(store, now, kind, estimate, actual, visitor) {
   spent[group] = Math.max(0, spent[group] + actual - estimate);
   await store.put("spent", spent);
   await store.put(`visitor:${visitor}`, Math.max(0, mine + actual - estimate));
-  if (kind !== "words-live") return;
-  const [all, ours] = await live(store, visitor);
-  await store.put("live", Math.max(0, all + actual - estimate));
-  await store.put(`live:${visitor}`, Math.max(0, ours + actual - estimate));
+  const share = SHARES[kind];
+  if (!share) return;
+  const [all, ours] = await shareUsed(store, share.key, visitor);
+  await store.put(share.key, Math.max(0, all + actual - estimate));
+  await store.put(`${share.key}:${visitor}`, Math.max(0, ours + actual - estimate));
 }
 
-// Charges money for a call to Claude. Answers false, and charges nothing, past the day's cap.
-export async function spendMoney(store, now, amount) {
+// Charges money for a call to Claude. Answers false, and charges nothing, past the day's cap,
+// or past chat's part of it.
+export async function spendMoney(store, now, amount, kind = "") {
   if (!(amount > 0) || !Number.isFinite(amount)) return false;
   await today(store, now);
   const spent = (await store.get("money")) ?? 0;
   if (spent + amount > MONEY_CAP) return false;
+  if (kind === "chat") {
+    const chat = (await store.get("money:chat")) ?? 0;
+    if (chat + amount > CHAT_MONEY_CAP) return false;
+    await store.put("money:chat", chat + amount);
+  }
   await store.put("money", spent + amount);
   return true;
 }
 
-export async function correctMoney(store, now, estimate, actual) {
+export async function correctMoney(store, now, estimate, actual, kind = "") {
   if (!Number.isFinite(estimate) || !Number.isFinite(actual) || actual < 0) return;
   await today(store, now);
   await store.put("money", Math.max(0, ((await store.get("money")) ?? 0) + actual - estimate));
+  if (kind === "chat") await store.put("money:chat", Math.max(0, ((await store.get("money:chat")) ?? 0) + actual - estimate));
 }
 
 export async function wrongCode(store, now, visitor) {

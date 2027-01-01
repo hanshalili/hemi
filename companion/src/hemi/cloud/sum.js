@@ -11,7 +11,7 @@
 // carries one out.
 import { KINDS, kindOf } from "./kinds.js";
 import { write } from "./writer.js";
-import { linesOf, madeUpNumber } from "./prompt.js";
+import { TYPED, linesOf, madeUpNumber } from "./prompt.js";
 
 const MAX_BODY = 120_000; // characters in the whole request: about two hours of talk
 const MAX_OUT = 1800;
@@ -59,10 +59,10 @@ const one = (text, most) => {
 };
 
 // What is sent to the model. Lines are numbered from 1.
-export function ask(lines, projects = []) {
+export function ask(lines, projects = [], typed = false) {
   const recording = lines.map((line, at) => `${at + 1} | ${line.who || "Someone"}: ${line.text}`).join("\n");
   return [
-    { role: "system", content: projects.length ? TASK + WHICH : TASK },
+    { role: "system", content: `${TASK}${projects.length ? WHICH : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. This time "steps" is never empty, whatever is said above: give the two or three first things the person can do to get this going, such as asking the others something that is still open. Each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
     { role: "user", content: `${projects.length ? `<projects>\n${projects.map(({ name, about }, at) => `${at + 1} | ${name}: ${about}`).join("\n")}\n</projects>\n` : ""}<recording>\n${recording}\n</recording>` },
   ];
 }
@@ -186,6 +186,6 @@ export async function sum(request, env, budget) {
   if (!lines) return answer({ problem: "not-speech" }, 400);
 
   const projects = projectsOf(body);
-  const wrote = await write({ kind: "sum", messages: ask(lines, projects), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines, projects), request, env, budget });
+  const wrote = await write({ kind: "sum", messages: ask(lines, projects, body.typed === true), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines, projects), request, env, budget });
   return wrote.found ? answer({ notes: wrote.found, by: wrote.by }) : answer({ problem: wrote.problem }, wrote.status);
 }

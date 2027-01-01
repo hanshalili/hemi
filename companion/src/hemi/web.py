@@ -54,6 +54,7 @@ FILES = {
     "/action.js": ("action.js", "text/javascript; charset=utf-8"),
     "/claude.js": ("claude.js", "text/javascript; charset=utf-8"),
     "/example.js": ("example.js", "text/javascript; charset=utf-8"),
+    "/chat.js": ("chat.js", "text/javascript; charset=utf-8"),
     "/feel.js": ("feel.js", "text/javascript; charset=utf-8"),
     "/first-version.js": ("first-version.js", "text/javascript; charset=utf-8"),
     "/projects.js": ("projects.js", "text/javascript; charset=utf-8"),

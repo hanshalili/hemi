@@ -619,6 +619,7 @@ a.button { color: inherit; text-decoration: none; }
 .views { display: none; align-self: center; margin: 0.1rem 0 0.5rem; padding: 0.2rem; border-radius: 1rem; background: var(--raised); }
 .views button { padding: 0.3rem 1.1rem; border: 0; border-radius: 0.8rem; background: none; color: var(--soft); font: inherit; font-size: 0.9rem; font-weight: 600; }
 .views button[aria-pressed="true"] { background: #3a3a3c; color: var(--ink); }
+.pane-work > #pane-views { display: flex; width: fit-content; margin-bottom: 0.9rem; }
 .split { flex: 1; min-height: 0; display: flex; }
 .split > .stream { flex: 1; min-width: 0; }
 .divide { flex: none; width: 1px; margin-block: 0.5rem 1rem; background: var(--eye); opacity: 0.55; }
@@ -632,9 +633,10 @@ a.button { color: inherit; text-decoration: none; }
 @media (max-width: 760px) {
   .split { flex-direction: column; }
   /* One window at a time, and a switch between them. */
-  .divide, .is-split[data-view="words"] .pane-work, .is-split[data-view="work"] .stream { display: none; }
+  .divide, .is-split[data-view="words"] .pane-work, .is-split:is([data-view="work"], [data-view="chat"]) .stream { display: none; }
   .pane-work { padding: 0.5rem 1rem 2.75rem; min-height: 0; }
   .views:not([hidden]) { display: flex; }
+  .pane-work > #pane-views { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .is-split .stream > *, .is-split .divide, .work > *, .now > p { animation: come-in 0.45s ease-out; }
@@ -743,6 +745,46 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 .step .idea-who { grid-column: 1; }
 #sum-up { justify-self: start; align-self: flex-start; }
 .sketch-card .button { justify-self: start; }
+
+/* The chat with Hemi. The person's own messages stand at the right in a soft shape, as people know it from
+   their messages, and Hemi's are plain words beside its face. */
+.is-chatting :is(.dock-note, .cloud-line, .dock-gap) { display: none; }
+.is-chatting .dock-ai { flex: 1; text-align: center; }
+.is-chatting .dock-row { min-height: 1.4rem; }
+.to-chat :is(.welcome .center-face, .is-thinking .face) { view-transition-name: hemi-face; }
+.message { gap: 0.2rem 0.75rem; }
+.message .turn-text { white-space: pre-wrap; }
+.message .turn-badge { grid-row: auto; }
+.message .card { gap: 0.6rem; padding-top: 0.35rem; }
+.is-you.message { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+.is-you.message .card { max-width: 85%; padding: 0.55rem 0.95rem; background: #2c2c2e; border-radius: 1.2rem; }
+.is-thinking { align-items: center; }
+.is-thinking .turn-text { color: var(--soft); }
+.is-thinking .busy-word { font-weight: 500; }
+.add-note { color: var(--soft); font-size: 0.8rem; text-decoration: none; }
+.add-note:hover { color: var(--ink); text-decoration: underline; }
+.chat-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding-left: 3rem; }
+.chat-start { display: grid; gap: 0.9rem; }
+.chat-asks { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sources { display: grid; gap: 0.4rem; }
+.source {
+  display: grid; gap: 0.1rem; padding: 0.5rem 0.8rem; text-align: left;
+  background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 0.9rem; font-size: 0.92rem;
+}
+.source:hover { background: var(--hover); }
+.source small { color: var(--soft); }
+.source span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.change { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.9rem; padding: 0.6rem 0.8rem; background: var(--raised); border: 1px solid var(--line); border-radius: 0.9rem; }
+.change-top { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; }
+.change-top b { font-weight: 600; }
+.change svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.change.is-undone { color: var(--soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .message { animation: rise 0.3s ease-out; }
+  .is-hemi.message .card { animation: come-in 0.35s ease-out; }
+  .is-thinking .face-eye { animation: glance 2.4s ease-in-out infinite; }
+}
+@keyframes glance { 0%, 100% { translate: -3px 0; } 50% { translate: 3px 0; } }
 
 /* A phone on its side: the words at the left and the circle at the right, because there is no
    height for one above the other. */
