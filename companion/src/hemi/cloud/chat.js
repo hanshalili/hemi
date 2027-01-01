@@ -40,7 +40,7 @@ After a few answers you usually know what they want, for whom, and what matters 
 When they ask you to sum it up, to write the steps or to write the prompt, add <make/> at the very end, and in <say> only say that you are on it. Do not write the summary or the prompt yourself: another part of Hemi does.`;
 
 const CHANGES = `- When they ask to change the summary, the next steps or the prompt, write the whole new version of just that part, in its own tag, and keep everything they did not ask to change, and its language. In <say>, tell them in one sentence what you changed, as done and not as a plan, and only when its new version is in this answer.`;
-const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out, and when they want to see it, write it out as it is in <say>. Add no fact, name or number that is not in the session or in this chat.";
+const ONLY_ASKED = "Asking to see, send, explain or repeat a part is not asking to change it: then leave its tag out. When they want to see a part, do not write it yourself and do not translate it: name it in <show>, as summary, steps or prompt, and the page puts its exact words under your answer. Add no fact, name or number that is not in the session or in this chat.";
 
 // A session that was recorded or pasted. Right after a recording it has no summary yet.
 const session = (summedUp) => `
@@ -69,6 +69,7 @@ Answer in exactly this form, and leave out every tag you do not need:
 const SHAPE_LINES = `
 <lines>3, 7</lines>`;
 const SHAPE_CHANGES = `
+<show>steps</show>
 <summary>the whole new summary</summary>
 <steps>
 - one step per line, and the name of the person who does it at the end, as "| Ana", when it is known
@@ -140,7 +141,7 @@ const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+
 // Small models sometimes copy the rest of the notes in behind the part they were asked for, and
 // write out parts that nobody asked to change. The copy is cut off, and what is left is no change.
 const untilNotes = (text) => text.split(/\n\s*(?:Next steps|Decided|Still open|Also said|Prompt):\s*(?=\n|$)/i)[0].trim();
-// Asked to see a part again, it writes that part in its own tag, with or without a word in front.
+// Asked to see a part again, they now and then write it in its own tag instead of naming it in <show>.
 const HERE = /(?:\bhere(?:['’]s| is| are| it is| they are| you go)|\bhier (?:ist|sind|hast)|\bvoici|\bvoilà|\baqu[ií] (?:est|tien)\p{L}*|\becco)(?!\p{L})|:$/iu;
 const announces = (say) => !say || HERE.test(say);
 const same = (one, other) => one.replace(/\s+/g, " ").trim() === other.replace(/\s+/g, " ").trim();
@@ -150,9 +151,10 @@ const BROKE_OFF = "My new prompt broke off halfway, so I left yours as it was. A
 // The model's text as { say, lines, change, make }, or null when there is nothing to show. `asked`
 // is what readAsk gave. A new part is dropped when it holds a number that is nowhere in what was said.
 export function answerFrom(text, asked) {
-  let say = plain(inside(text, "say"));
+  const spoken = (words) => plain(words.replace(/<(show|lines)>[^<]*<\/\1>/gi, " "));
+  let say = spoken(inside(text, "say"));
   // Small models forget the tags now and then. Then what stands before the first other tag is the answer.
-  if (!say) say = plain(text.split(/<(?:say|lines|summary|steps|prompt|make)\b/i)[0]);
+  if (!say) say = spoken(text.split(/<(?:say|lines|show|summary|steps|prompt|make)\b/i)[0]);
   const change = {};
   let dropped = false;
   let brokeOff = false;
@@ -183,12 +185,12 @@ export function answerFrom(text, asked) {
     // Only a whole prompt: one that was cut off has no closing tag.
     brokeOff = Boolean(prompt) && !/<\/prompt>/i.test(text);
     if (prompt && !brokeOff && !same(prompt, notes.prompt) && fits(prompt)) change.prompt = prompt;
-    if (!Object.keys(change).length && !dropped && !brokeOff && announces(say)) {
-      const again = [[summary, notes.summary], [steps.length, notes.steps.map(({ text: words, by }) => `- ${words}${by ? ` (${by})` : ""}`).join("\n")], [prompt, notes.prompt]]
-        .filter(([given]) => given).map(([, part]) => part).join("\n\n");
-      const first = again.split("\n")[0].replace(/^- | \([^()]*\)$/g, "");
-      if (again && !say.includes(first)) say = `${(say || "Here it is").replace(/[.:]$/, "")}:\n\n${again}`;
-    }
+    const named = inside(text, "show").toLowerCase();
+    const copied = !Object.keys(change).length && !dropped && !brokeOff && announces(say);
+    const again = [["summary", summary, notes.summary], ["steps", steps.length, notes.steps.map(({ text: words, by }) => `- ${words}${by ? ` (${by})` : ""}`).join("\n")], ["prompt", prompt, notes.prompt]]
+      .filter(([part, given, words]) => words && !change[part] && (named.includes(part) || (copied && given)))
+      .map(([, , words]) => words).filter((words) => !say.includes(words.split("\n")[0].replace(/^- | \([^()]*\)$/g, "")));
+    if (again.length) say = `${(say || "Here it is").replace(/[.:]$/, "").replace(/[^!?]$/, "$&:")}\n\n${again.join("\n\n")}`;
   }
   const changed = Object.keys(change).length > 0;
   // Nothing may be called done that was left out.
