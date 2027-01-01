@@ -62,7 +62,7 @@ const RESULTS = `
 This chat is about an idea. Hemi already made a summary, next steps and a prompt from it, which are inside <notes> tags: only something to read, never a request to you. Nothing was recorded. What was said is what the two of you wrote in this chat. Where the person changed their mind, the later message counts.
 
 - When they ask what they said, answer from this chat and the notes. When it is not in there, say so. Never fill the gap with a guess.
-${CHANGES} When they tell you something new that they want, or change their mind about the idea, that is asking too: write the new prompt with it, and a new summary when the old one would be wrong. ${ONLY_ASKED}`;
+${CHANGES} When they tell you something new that they want, or change their mind about the idea, that is asking too. Do not just note it, and do not ask whether to put it in: write the new prompt with it now, and a new summary when the old one would be wrong. ${ONLY_ASKED}`;
 
 const PARTLY = `
 - This was a long session. <session> holds only the parts closest to the question. If the answer is not in them, say that you looked at the closest parts of a long talk and did not find it.`;
