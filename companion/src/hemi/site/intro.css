@@ -224,15 +224,16 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .closeups h3 { margin: 1.1rem 0 0; font-size: 1.25rem; font-weight: 700; }
 .closeups p { margin: 0.2rem 0 0; color: var(--soft); max-width: 26rem; }
 .details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: clamp(2rem, 6vw, 6rem); }
-/* The front and the side at one scale, each with a thin line that measures it. In both pictures
-   Hemi is 92.8% of the width. */
+/* The front and the side at one scale, each with a thin line that measures it. Hemi is 87% of the
+   width of the front's picture, and fills the side's. */
 .sizes { --thread: #77787d; display: grid; justify-self: center; gap: 2rem; width: min(100% - 4rem, 24rem); }
 .sizes figure { position: relative; margin: 0; }
 .sizes img { display: block; width: 100%; height: auto; }
-.sizes figcaption { display: flex; align-items: center; gap: 0.75rem; margin: 0 3.6% 0.75rem; color: var(--soft); font-size: 0.88rem; white-space: nowrap; }
+.sizes figcaption { display: flex; align-items: center; gap: 0.75rem; margin: 0 6.5% 0.75rem; color: var(--soft); font-size: 0.88rem; white-space: nowrap; }
 .sizes figcaption::before, .sizes figcaption::after { content: ""; flex: 1; height: 0.7rem; border: solid var(--thread); border-width: 0 0 0 1px; background: linear-gradient(var(--thread) 0 0) center / 100% 1px no-repeat; }
 .sizes figcaption::after { border-width: 0 1px 0 0; }
-.sizes .thin figcaption { position: absolute; inset: 12% auto 12% calc(96.4% + 0.6rem); gap: 0.5rem; margin: 0; }
+.sizes .thin img { width: 87%; margin: 0 6.5%; }
+.sizes .thin figcaption { position: absolute; inset: 0 auto 0 calc(93.5% + 0.6rem); gap: 0.5rem; margin: 0; }
 .sizes .thin figcaption::before { flex: none; width: 0.5rem; height: 100%; border-width: 1px 0; background-size: 1px 100%; }
 .sizes .thin figcaption::after { content: none; }
 .plain > .fine { font-size: 0.88rem; color: var(--soft); }
@@ -240,7 +241,7 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .goals div { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; padding: 0.95rem 0; border-top: 1px solid var(--line); }
 .goals div:last-child { border-bottom: 1px solid var(--line); }
 .goals dt { color: var(--soft); }
-.goals dd { margin: 0; font-weight: 600; }
+.goals dd { margin: 0; font-weight: 600; text-wrap: balance; }
 /* Four places to put it. The screen is filled by the four pictures. */
 .places { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(0.75rem, 1.4vw, 1.5rem); }
 .places img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 15; object-fit: cover; border-radius: 1.25rem; background: #0a0a0b; }
@@ -327,8 +328,8 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
   .closeups { grid-template-columns: 1fr; gap: 2.5rem; }
   .closeups img { aspect-ratio: 4 / 3; }
   .details { grid-template-columns: 1fr; }
-  /* The disc starts where the words start, and the "3 mm" beside it ends where they end. */
-  .sizes { justify-self: start; width: calc(100% - 2.6rem); margin-left: -3.2%; }
+  /* The disc starts where the words start, and the "3.5 mm" beside it ends where they end. */
+  .sizes { --wide: calc((100% - 4.7rem) / 0.87); justify-self: start; width: var(--wide); margin-left: calc(var(--wide) * -0.065); }
   .trio { grid-template-columns: 1fr; gap: 1.75rem; }
   .trio li { gap: 0.6rem; }
   .concept-more { display: none; }

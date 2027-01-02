@@ -110,6 +110,28 @@ document.getElementById("more").disabled = false;
 </script></body></html>"""
 
 
+# Where the accessory is in one of the two pictures with its measures, and the line beside it.
+BODY_AND_LINE = """(which) => {
+  const figure = document.querySelectorAll('.sizes figure')[which];
+  const image = figure.querySelector('img');
+  const { naturalWidth: width, naturalHeight: height } = image;
+  const pen = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
+  pen.drawImage(image, 0, 0);
+  const seen = pen.getImageData(0, 0, width, height).data;
+  let [left, right, top, bottom] = [width, 0, height, 0];
+  for (let at = 0; at < width * height; at += 1) {
+    if (seen[at * 4 + 3] < 128) continue;
+    const x = at % width, y = Math.floor(at / width);
+    [left, right] = [Math.min(left, x), Math.max(right, x + 1)];
+    [top, bottom] = [Math.min(top, y), Math.max(bottom, y + 1)];
+  }
+  const box = image.getBoundingClientRect(), by = box.width / width;
+  const body = { left: box.left + left * by, right: box.left + right * by };
+  Object.assign(body, { top: box.top + top * by, bottom: box.top + bottom * by });
+  return [body, figure.querySelector('figcaption').getBoundingClientRect().toJSON()];
+}"""
+
+
 def start(page: Page) -> None:
     """One press starts a recording, with no question first."""
     page.click("#listen-big")
@@ -527,7 +549,22 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     # There is one button and one thing it does, so no side of the front means anything.
     expect(page.locator("main")).not_to_contain_text(re.compile("(left|right) eye", re.I))
     page.click("#features .step-tabs >> text=Thin")
-    expect(page.locator("#features .step.is-on h2")).to_have_text("3 mm thin is the goal")
+    expect(page.locator("#features .step.is-on h2")).to_have_text("3.5 mm thin is the goal")
+    # Home gives the accessory one size, in its words and in what it says about its pictures.
+    words = page.evaluate(
+        "document.querySelector('main').textContent"
+        " + [...document.querySelectorAll('main img')].map((one) => one.alt).join(' ')"
+    )
+    sizes = set(re.findall(r"([\d.]+)\s(?:mm|millimetres)\b", words))
+    assert sizes == {"60", "3.5"}, sizes
+    # The lines that measure it start and end where it does, to the pixel.
+    page.locator(".sizes").scroll_into_view_if_needed()
+    page.wait_for_function(
+        "[...document.querySelectorAll('.sizes img')].every((one) => one.complete && one.width)"
+    )
+    for figure, sides in ((0, ("left", "right")), (1, ("top", "bottom"))):
+        body, line = page.evaluate(BODY_AND_LINE, figure)
+        assert all(abs(body[side] - line[side]) <= 1 for side in sides), (body, line)
     page.evaluate("scrollTo(0, 0)")
     # Home's example day starts in the order it happened and sorts itself by urgency.
     day = "[...document.querySelectorAll('.day li')].sort((a, b) => a.getBoundingClientRect().top"
