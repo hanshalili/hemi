@@ -38,6 +38,12 @@ The front of the design is one button, and it is blank. A squeeze starts listeni
 
 An earlier design put listening under the left eye and a conversation under the right one, which people had to learn and find by touch. The accessory now only listens. Nobody has built it, and a hard object that presses on the front, such as a key, may still start it.
 
+### The accessory is 60 mm wide and 3.5 mm thick
+
+It was first drawn at 64 by 3 mm. In Apple's drawings for accessory makers, a flat 64 mm disc would ride up on the camera of an iPhone 16 Pro, while 60 mm with a curved back edge stays clear of it on every MagSafe iPhone that was checked. The extra half millimetre holds a thicker steel plate and a layer of foam, because a hard thumb would press onto the battery.
+
+The cost is half a millimetre of thinness. All of this is worked out on paper: nobody has built one, and no safe pressure for a battery this thin is known.
+
 ### After Stop, everything happens by itself
 
 Stop leads to the transcript, the summary, a prompt and, if someone wants to make something, a first version, with no other button to press. Earlier versions had a live list of ideas, a switch to keep each session, a player for the recording and a question before each start. They were taken out because they stood between the talk and the result.
@@ -295,7 +301,7 @@ Its pictures are renders of one 3D model, which `film.js` draws one after anothe
 
 Hemi is the same in all of them: one matte black, a neutral white light, and eyes with the logo's proportions. Flat drawings beside them looked like another product, so the sizes are thin lines around the same renders. When the design changes, render them all again.
 
-Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does. Pictures 31 to 33 of the turn fade at the bottom, because the edge of the picture would cut the phone there.
+Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does. In the turn, the phone fades out in the render itself before the edge of the picture could cut it.
 
 The list of parts, the box contents and the counts from saved sessions were taken out to make the page shorter. Commit 4766e90 is the last one with them.
 

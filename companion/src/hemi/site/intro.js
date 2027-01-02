@@ -56,10 +56,10 @@ if (!still) {
   // whole, and its light comes on.
   const inside = document.querySelector("#inside");
   // The part being described is lit and the others wait in the dark. From the bottom, the layers are
-  // the back, its steel guard, magnets, battery, speaker, board, steel plate, squeeze sensors, rim,
-  // light sheet and front.
+  // the back, its steel guard, magnets, battery, foam, board, steel plate, squeeze disc, rim, light
+  // sheet and front.
   const layers = (...numbers) => numbers.map((one) => `pictures/layer-${String(one).padStart(2, "0")}.webp`);
-  const PARTS = { 1: layers(8, 10, 11), 2: layers(6, 9), 3: layers(2, 4, 7), 4: layers(5, 6), 5: layers(1, 3) };
+  const PARTS = { 1: layers(8, 10, 11), 2: layers(6, 9), 3: layers(2, 4, 5, 7), 4: layers(6), 5: layers(1, 3) };
   const view = inside.querySelector(".film");
   const apart = film(view, "apart", 40, [...new Set(Object.values(PARTS).flat())]);
   pin(inside, (done) => {
