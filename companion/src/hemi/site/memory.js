@@ -33,6 +33,10 @@ const isSecret = (text) => SECRET.some((sign) => sign.test(text)) || (text.match
 const PRIVATE = /\b(?:diagnos|disease|illness|cancer|diabet|hiv\b|aids\b|depress|anxiety|bipolar|adhd|autis|therap|medicat|pregnan|miscarr|abort|disab|addict|alcoholi|rehab|religio|church|mosque|synagogue|temple\b|christian|catholic|muslim|islam|jewish|hindu|buddhis|atheis|votes?\b|republican|democrat|politic|socialis|gay\b|lesbian|bisexual|transgender|queer|sexual|salary|earns?\b|income|debts?\b|bankrup|undocumented|immigra|asylum|ethnic|convict|arrest|prison|divorc)/i;
 const ASKED = /\b(?:remember|memori[sz]e|don['’]?t forget|keep in mind|merke? dir|vergiss nicht|denk dran|recuerda|no olvides|retiens|souviens|n['’]oublie pas|ricorda|non dimenticare|lembre|lembra|não (?:se )?esque|onthoud|vergeet niet|pamiętaj|zapamiętaj|hatırla|unutma)|запомни|не забудь|запам['’]ятай|记住|記住|記得|覚えて|기억해|تذكر|याद रख/iu;
 
+// What someone wants to make is the idea of the chat, which is saved as a session, and what is only for
+// today is soon wrong. Both are kept only when the person asks for it. In English only, as above.
+const PASSING = /^(?:wants? to (?!be called)|(?:would like|hopes?|plans?|intends?|is trying) to\b|is (?:planning|thinking (?:of|about))\b|feels?\b)|\b(?:today|tonight|tomorrow|right now|at the moment|this (?:morning|afternoon|evening|week|weekend))\b/i;
+
 const LONG = 600; // characters. What is longer was most likely pasted.
 const READ = 4000; // characters of a recording that are looked through for facts
 
@@ -151,6 +155,7 @@ export function decide(memory, text, { origin, words }) {
   if (authorize("remember", origin) !== "run" || !memory.on || !memory.available || !fact || isSecret(fact) || memory.knows(fact)) return "no";
   if (origin !== "owner_request") return isIn(fact, words.join(" ")) && !PRIVATE.test(fact) ? "ask" : "no";
   const asked = ASKED.test(words.at(-1) ?? "");
+  if (PASSING.test(fact) && !asked) return "no";
   if (isIn(fact, words.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
   return asked || isIn(fact, words.join(" ")) ? "ask" : "no";
 }

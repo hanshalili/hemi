@@ -142,6 +142,20 @@ test("health, faith, politics, love and money are kept only when the person asks
   assert.equal(decide(memory, "Hat Diabetes", typed("Merk dir, dass ich Diabetes habe")), "keep");
 });
 
+test("the idea of a chat, and what is only for today, is kept only when the person asks for it", () => {
+  const memory = filled();
+  for (const [fact, said] of [
+    ["Wants to build a tool-sharing app", "I want to build a tool-sharing app"], ["Is planning a podcast about bikes", "I'm planning a podcast about bikes"],
+    ["Feels stuck today", "I feel stuck today"], ["Is at the airport right now", "I'm at the airport right now"],
+  ]) {
+    assert.equal(decide(memory, fact, typed(said)), "no", fact);
+    assert.equal(decide(memory, fact, typed(`Remember that ${said}`)), "keep", fact);
+  }
+  for (const [fact, said] of [["Wants short answers", "I want short answers"], ["Wants to be called Sam", "I want to be called Sam"], ["Plans weddings for a living", "I plan weddings for a living"]]) {
+    assert.equal(decide(memory, fact, typed(said)), "keep", fact);
+  }
+});
+
 test("switched off, Hemi learns nothing, sends nothing, and keeps what it knew until it is deleted", () => {
   const storage = browser();
   const memory = new Memory(storage);
