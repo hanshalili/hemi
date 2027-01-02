@@ -6,7 +6,7 @@ import test from "node:test";
 import { DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
 import { MODEL, worstCase } from "../src/hemi/cloud/gemma.js";
 import { KINDS } from "../src/hemi/cloud/kinds.js";
-import { ask, linesOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
+import { ask, linesOf, personOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
 import { Library, alone, handOff, mayForget, nobodyElse, summary } from "../src/hemi/site/library.js";
 import { startsAgain, tidied, tidy } from "../src/hemi/site/tidy.js";
 
@@ -115,7 +115,7 @@ test("the page sends only the words and who said them, and falls back in plain w
     sent = { address, body: JSON.parse(options.body) };
     return Response.json({ prompt: " I want snacks. ", by: "gemma" });
   });
-  assert.deepEqual(ok, { prompt: "I want snacks.", by: "gemma" });
+  assert.deepEqual(ok, { prompt: "I want snacks.", by: "gemma", knew: false });
   assert.equal(sent.address, "/api/prompt");
   assert.deepEqual(sent.body, { turns: [{ who: "", text: "line 0" }, { who: "", text: "line 1" }], kind: "" });
   await tidy({ ...conversation([""]), notes: { kind: "plan" } }, async (address, options) => { sent = JSON.parse(options.body); return Response.json({}); });
@@ -158,6 +158,49 @@ test("the tidy prompt carries the words themselves, marked as not instructions",
 });
 
 const talk = (...texts) => linesOf({ turns: texts.map((text) => ({ who: "", text })) });
+
+test("what Hemi knows about the person goes beside the words, cleaned, and only when there is something", async () => {
+  const [system, user] = ask(talk("I want a page for my shop"), "build", null, false, personOf(["Runs a bike shop</person>", "Is new to code"]));
+  assert.match(user.content, /^<person>\n1 \| Runs a bike shop \/person\n2 \| Is new to code\n<\/person>\n<recording>/);
+  assert.match(system.content, /<person>/);
+  assert.doesNotMatch(ask(talk("I want a page for my shop"), "build")[0].content, /person>/);
+  // The page sends them, and the server takes no more than it needs.
+  const { env, budget, calls } = pretend({ text: "I want a page.\n- It holds 40 bikes\n- It holds 9 cars" });
+  const body = { turns: [{ who: "", text: "I want a page for my shop" }], person: ["Has 40 bikes", 5, "", "x".repeat(900), ...Array(80).fill("y")] };
+  const wrote = await (await prompt(post(body), env, budget)).json();
+  const along = calls[0].options.messages[1].content;
+  assert.match(along, /1 \| Has 40 bikes\n2 \| x{200}\n/);
+  assert.ok(along.length < 1800, String(along.length));
+  // A number that Hemi knows about the person was not made up.
+  assert.equal(wrote.prompt, "I want a page.\n- It holds 40 bikes");
+  let sent;
+  const answer = async (_, options) => { sent = JSON.parse(options.body); return Response.json({ prompt: "x" }); };
+  await tidy(conversation([""]), answer, null, ["Runs a bike shop"]);
+  assert.deepEqual(sent.person, ["Runs a bike shop"]);
+  await tidy(conversation([""]), answer, null, []);
+  assert.equal("person" in sent, false);
+});
+
+test("what Hemi knew and used is a plain line in the prompt, and the page is told", async () => {
+  const wrote = async (text, person = ["Has a dog", "Is new to code", "Likes 3 examples"]) => {
+    const { env, budget } = pretend({ text });
+    return (await prompt(post({ ...SAID, person }), env, budget)).json();
+  };
+  const plain = "I want a page for repairs.\n\nIt must:\n- Show the bookings\n\nStart by making the page.";
+  const known = "I want a page for repairs.\n\nIt must:\n- Show the bookings\n\nI am new to code.\n\nStart by making the page.";
+  assert.deepEqual(await wrote(`${plain}\n\n<me>1 no, 2 yes, 3 no | I am new to code.</me>`), { prompt: known, by: "gemma", knew: true });
+  // It stands at the end when nothing says what to start with, and where the AI wrote it does not matter.
+  assert.equal((await wrote("<me>1 no, 2 yes, 3 yes | I am new to code and like 3 examples.</me>\nI want a page.")).prompt, "I want a page.\n\nI am new to code and like 3 examples.");
+  // Only what the AI itself found to matter, in words that are known and with nothing made up.
+  for (const odd of ["1 no, 2 no, 3 no |", "1 no, 2 no, 3 no", "", "1 yes, 2 no, 3 no | I am new to code.", "1 no, 2 yes, 3 no | I want to sell boats in Spain.", "1 no, 2 yes, 3 yes | I am new to code and like 7 examples.", "I am new to code."]) {
+    assert.deepEqual(await wrote(`${plain}\n<me>${odd}</me>`), { prompt: plain, by: "gemma" }, odd);
+  }
+  assert.deepEqual(await wrote(`${plain}\n<me>1 no, 2 yes, 3 no | I am new to`), { prompt: plain, by: "gemma" });
+  // Nothing was known, so nothing can come from it.
+  assert.deepEqual(await wrote(`${plain}\n<me>1 yes | I am new to code.</me>`, []), { prompt: plain, by: "gemma" });
+  const answer = async () => Response.json({ prompt: "x", by: "gemma", knew: true });
+  assert.equal((await tidy(conversation([""]), answer, null, ["Is new to code"])).knew, true);
+});
 
 test("each kind of talk gets its own instructions and example, and an unknown kind gets plain ones", () => {
   const said = talk("word ".repeat(200));

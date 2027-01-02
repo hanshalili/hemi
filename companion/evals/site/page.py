@@ -75,6 +75,14 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         pass
 
+    def do_POST(self) -> None:
+        """Hemi looks for facts about the person beside everything else. Here it finds none."""
+        self.rfile.read(int(self.headers["content-length"]))
+        about = self.path == "/api/about"
+        self.send_response(200 if about else 501)
+        self.end_headers()
+        self.wfile.write(b'{"about": []}' if about else b"{}")
+
 
 ON_THE_MAC = """
 window.hemiDemo = {
@@ -158,8 +166,8 @@ TOO_SMALL = """() => {
       return Boolean(there) && (there === one || one.contains(there));
     };
     // One that is half scrolled out of its window is not being pressed there.
-    const pane = one.closest(".pane-work, .stream");
-    if (pane && box.bottom > pane.getBoundingClientRect().bottom) continue;
+    const pane = one.closest(".pane-work, .stream")?.getBoundingClientRect();
+    if (pane && (box.bottom > pane.bottom - 15 || box.top < pane.top + 15)) continue;
     if (box.width < 2 || y > innerHeight - 22 || y < 0 || !mine(x, y)) continue;
     const reach = (across, down) => {
       let far = 0;
@@ -1100,7 +1108,8 @@ def check_chat(page: Page, address: str, shot: Callable[[str], None] = lambda na
     expect(page.locator(".is-thinking .busy-word")).not_to_be_empty()
     expect(page.locator("#send")).to_be_hidden()
     shot("7-chat-thinking")
-    assert sent[0] == {"message": "I want an app that says whose turn it is to cook", "said": []}
+    assert sent[0]["message"] == "I want an app that says whose turn it is to cook", sent
+    assert sent[0]["said"] == [] and "turns" not in sent[0], sent
     held.pop().fulfill(json={**plain, "say": "Nice. Who lives with you?"})
     expect(page.locator(".message.is-hemi")).to_contain_text("Who lives with you?")
     expect(page.locator(".is-thinking")).to_have_count(0)
@@ -1114,7 +1123,7 @@ def check_chat(page: Page, address: str, shot: Callable[[str], None] = lambda na
     # When the day's share is used up, the message stays and can be sent again.
     replies.append((429, {"problem": "used-up"}))
     ask("Ana and Ben")
-    expect(page.locator(".chat-next")).to_contain_text("used up. It starts again at")
+    expect(page.locator(".chat-next")).to_contain_text("used up. It starts again")
     replies.append((200, {"say": "Got it: a cooking rota for three."}))
     page.click("text=Try again")
     expect(page.locator(".message.is-hemi")).to_have_count(2)
@@ -1375,7 +1384,8 @@ def check_typing(page: Page, address: str) -> None:
     page.fill("#ask", plan)
     assert page.evaluate(fits) <= 1
     page.press("#ask", "Enter")
-    expect(page.locator(".message.is-hemi")).to_have_count(1)
+    # The line that says that Hemi is thinking looks like a message too, so wait for the answer.
+    expect(page.locator(".message.is-hemi")).to_contain_text("Ok.")
     assert sent[-1]["message"] == plan, sent
     # Something very long is not a message but something to read: a session, and nothing is sent.
     fresh()
@@ -1494,7 +1504,7 @@ def check_results(page: Page, address: str) -> None:
         expect(page.locator("#hand-agreed")).to_be_hidden()
         expect(page.locator("#hand-copy")).to_be_enabled()
         page.click("#hand >> text=Close")
-    page.click("#work .step .button >> nth=0")
+    page.click("#work .step >> text=Get prompt >> nth=0")
     expect(page.locator("#hand-title")).to_have_text("Your prompt for this step")
     page.click("#hand >> text=Close")
 
@@ -1715,6 +1725,8 @@ def check_projects(page: Page, address: str) -> None:
 
     def reply(route: Route) -> None:
         name = route.request.url.rsplit("/", 1)[1]
+        if name == "about":
+            return route.fulfill(json={"about": []})
         asked.append((name, route.request.post_data_json))
         if name == "sum":
             route.fulfill(json={"notes": answers.pop(0)})

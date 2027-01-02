@@ -7,6 +7,7 @@
 //   when the budget is used up.
 // - Only Hemi's own pages may ask. See visitors.js for what that does and does not stop.
 import { DurableObject } from "cloudflare:workers";
+import { about } from "./about.js";
 import { correct, correctMoney, locked, spend, spendMoney, used, wrongCode } from "./budget.js";
 import { build } from "./build.js";
 import { chat } from "./chat.js";
@@ -17,7 +18,7 @@ import { sum } from "./sum.js";
 import { fromHemi, visitorOf } from "./visitors.js";
 import { words } from "./words.js";
 
-const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt, "/api/sum": sum, "/api/build": build, "/api/chat": chat, "/api/owner": checkOwner };
+const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt, "/api/sum": sum, "/api/about": about, "/api/build": build, "/api/chat": chat, "/api/owner": checkOwner };
 
 // The one object that holds the day's counts. Cloudflare runs a single copy of it and lets
 // one request in at a time, so two visitors cannot both take the last of the allowance.

@@ -713,6 +713,14 @@ a.button { color: inherit; text-decoration: none; }
 .project-pick { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 999px; padding: 0.4rem 0.8rem; max-width: 14rem; }
 .known-facts { margin-top: 14px; max-height: 45vh; overflow-y: auto; }
 .known-fact { grid-template-columns: 1fr auto; align-items: center; }
+.known-words { display: grid; gap: 0.1rem; min-width: 0; overflow-wrap: anywhere; }
+.known-tools { display: flex; }
+.memory-add { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+.memory-add[hidden] { display: none; }
+.ask-everyone .memory-add .field { margin-top: 0; border-radius: 2rem; padding-inline: 1rem; }
+.ask-everyone h3 { margin: 1rem 0 0.5rem; color: var(--soft); font-size: 0.85rem; font-weight: 600; }
+#memory .work-note:empty { display: none; }
+#memory .switch { flex-direction: row-reverse; justify-content: space-between; margin-top: 0.9rem; padding: 0.6rem 0.5rem; font-size: 0.95rem; }
 .work-none, .work-state { color: var(--soft); }
 .ideas { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
 .idea { display: grid; gap: 0.15rem; padding: 0.7rem 0.85rem; background: var(--raised); border: 1px solid var(--line); border-radius: 0.9rem; }
@@ -777,9 +785,11 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 
 /* The summary: what mattered, what to do, and a prompt for each. */
 .step { grid-template-columns: 1fr auto; column-gap: 0.8rem; align-items: center; }
-.step .button { grid-column: 2; grid-row: 1 / span 2; }
-.step:not(:has(.idea-who)) .button { grid-row: 1; }
+.step .card-actions { grid-column: 2; grid-row: 1 / span 2; }
+.step:not(:has(.idea-who)) .card-actions { grid-row: 1; }
 .step .idea-who { grid-column: 1; }
+/* With a second button, both stand under the words. */
+.step.has-tool .card-actions { grid-column: 1 / -1; grid-row: auto; margin-top: 0.45rem; }
 #sum-up { justify-self: start; align-self: flex-start; }
 .sketch-card .button { justify-self: start; }
 
@@ -816,6 +826,34 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 .change-top b { font-weight: 600; }
 .change svg { flex: none; width: 1.1rem; height: 1.1rem; }
 .change.is-undone { color: var(--soft); }
+/* What Hemi prepared (cards.js): an event with its day as on a calendar's page, or a message to send. */
+.prepared { display: grid; gap: 0.8rem; width: min(100%, 27rem); scroll-margin: 0.8rem; padding: 0.85rem; background: var(--raised); border: 1px solid var(--line); border-radius: 1.1rem; }
+.prepared-top { display: flex; align-items: center; gap: 0.85rem; }
+.day-tile { align-self: flex-start; flex: none; display: grid; align-content: center; justify-items: center; width: 3.25rem; height: 3.25rem; background: var(--ink); color: var(--paper); border-radius: 0.8rem; line-height: 1.15; }
+.day-tile small { color: #55555a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.day-tile b { font-size: 1.35rem; letter-spacing: -0.02em; }
+.prepared-words { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.prepared-words b { font-weight: 600; }
+.prepared-words span, .prepared-words small { color: var(--soft); font-size: 0.9rem; }
+.prepared .card-actions { align-items: center; }
+.prepared-top .turn-tool { align-self: flex-start; margin: -0.25rem -0.25rem 0 0; }
+.prepared .work-note:empty { display: none; }
+.prepared textarea { display: block; resize: none; overflow: hidden; line-height: 1.5; }
+.prepared-form { display: grid; gap: 0.7rem; }
+.prepared-field { display: grid; gap: 0.25rem; min-width: 0; color: var(--soft); font-size: 0.82rem; }
+.prepared-field .field { min-height: 2.5rem; font-size: 1rem; }
+.prepared-form .check { margin: 0; }
+.prepared-pair { display: flex; gap: 0.6rem; }
+.prepared-pair > * { flex: 1 1 0; }
+.prepared-form:focus, #memory-title:focus { outline: none; }
+@media (max-width: 760px) { .prepared-top + .card-actions .button { flex: 1 1 auto; text-align: center; } }
+/* What Hemi remembered or forgot with this answer (memory-page.js). */
+.learned { display: flex; align-items: flex-start; gap: 0.5rem; color: var(--soft); font-size: 0.88rem; }
+.learned svg { flex: none; width: 1rem; height: 1rem; margin-top: 0.2rem; }
+.learned-text { min-width: 0; padding: 0; background: none; border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.learned-text b { color: var(--ink); font-weight: 500; }
+.learned-text:hover b { text-decoration: underline; }
+.learned .link { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
   .message:not(.is-still) { animation: rise 0.3s ease-out; }
   .is-hemi.message:not(.is-still) .card { animation: come-in 0.35s ease-out; }
@@ -886,4 +924,11 @@ button, a.button, label, select { touch-action: manipulation; }
   .link::before { inset: -0.85rem -0.5rem; }
   .cloud-line::before { inset: -0.9rem -1rem; }
   .turn-name::before { inset: -0.7rem -0.5rem -0.55rem; }
+  .add-note { min-height: 2.75rem; margin-block: -0.7rem; }
+  .prepared .card-actions { row-gap: 0.9rem; }
+  .prepared-form :is(.check, .field) { min-height: 2.75rem; }
+  .learned { align-items: center; }
+  .learned svg { margin-top: 0; }
+  .learned-text, .learned .link { min-height: 2.75rem; }
+  .learned .link { min-width: 2.75rem; }
 }

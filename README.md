@@ -22,6 +22,9 @@ Hemi listens while you talk, alone or with others, and turns it into a summary, 
 | Summary, next steps and prompts | Works. The prompt fits the kind of talk it was, and a button opens it in Claude or ChatGPT. |
 | Chat | Works. Ask about a session, change its summary, or think an idea through in writing. |
 | Projects | Works. Hemi remembers on your device what earlier sessions said about a project. |
+| Memory | Works. Hemi remembers on your device what you tell it about yourself. You can see, change and erase all of it. |
+| Calendar and messages | Works, not yet tried on a real iPhone. Hemi prepares an event, a reminder, an email or a text, and you add or send it in your own app. |
+| Earlier sessions | Works. Ask in a chat what was said weeks ago, and the answer links to the line. |
 | Who said what | Early. Someone who agrees gives a 20-second voice sample, and Hemi puts their name on what they say. |
 | Program for the Mac | Early. It writes down what it hears without sending sound anywhere, and builds an app from a group's typed conversation. |
 | iPhone app | In the works. |
@@ -34,7 +37,7 @@ English only for now. The [measurements](companion/docs/measurements.md) say how
 Hemi hears other people, so these rules come before any feature.
 
 - **Sound** goes to Cloudflare to be written down, and is not kept there. A switch keeps all of it on your device instead.
-- **Words** are read by an AI model on Cloudflare that keeps nothing. Your sessions are saved only in your browser, until you delete them. There is no account.
+- **Words** are read by an AI model on Cloudflare that keeps nothing. Your sessions, and what Hemi remembers about you, are saved only in your browser until you delete them. There is no account.
 - **Voice samples** never leave your device.
 - **Overheard words are not orders.** If someone nearby says "Hemi, email everyone", nothing happens.
 - **Not sure means not sure.** Hemi leaves a speaker unnamed before it names the wrong person.

@@ -10,7 +10,7 @@ How the parts of Hemi fit together, what is built, and where people's words go.
 
 | | Where it runs | What it does |
 | --- | --- | --- |
-| **The web app** | The visitor's browser, with a small server on Cloudflare | Records a talk, writes it down, sums it up, writes a prompt, answers questions about it and remembers projects. This is [hemi.computer](https://hemi.computer). |
+| **The web app** | The visitor's browser, with a small server on Cloudflare | Records a talk, writes it down, sums it up, writes a prompt and answers questions about it. It remembers projects and what people tell it about themselves, and prepares events and messages for them. This is [hemi.computer](https://hemi.computer). |
 | **The Python program** | The owner's Mac | Listens without the internet, tells enrolled voices apart, decides what may be stored, and builds an app from a group's ideas. It serves the same pages, on that Mac only. |
 
 Two kinds of talk shape both halves. The common one is a single person thinking out loud. The hard one is five or more people sharing ideas around a table while others talk nearby. Judge every stage on the hard one: if it holds there, it holds for two people.
@@ -42,8 +42,27 @@ One press starts a session and the next one ends it, however long the pauses are
 | First version | Only when someone wants to make something. One HTML page, shown in a sealed frame. | `cloud/build.js`, `site/first-version.js` |
 | Save | The session goes into this browser's storage, without its sound. Not when someone said "stop". | `site/library.js` |
 | Take it to an AI | Opens Claude or ChatGPT with the prompt in its box, or copies it for another AI. The person presses send. | `site/choices.js` |
-| Remember | What Hemi knows about a project is read from the saved sessions that belong to it. | `site/projects.js` |
 | Chat | Written answers about a new idea or about a session, with changes the person can undo. | `site/chat.js`, `cloud/chat.js` |
+| Remember projects | What Hemi knows about a project is read from the saved sessions that belong to it. | `site/projects.js` |
+| Remember the person | Short facts, such as "Runs a bike shop", from what someone types about themselves or says yes to after a recording. What fits goes along with a chat message and a prompt. | `site/memory.js`, `cloud/about.js` |
+| Prepare | An event, a reminder, an email or a text, as a card in the chat. A press opens the person's own calendar or mail with it filled in, and they finish it there. | `site/tools.js`, `site/cards.js`, `cloud/tools.js` |
+| Look back | A question about an earlier session is searched for on the device. The few lines that fit go along, and the answer links to them. | `site/look-back.js` |
+
+### What Hemi may do with what it heard
+
+The AI carries out nothing. It writes what it proposes into its answer as tags, such as `<event what="Lunch with Ana" day="Tue 2027-01-05" time="12:30"/>`. Three checks stand between a tag and anything happening, and the AI has no part in them:
+
+1. **The server** (`cloud/tools.js`) drops what does not hold, such as a day that does not exist, or an address the person did not type.
+2. **The page** (`site/tools.js`) asks `authorize` whether it may, going by who wanted it. This is the rule from `actions.py`, and a test holds the two together.
+3. **The person** sees on a card exactly what would go out, can still change it, and presses the button.
+
+| Who wanted it | Inside this browser: remember, forget, look back, prepare a card | Out of it: a calendar, a mail program |
+| --- | --- | --- |
+| The person, by typing it or pressing a button | Done at once, with an "Undo" | Asked with the card. The press is the yes. |
+| Hemi, after a recording with one voice | Only suggested: "Should Hemi remember …?" | Asked with the card |
+| Anyone else near the microphone | Refused | Refused |
+
+The buttons beside the next steps stand there after every recording, because pressing one is the person's own request.
 
 ### When something goes wrong
 
@@ -61,6 +80,7 @@ It runs on Cloudflare (`wrangler.jsonc`), answers only addresses under `/api/`, 
 | --- | --- |
 | `/api/words` | Sound to words, with Whisper large v3 turbo. `?live=1` marks the rough first pass. |
 | `/api/sum`, `/api/prompt`, `/api/build`, `/api/chat` | Writing, with Gemma 4 26B for everyone and Claude Opus 5.6 for the owner. |
+| `/api/about` | Facts that someone told about themselves in a recording with one voice. Always Gemma, and only when memory is on. |
 | `/api/owner` | Checks the owner's code, which unlocks Claude in one browser. |
 | `/api/think` | Kept for live thinking. Not connected. |
 
@@ -74,7 +94,7 @@ Every call is charged to one counter (`cloud/budget.js`) before a model is asked
 | Finished words | | 3,000, about an hour of talk |
 | Live words | 3,000 | 1,000, about 20 minutes |
 | Writing and chat together | 3,000 | 1,000 |
-| Chat | 1,200 | 400: about 40 answers in a new chat, 28 about a short session, 5 about a very long one |
+| Chat | 1,200 | 400: about 33 answers in a new chat, 20 about a short session, 5 about a very long one |
 | Claude, for the owner only | 50 cents, of which 20 for chat | |
 
 ## The Python program
@@ -124,20 +144,30 @@ lines → idea list → the plan has settled → the owner says yes → Hemi's o
 
 ## What Hemi keeps
 
-Every memory records the lines it came from, so deleting a person's words also deletes what was built on them.
+Every memory records where it came from, so deleting a person's words also deletes what was built on them. In the web app two things stay, and the question before a session is deleted says so: what the owner had Hemi remember about themselves, and answers in other chats that came from that session.
 
 ### In the web app
 
 | Data | Kept | Where |
 | --- | --- | --- |
 | Sound | Until its words are written down. Deleted sooner with its session, and at the latest when Hemi is next opened after a day | This device. It passes through Cloudflare's memory to be written down and is not stored there |
-| Transcript, summary, prompt, first version, chat | Until the person deletes them | This browser (`localStorage`), not encrypted |
+| Transcript, summary, prompt, first version, chat with its events and messages | Until the person deletes them | This browser (`localStorage`), not encrypted |
+| What Hemi remembers about the person: up to 300 facts | Until the person deletes them under "Memory" | This browser (`localStorage`), not encrypted |
 | Voiceprints | Until the person deletes them | This browser, encrypted, never sent |
 | Voices nobody named | 15 minutes, or until the next recording or the page closes | Memory only |
 | The AI that prompts open in, and which hints were shown | Until the person deletes the site's data | This browser |
 | How much a visitor used | Until midnight UTC, under a scrambled address that changes daily | Cloudflare |
 
 Words go to an AI by themselves only if the page said so for the whole recording. Gemma on Cloudflare keeps nothing. Anthropic keeps what Claude Opus 5.6 reads and writes for 30 days, and only the owner's words go there. Opening Claude or ChatGPT from a prompt gives them that prompt as soon as their page opens, before the person presses send.
+
+What goes along with a chat message, besides the message and the chat before it:
+
+- the day and the time where the person is
+- what Hemi remembers about them, up to 1,000 characters of it
+- in a session, its words and results
+- for a question about an earlier session, up to 3,500 characters of the lines that fit. Sessions that no AI has read before are left out. When nothing was found, the page says how many those are.
+
+An event or a message leaves Hemi only on a press, and goes straight to the app that the person chose. For Google Calendar and Gmail it stands in the link, so Google receives it as soon as its page opens.
 
 With "Keep sound on this device" switched on, no sound is sent, and no words go to an AI unless the person presses "Sum up".
 
@@ -157,6 +187,7 @@ Group builds send words off the Mac: the lines of recognised people who agreed g
 ## Not tested yet
 
 - A real voice, Safari and a real iPhone, for most of what the web app does. Chrome with recordings played in as the microphone is what has been tested.
+- Putting an event into the calendar of a real iPhone, and opening a message in Mail or Messages there. The file and the links follow Apple's and Google's own forms, and Chrome was told to be an iPhone.
 - A real group of five or more people.
 - Claude's answers in the web app and in group builds. Tests use a stand-in.
 - Any language other than English.

@@ -105,9 +105,9 @@ function fixesFrom(raw, lines) {
 const SMALL = new Set("the and for that this with you your from are was were will can has have had but not its it's is a an of to in on at by be if or as they them their there then than who what when".split(" "));
 // Words that nearly any project has, so they do not tell one from another.
 const COMMON = new Set("app page web website thing people person show shows make made want need get use work new day time tap button list say said look like just more one two put add".split(" "));
-const mainWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}$]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, "")));
+export const mainWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}$]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, "")));
 // Whether one sentence that was already shown says nearly all of this one.
-function saidBefore(text, before) {
+export function saidBefore(text, before) {
   const words = [...mainWords(text)];
   return before.some((other) => {
     const said = mainWords(other);

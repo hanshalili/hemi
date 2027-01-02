@@ -3,10 +3,13 @@
 // Nothing here touches sound. A conversation is words, names and times. A finished
 // session is saved: written to this browser's own storage, and to nowhere else, until the visitor
 // deletes it. This file makes no request.
+import { readCard } from "./tools.js";
+
 export const SAVED = "hemi.conversations";
 const TITLE_LENGTH = 48;
 // "Ana: what if it split the bill?" is Ana speaking. A long run before the colon is a sentence.
 const SPOKEN = /^\s*([^:\n]{1,30}):\s+(\S.*)$/;
+const MOST_CARDS = 3; // with one answer
 
 export function titleFrom(text) {
   const words = text.trim().replace(/\s+/g, " ");
@@ -175,12 +178,21 @@ function readMade(raw) {
   return { prompt: text(raw?.prompt, 200_000), page: text(raw?.page, 60_000) };
 }
 
-// What an answer of Hemi's carries besides its words: the lines of the transcript it rests on, and
-// how the parts it changed were before.
+// What an answer of Hemi's carries besides its words: the lines of the transcript it rests on, or of
+// other sessions, what it prepared (tools.js), the facts about the person that it kept or let go
+// (memory.js has their words), and how the parts it changed were before.
 function readAnswer(raw) {
   const before = raw.before && typeof raw.before === "object" ? raw.before : null;
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const cards = list(raw.cards).map((one) => [readCard(one), one?.opened]).filter(([card]) => card).slice(0, MOST_CARDS)
+    .map(([card, opened]) => ({ ...card, ...(typeof opened === "string" ? { opened } : {}) }));
+  const sources = list(raw.sources).filter((one) => typeof one?.session === "string").slice(0, 3)
+    .map(({ session, line }) => ({ session, line: typeof line === "string" ? line : null }));
+  const learned = list(raw.learned).filter((id) => typeof id === "string");
   return {
     ...(Array.isArray(raw.lines) ? { lines: raw.lines.filter((id) => typeof id === "string").slice(0, 3) } : {}),
+    ...(cards.length ? { cards } : {}), ...(sources.length ? { sources } : {}), ...(learned.length ? { learned } : {}),
+    ...(Number.isInteger(raw.forgot) && raw.forgot > 0 ? { forgot: raw.forgot } : {}),
     ...(before ? {
       before: {
         ...(typeof before.summary === "string" ? { summary: text(before.summary, 1000) } : {}),
@@ -295,8 +307,8 @@ export class Library {
         (conversation) => !mine.has(conversation.id) && !this.removed.has(conversation.id),
       );
       const conversations = [...theirs, ...this.kept].map(({ id, startedAt, title, named, notes, made, belongs, forgot, talk, chat, turns }) => ({
-        id, startedAt, title, named, ...(notes ? { notes, made } : {}), ...(belongs ? { belongs } : {}), ...(forgot?.length ? { forgot } : {}), ...(talk ? { talk } : {}), ...(chat?.length ? { chat } : {}),
-        turns: turns.map(({ id: turnId, at, speaker, text: words, note, heard, by, before, undone }) => ({ id: turnId, at, speaker, text: words, note, ...(by ? { by } : {}), ...(before ? { before, undone } : {}), ...(heard ? { heard } : {}) })),
+        id, startedAt, title, named, ...(notes ? { notes, made } : {}), ...(belongs ? { belongs } : {}), ...(forgot?.length ? { forgot } : {}), ...(talk ? { talk } : {}), ...(chat?.length ? { chat: readChat(chat) } : {}),
+        turns: turns.map((turn) => ({ id: turn.id, at: turn.at, speaker: turn.speaker, text: turn.text, note: turn.note, ...(turn.by ? { by: turn.by, ...readAnswer(turn) } : {}), ...(turn.heard ? { heard: turn.heard } : {}) })),
       }));
       this.storage.setItem(SAVED, JSON.stringify({ version: 1, conversations }));
       this.failed = false;

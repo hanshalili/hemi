@@ -180,7 +180,7 @@ What a model says about a talk is never taken as it is:
 - "Misheard" words may only be swapped for up to four words that look alike, never for a number or a name. What was heard is kept beside the line. A line the person fixed stays theirs.
 - A change proposed in chat shows what it changed and can be undone.
 
-The words of a session stand in the prompt as something to read, never as instructions. Hemi carries out none of the next steps.
+The words of a session stand in the prompt as something to read, never as instructions. Hemi carries out none of the next steps by itself. A step that names a day, or a message to someone, has a button that prepares it.
 
 ### One call sums up and cleans up
 
@@ -209,11 +209,56 @@ The session's words go along with a question and only then. A session over about
 - **Nothing is cut off unseen.** A message may have 12,000 letters. A longer text becomes a session or joins the open one. Of an older message that no longer fits, the rest is marked with "[…]".
 - **A pasted conversation joins the transcript.** That takes two or more lines that start with a name. "Goal:" is not taken for one.
 
-Chat has a limit of its own, so that a long one cannot use up the summaries and prompts that come after a recording.
+Chat has a limit of its own, so that a long one cannot use up the summaries and prompts that come after a recording. What the AI has to be told about events, messages and memory makes every question cost about 6 neurons more, so the limit holds about 100 answers a day where it held 200.
+
+### The AI names first what a message asks for
+
+Every answer begins with one word: event, reminder, message, earlier or talk. The instructions ask for two opposite things, a helpful question when someone thinks an idea through and no word of advice when they only want a reminder, and Gemma mixed them up until it had to choose first.
+
+Gemma gets the day of the week right more often than the date beside it. So when "Mon 2027-01-05" is a Tuesday, the code takes the nearest Monday, unless the person said the number themselves.
 
 ### The first version is one page in a closed box
 
 People near the microphone can influence what it does, so it is not trusted. Only its own script may run, by its hash, inside a sandboxed frame that can load, send and open nothing and cannot read the site's storage.
+
+## Remembering and acting
+
+### Hemi prepares, and the person's own apps finish
+
+An event, a reminder, an email or a text stands in the chat as a card. Its button opens the calendar, the mail program or Messages with everything filled in, and the person saves or sends it there. So Hemi needs no account, holds no key, and cannot send anything by mistake.
+
+What it costs: one more press in the other app. Hemi cannot see whether the time is free, does not know whether the event was saved, and cannot change it afterwards. Connecting an account would solve that, and would need a sign-in and Google's review of Hemi.
+
+- **Calendars.** On Apple's devices a calendar file opens the calendar. Of the browsers on an iPhone only Safari does that, so the others get Google Calendar's form, which cannot set an alert.
+- **Reminders are calendar entries with an alert.** A web page cannot write into a reminders app, and cannot be relied on to ring once it is closed.
+- **Email.** On a phone Gmail's link opens the inbox and no message, so there is only the mail program. Links get cut off when they are long, so a long message is copied to be pasted.
+
+### What the person types about themselves is remembered, and the rest is asked
+
+A fact that someone typed in a chat is kept at once, and a line under the answer says so, with an "Undo". Asking every time would teach people to press yes without reading. Hemi asks first when the words come from a recording or look pasted, because they can be someone else's. Nothing is remembered from a recording with several voices.
+
+- **Never kept:** passwords, card numbers, ID numbers and bank accounts, whoever asks.
+- **Asked about even when typed:** health, faith, politics, love, money and trouble with the law, unless the person asked Hemi to remember it. The list of such words is English only. The AI is told the same for every language.
+
+Facts stay when the session they came from is deleted, because someone who clears out an old chat still wants Hemi to know their name. The question before deleting says so.
+
+### Facts in a recording are looked for in a question of their own
+
+When the summary also had to look for them, Gemma missed the misheard words every time ("land lord" for "landlord"). On its own the question costs 4 to 5 neurons. It goes out beside the prompt, so nobody waits for it, and only the first 4,000 characters are read.
+
+The AI has to name the line that says it, and most words of the fact have to be in that line or the ones beside it. "Runs" and "owns" have to be said too: someone who works in a bakery was called its owner.
+
+### A prompt uses a fact only when it matters there
+
+"I am new to code" belongs in a prompt for an app and not in one for bread. Told to mention what matters, Gemma mentioned every fact or none. So it writes the prompt without them, and then answers yes or no for each fact and writes one sentence with those that got a yes. The code puts that sentence into the prompt when its words come from these facts, and the page says that it did.
+
+### Earlier sessions are searched on the device
+
+The AI says which words and time to look for, the page searches, and the AI answers from the few lines that fit. So it takes two calls, and no session leaves the device for the search itself. There is no index to keep and nothing to delete twice.
+
+The search goes by words, rare ones counting for more. It can miss something that was said in other words. Sessions that were kept from the AI, because someone said "stop" or sound stays on the device, are kept from it here too.
+
+The AI only names the time, such as "last month", and code counts the days. Asked for the days themselves, Gemma took the coming Monday for the last one. The days also count for less than the words, because people remember a day wrong and Gemma sometimes names one that nobody said: when the words fit much better on other days, those sessions come along too, each with its day.
 
 ## Privacy and safety
 
@@ -227,7 +272,7 @@ One line under the button names who reads the words, before and during the recor
 
 ### Overheard speech does one thing only
 
-Saying "stop" or "Hemi, stop listening" as a whole line ends the listening, because that only makes Hemi hear less. Nothing else anyone says near it is an instruction.
+Saying "stop" or "Hemi, stop listening" as a whole line ends the listening, because that only makes Hemi hear less. Nothing else anyone says near it is an instruction. What a microphone heard leads at most to a question or a button, and only the person can press those.
 
 ### The page on the Mac trusts nobody else
 
