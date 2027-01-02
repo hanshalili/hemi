@@ -121,6 +121,18 @@ test("the calendar that works on this device comes first, and the one used last 
   assert.doesNotMatch(calendarsFor(deviceOf(WINDOWS))[1].label, /Apple/);
 });
 
+test("once it is open, the person is told what is left to do, and never that it is done", () => {
+  const after = (who, id, kind) => calendarsFor(deviceOf(who), id, kind)[0].after;
+  assert.equal(after(IPHONE, "file"), "Press Add there to finish.");
+  for (const who of [MAC, WINDOWS, ANDROID]) assert.equal(after(who, "file"), "Open the file to finish.");
+  assert.equal(after(IPHONE, "google"), "Press Save there to finish.");
+  // Its link cannot say when to remind.
+  assert.equal(after(WINDOWS, "google", "reminder"), "Press Save there to finish. Google reminds you as it does for your other events.");
+  const send = (card, who) => messageLinks(card, deviceOf(who))[0].after;
+  assert.equal(send(message(), IPHONE), "Press Send there when it is right.");
+  assert.equal(send(message({ text: "word ".repeat(500) }), IPHONE), "It is too long to fill in by itself. It is copied, so paste it there.");
+});
+
 test("a message opens in the person's own app with the words in it, where there is one", () => {
   const links = (card, who) => Object.fromEntries(messageLinks(card, deviceOf(who)).map(({ id, href, filled }) => [id, { href, filled }]));
   const mail = links(message(), IPHONE);

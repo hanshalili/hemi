@@ -114,10 +114,11 @@ const FAILED = "Hemi did not answer. Try again in a moment.";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
-// Answers { say, lines, change, undo, make, by, cards, remember, forget, sources }, or { problem } with
-// words to show the person. `lines` are the ids of the turns the answer rests on, `undo` says that the
-// last change is to be put back, `cards` is what Hemi prepared, `remember` and `forget` what it proposes
-// about the person, and `sources` the lines in other sessions that an answer came from.
+// Answers { say, lines, change, undo, make, by, cards, remember, forget, knew, sources, searched }, or
+// { problem } with words to show the person. `lines` are the ids of the turns the answer rests on, `undo`
+// says that the last change is to be put back, `cards` is what Hemi prepared, `remember` and `forget` what
+// it proposes about the person, out of the `knew` facts it was shown, and `sources` the lines in other
+// sessions that an answer came from, when it `searched` those.
 //
 // `tools` is as in toAsk, and `looking` in it is called when Hemi goes through the other sessions.
 export async function askHemi(conversation, tellTime, background = null, ask = fetch, now = new Date(), tools = null) {
@@ -150,7 +151,8 @@ export async function askHemi(conversation, tellTime, background = null, ask = f
       change: got.change ?? null, undo: got.undo === true, make: got.make === true, by: got.by,
       cards: list(got.cards).map(readCard).filter(Boolean),
       remember: list(got.remember).filter((one) => typeof one === "string"),
-      forget: list(got.forget).map((at) => facts[at]).filter(Boolean),
+      forget: list(got.forget).map((at) => facts[at]).filter(Boolean), knew: facts.length,
+      searched: found !== null,
       sources: list(got.sources).map((at) => found?.[at]).filter(Boolean).map((one) => ({ session: one.id, line: sourceOf(one, got.say) })),
     };
   } catch {

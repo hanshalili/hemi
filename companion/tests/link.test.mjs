@@ -60,3 +60,11 @@ test("the words afterwards say what to do when the box is not right", () => {
 test("half an emoji does not break the link", () => {
   assert.equal(linkWith(named("claude"), "cut \ud83d").filled, true);
 });
+
+test("the calendar and the mail used last are remembered, and nothing else that stands there", () => {
+  const kept = (value) => { const { calendar, mail } = readChoices({ getItem: () => JSON.stringify(value) }); return [calendar, mail]; };
+  assert.deepEqual(kept({}), ["", ""]);
+  assert.deepEqual(kept({ calendar: "google", mail: "gmail" }), ["google", "gmail"]);
+  assert.deepEqual(kept({ calendar: "file", mail: "mail" }), ["file", "mail"]);
+  assert.deepEqual(kept({ calendar: "<b>", mail: 7 }), ["", ""]);
+});

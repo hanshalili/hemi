@@ -18,6 +18,10 @@ const dayOf = (moment) => {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 };
 
+// Whether a session may be looked through: only when Hemi's AI has read it before. What was kept from
+// the AI, because someone said stop or the sound stays on the device, stays kept from it here too.
+export const canLookIn = ({ talk, notes, chat = [] }) => Boolean(talk || notes || chat.length);
+
 // Everything in a session that can hold the answer, in the order in which someone would read it.
 // Only what was said or typed has an `id`, because only that can be shown in its place.
 function piecesOf({ notes, turns, chat = [], talk }) {

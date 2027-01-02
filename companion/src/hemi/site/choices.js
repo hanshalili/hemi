@@ -71,6 +71,9 @@ export function openedWith(partner, filled) {
 const KEY = "hemi.choices";
 const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", told: false };
 const known = (list, id, otherwise) => (list.some((one) => one.id === id) ? id : otherwise);
+// The ways in which tools.js can open an event and an email.
+const CALENDARS = [{ id: "file" }, { id: "google" }];
+const MAILS = [{ id: "mail" }, { id: "gmail" }];
 
 // The choices are settings, never words anyone said, so they may stay on the device.
 export function readChoices(storage) {
@@ -86,6 +89,8 @@ export function readChoices(storage) {
     mode: known(MODES, kept.mode, FIRST.mode),
     partner: known(PARTNERS, kept.partner, FIRST.partner),
     used: known(PARTNERS, kept.used ?? kept.partner, FIRST.partner),
+    calendar: known(CALENDARS, kept.calendar, ""),
+    mail: known(MAILS, kept.mail, ""),
   };
 }
 

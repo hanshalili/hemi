@@ -391,7 +391,8 @@ test("an answer hands over its cards as data, and which facts it means", async (
   assert.deepEqual(got.cards, [EVENT]);
   assert.deepEqual(got.remember, ["Lives in Lyon"]);
   assert.deepEqual(got.forget.map(({ id }) => id), ["f0"]);
-  assert.deepEqual(got.sources, []);
+  assert.equal(got.knew, 2, "how many facts Hemi was shown");
+  assert.deepEqual([got.sources, got.searched], [[], false]);
 });
 
 test("asked about another session, the page looks for it here and asks once more with what it found", async () => {
@@ -406,7 +407,7 @@ test("asked about another session, the page looks for it here and asks once more
   assert.equal(sent[1].found[0].day, "2026-12-20");
   assert.ok(sent[1].found[0].lines.every((line) => Object.keys(line).join() === "who,text"));
   assert.equal(got.say, "40 dollars.");
-  assert.deepEqual(got.sources, [{ session: "s", line: "t2" }]);
+  assert.deepEqual([got.sources, got.searched], [[{ session: "s", line: "t2" }], true]);
   // A server that asks a second time gets no third question.
   const again = answers({ say: "", search: { words: "paint", from: "", to: "" } }, { say: "", search: { words: "more", from: "", to: "" } });
   assert.match((await askHemi(typedChat(["What?"]), String, null, again.ask, noon, { memory: knowing(), sessions: [hall] })).problem, /did not answer/);

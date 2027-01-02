@@ -2,7 +2,7 @@
 // about the paint?". Run by tests/test_look_back.py, or with `node --test`.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lookBack, sourceOf } from "../src/hemi/site/look-back.js";
+import { canLookIn, lookBack, sourceOf } from "../src/hemi/site/look-back.js";
 
 process.env.TZ = "America/Los_Angeles";
 let count = 0;
@@ -33,6 +33,13 @@ test("a day is the day where the person is", () => {
   assert.deepEqual(titles(look({ from: "2026-12-28", to: "2026-12-31" })), []);
   assert.deepEqual(titles(look({ from: "2026-12-01" })), ["Quiz night", "Hall"], "the newest first");
   assert.deepEqual(titles(look({ words: "roof", from: "2026-12-01", to: "2026-12-31" })), ["Quiz night", "Hall"], "no such word in those days, so the days count");
+});
+
+test("only what an AI has read before is looked through, so a search sends no words that were kept from it", () => {
+  assert.equal(canLookIn(HALL), true, "it was summed up");
+  assert.equal(canLookIn(SHED), false, "someone said stop, or the sound stayed on the device");
+  assert.equal(canLookIn({ ...SHED, chat: [{ id: "c", by: "you", text: "Which roofer?" }] }), true, "its words went along with a question");
+  assert.equal(canLookIn({ ...SHED, talk: true }), true, "typed to Hemi");
 });
 
 test("what stands nowhere is not found, and a question without words or days finds nothing", () => {

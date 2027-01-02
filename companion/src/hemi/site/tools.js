@@ -176,30 +176,32 @@ export function deviceOf({ userAgent = "", platform = "", maxTouchPoints = 0 } =
   return { apple: phone || mac, phone: phone || android, android, files: !phone || (/Safari\//.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo/.test(userAgent)) };
 }
 
-// What works here, the one used last before the others.
+// What works here, the one used last before the others. `after` is what is left for the person to do
+// once it is open.
 const inOrder = (all, used) => [...all].sort((a, b) => Number(b.id === used) - Number(a.id === used));
-export function calendarsFor(device, used = "") {
-  const google = { id: "google", label: "Add to Google Calendar", short: "Google Calendar" };
-  const file = device.apple ? { id: "file", label: "Add to Apple Calendar", short: "Apple Calendar" } : { id: "file", label: "Save a calendar file", short: "Calendar file" };
+export function calendarsFor(device, used = "", kind = "event") {
+  const google = { id: "google", label: "Add to Google Calendar", short: "Google Calendar", after: `Press Save there to finish.${kind === "reminder" ? " Google reminds you as it does for your other events." : ""}` };
+  const names = device.apple ? { label: "Add to Apple Calendar", short: "Apple Calendar" } : { label: "Save a calendar file", short: "Calendar file" };
+  const file = { id: "file", ...names, after: device.apple && device.phone ? "Press Add there to finish." : "Open the file to finish." };
   return inOrder(!device.files ? [google] : device.apple ? [file, google] : [google, file], used);
 }
 
 // A mail program may cut off a longer link (2,000 letters are common). Google's page takes more.
 const LONGEST = { mail: 1900, gmail: 8000, messages: 1900 };
 const encoded = (text) => encodeURIComponent((text.toWellFormed?.() ?? text).replace(/\r?\n/g, "\r\n"));
-// The apps that can open the message with its words in the box: [{ id, label, href, filled }].
-// `filled` is false when it was too long for that.
+// The apps that can open the message with its words in the box: [{ id, label, href, filled, after }].
+// `filled` is false when it was too long for that, and the person pastes it.
 export function messageLinks(card, device, used = "") {
   const pack = (id, label, start, body) => {
-    const whole = start + body;
-    return whole.length <= LONGEST[id] ? { id, label, href: whole, filled: true } : { id, label, href: start, filled: false };
+    const filled = start.length + body.length <= LONGEST[id];
+    return { id, label, href: filled ? start + body : start, filled, after: filled ? "Press Send there when it is right." : "It is too long to fill in by itself. It is copied, so paste it there." };
   };
   if (card.way === "text") {
     if (!device.apple && !device.android) return [];
     // An iPhone wants the words after "&", and Android after "?".
     return [pack("messages", "Open in Messages", `sms:${card.address}`, `${device.android ? "?" : "&"}body=${encoded(card.text)}`)];
   }
-  const mail = pack("mail", device.apple ? "Open in Mail" : "Open in your mail app", `mailto:${card.address}?subject=${encoded(card.subject)}`, `&body=${encoded(card.text)}`);
+  const mail = pack("mail", device.apple ? "Open in Mail" : "Open in mail app", `mailto:${card.address}?subject=${encoded(card.subject)}`, `&body=${encoded(card.text)}`);
   // On a phone this link opens Gmail's inbox and no message.
   if (device.phone) return [mail];
   const fields = new URLSearchParams({ to: card.address, su: card.subject, tf: "cm" });
