@@ -456,6 +456,14 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             part,
         )
         expect(page.locator(".concept-mark > span")).to_be_in_viewport(ratio=1)
+    # However narrow the phone, it stands beside the links and never over them.
+    for width in (320, 360, 375, 393):
+        page.set_viewport_size({"width": width, "height": 700})
+        mark = page.locator(".concept-mark > span").bounding_box()
+        links = page.locator(".topbar-links").bounding_box()
+        assert mark and links and mark["x"] + mark["width"] < links["x"], (width, mark, links)
+    if before:
+        page.set_viewport_size(before)
     page.evaluate("scrollTo(0, 0)")
     # The pinned sections go through their steps while the page scrolls under them, and the
     # link to the app lights up while no other button is in sight.
