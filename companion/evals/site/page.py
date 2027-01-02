@@ -1707,6 +1707,15 @@ def check_feel(page: Page, address: str) -> None:
           .filter((name) => name !== "opacity")"""
     )
     assert not moves, moves
+    # Home's moving sections are plain lists then. Each picture stands above its list on a phone
+    # and never covers the words.
+    page.goto(address + "index.html")
+    for name in ("features", "inside"):
+        page.locator(f"#{name} .step >> nth=3").scroll_into_view_if_needed()
+        picture = page.locator(f"#{name} .film").bounding_box()
+        words = page.locator(f"#{name} .steps").bounding_box()
+        assert picture and words, name
+        assert picture["y"] + picture["height"] <= words["y"], (name, picture, words)
 
 
 def main() -> None:
