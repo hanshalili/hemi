@@ -462,6 +462,11 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         mark = page.locator(".concept-mark > span").bounding_box()
         links = page.locator(".topbar-links").bounding_box()
         assert mark and links and mark["x"] + mark["width"] < links["x"], (width, mark, links)
+    # On a phone the last two buttons stand one above the other, centered like their title.
+    page.set_viewport_size({"width": 393, "height": 852})
+    for part in ("h2", ".cta >> nth=0", ".cta >> nth=1"):
+        box = page.locator(f"#start {part}").bounding_box()
+        assert box is not None and abs(box["x"] + box["width"] / 2 - 393 / 2) < 1, (part, box)
     if before:
         page.set_viewport_size(before)
     page.evaluate("scrollTo(0, 0)")

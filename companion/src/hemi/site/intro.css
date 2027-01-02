@@ -282,6 +282,8 @@ html:has(.intro) { height: auto; scroll-behavior: smooth; scroll-padding-top: va
 .last h2 { font-size: clamp(3rem, 11vw, 9rem); }
 /* Fills the screen, so the mark that says "Concept" is gone by the end of the page. */
 .last { min-height: 100svh; justify-content: center; align-items: center; text-align: center; gap: 1.5rem; border-bottom: 0; }
+/* On a phone the two buttons stand one above the other, centered like the title. */
+.last .ctas { justify-content: center; }
 
 /* Beside a plain list the picture stays in sight. On a phone it is above the list and would cover it. */
 @media (min-width: 761px) { .scrolly:not(.is-live) .scrolly-view { position: sticky; top: 6rem; align-self: start; } }
