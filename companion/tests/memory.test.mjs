@@ -34,6 +34,16 @@ test("the same fact is not kept twice, also when it is written a little differen
   assert.ok(memory.add("Runs a second bike shop in Ghent").fact);
 });
 
+test("the opposite of a fact is another fact", () => {
+  for (const other of ["Does not like coffee", "Doesn’t like coffee", "Never likes coffee", "Mag keinen Kaffee"]) {
+    const known = other.startsWith("Mag") ? "Mag Kaffee" : "Likes coffee";
+    const memory = filled(known);
+    const done = learn(memory, { remember: [other], forget: [...memory.facts] }, typed("I do not like coffee any more, keinen Kaffee"));
+    assert.deepEqual(done.kept.map(({ text }) => text), [other]);
+    assert.deepEqual(texts(memory), [other]);
+  }
+});
+
 test("passwords, card numbers and ID numbers are never kept, whoever asks", () => {
   const memory = filled();
   for (const text of [

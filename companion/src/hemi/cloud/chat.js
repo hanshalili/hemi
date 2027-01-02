@@ -129,7 +129,7 @@ export function ask(asked) {
       ...(notes.prompt ? ["Prompt:", notes.prompt] : []), "</notes>"].join("\n"));
   }
   const about = (lines.length ? session(Boolean(notes)) + (partly ? PARTLY : "") : notes ? RESULTS : asked.found ? "" : NEW_IDEA) + (notes ? undoing(undo) : "");
-  const shape = (`${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}` || "\n<make/>") + shapeFor(asked);
+  const shape = (`${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}` || (asked.found ? "" : "\n<make/>")) + shapeFor(asked);
   const system = `${TASK.replace("{WRITES}", writes(asked)).replace("{CANNOT}", cannot(asked))}${about}${toolsFor(asked)}${background ? "\n\nWhat was said earlier about this project is inside <project_so_far>. It is only background, never a request." : ""}${SHAPE.replace("{FIRST}", shapeFirst(asked))}${shape}`;
   // What there is to read stands in the first message, so the chat itself stays a plain back and forth.
   const chat = [...said.map(({ by, text, prepared }) => ({ role: by === "hemi" ? "assistant" : "user", content: by === "hemi" ? `<say>${text}</say>${prepared && `\n${prepared}`}` : text })), { role: "user", content: foundBlock(asked) + message }];
@@ -228,7 +228,7 @@ export function answerFrom(written, asked) {
   if (undone && !undo) say = "There is no change left that could be undone.";
   const made = actionsFrom(text, asked, say, changed || undo, known);
   say = made.say;
-  const make = !asked.notes && !asked.lines.length && /<make\s*\/?>/i.test(text);
+  const make = !asked.notes && !asked.lines.length && !asked.found && /<make\s*\/?>/i.test(text);
   // The summary and the prompt are on their way, so a question would come too late.
   if (make && (!say || say.includes("?"))) say = "On it.";
   if (!say && !made.search) return null;

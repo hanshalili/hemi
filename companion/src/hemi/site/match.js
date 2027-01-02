@@ -2,7 +2,7 @@
 // device and needs no AI. Used for the lines of a long session, for what Hemi knows about the
 // person, and for looking through earlier sessions.
 
-const SMALL = new Set("a an and are as at be but by can could did do does for from had has have hemi how i if in is it its me my not of on or our said say says she so that the their them then there they this to us was we were what when where which who why will with would you your".split(" "));
+const SMALL = new Set("a an and are as at be but by can could did do does for from had has have hemi how i if in is it its me my of on or our said say says she so that the their them then there they this to us was we were what when where which who why will with would you your".split(" "));
 // Chinese, Japanese, Thai and Korean do not put a space between all their words.
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Hangul}]/u;
 const pairs = (word) => (word.length < 3 ? [word] : Array.from({ length: word.length - 1 }, (_, at) => word.slice(at, at + 2)));

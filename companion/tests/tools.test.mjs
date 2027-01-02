@@ -194,6 +194,8 @@ test("with memory switched off the AI can keep nothing, and says so", () => {
 test("earlier sessions are looked through only when there are any, and only once", () => {
   assert.doesNotMatch(system(), /<search/);
   assert.match(system({ others: 3 }), /<search/);
+  // The plain form has no days, or a small model fills some in that nobody named.
+  assert.match(system({ others: 3 }), /Write only <search words="\.\.\."\/>/);
   const got = answer('<for>earlier</for><say>Let me look.</say><search words="paint price" from="2026-12-01" to="Thu 2026-12-31"/>', { others: 3 });
   assert.deepEqual(got.search, { words: "paint price", from: "2026-12-01", to: "2026-12-31" });
   assert.deepEqual(answer('<search words="paint" from="" to="">', { others: 3 }).search, { words: "paint", from: "", to: "" });
@@ -209,6 +211,9 @@ test("earlier sessions are looked through only when there are any, and only once
   assert.deepEqual(told.sources, [0]);
   assert.equal(told.search, undefined);
   assert.match(ask(asked({ others: 3, found: [] }))[0].content, /nothing was found/i);
+  // An answer from an old session is no reason to write a summary of this chat.
+  assert.doesNotMatch(messages[0].content, /<make/);
+  assert.equal(answer("<say>40 dollars.</say><make/><sources>1</sources>", { others: 3, found }).make, false);
 });
 
 test("a tag inside the spoken words, or left open, is never shown to the person", () => {

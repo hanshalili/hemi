@@ -63,11 +63,12 @@ function best(pieces, scores, words, room) {
 
 // The sessions that fit, the best first: [{ id, title, day, lines: [{ who, text, id }] }]. `wanted`
 // is what the AI asked for, { words, from, to }, with days such as "2026-12-31", and any may be "".
-// When no session of those days has the words, the days count: the words may have been others.
+// The AI gets a day wrong now and then, and someone can have used other words than it looks for. So
+// when the words fit much better on other days, those sessions come first and the named days after.
 export function lookBack(sessions, { words, from, to }) {
   if (!words && !from && !to) return [];
   const days = sessions.map((session) => ({ session, day: dayOf(session.startedAt), pieces: piecesOf(session) }))
-    .filter(({ day, pieces }) => pieces.length && day >= from && (!to || day <= to))
+    .filter(({ pieces }) => pieces.length)
     .sort((a, b) => b.session.startedAt.localeCompare(a.session.startedAt));
   const scored = (texts) => bestFirst(texts, words).sort((a, b) => a.at - b.at).map(({ score }) => score);
   const all = scored(days.flatMap(({ pieces }) => pieces.map(({ who, text }) => `${who} ${text}`)));
@@ -78,13 +79,15 @@ export function lookBack(sessions, { words, from, to }) {
     const scores = all.slice(start, start += one.pieces.length);
     return { ...one, scores, score: whole[at] + Math.max(...scores) };
   });
-  const top = Math.max(0, ...ranked.map(({ score }) => score));
-  if (!top && !from && !to) return [];
-  const chosen = top ? ranked.filter(({ score }) => score >= top * CLOSE).sort((a, b) => b.score - a.score) : ranked;
+  const topOf = (some) => Math.max(0, ...some.map(({ score }) => score));
+  const fitting = (some) => some.filter(({ score }) => score && score >= topOf(some) * CLOSE).sort((a, b) => b.score - a.score);
+  const named = from || to ? ranked.filter(({ day }) => day >= from && (!to || day <= to)) : [];
+  const then = topOf(named) ? fitting(named) : named;
+  const chosen = named.length && topOf(named) >= topOf(ranked) * CLOSE ? then : [...fitting(ranked).filter((one) => !named.includes(one)), ...then];
   let left = ROOM;
   const found = [];
-  for (const { session, day, pieces, scores } of chosen.slice(0, SESSIONS)) {
-    const lines = best(pieces, scores, top ? words : "", Math.min(left, found.length ? OTHERS : FIRST));
+  for (const { session, day, pieces, scores, score } of chosen.slice(0, SESSIONS)) {
+    const lines = best(pieces, scores, score ? words : "", Math.min(left, found.length ? OTHERS : FIRST));
     if (!lines.length) continue;
     found.push({ id: session.id, title: session.title, day, lines });
     left -= lines.reduce((sum, { text }) => sum + text.length, 0);

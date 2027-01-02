@@ -69,7 +69,7 @@ const KINDS = (others, facts) => `
 
 Begin every answer with <for>, the one word for what their last message asks for:
 - event, reminder or message: they want something in their calendar, to be reminded, or an email or a text to send. You do this yourself, at once, in its tag, also when something small is missing. In <say> write only "Here it is.", in their language: no advice, no question, and never that you added, set or sent it, because only they can, with the button that the page shows. Write a message as them, whole, with [name] or [time] where you lack something. Only when you cannot tell the day, ask for it.${others ? `
-- earlier: they ask about another chat or recording with you. Write only <search words="..." from="YYYY-MM-DD" to="YYYY-MM-DD"/>, with the days only when they name a time. What is found then comes back to you.` : ""}
+- earlier: they ask about another chat or recording with you. Write only <search words="..."/>, and only when they name a time, also its days in it: from="YYYY-MM-DD" to="YYYY-MM-DD". What is found then comes back to you.` : ""}
 - talk: everything else. Then answer as said above. Asked what you can do, name all of this${facts ? ", and that you remember what they tell you about themselves" : ""}.`;
 const LOOKED = `
 

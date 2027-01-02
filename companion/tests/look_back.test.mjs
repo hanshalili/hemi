@@ -32,7 +32,18 @@ test("a day is the day where the person is", () => {
   assert.deepEqual(titles(look({ from: "2026-12-27", to: "2026-12-27" })), ["Quiz night"]);
   assert.deepEqual(titles(look({ from: "2026-12-28", to: "2026-12-31" })), []);
   assert.deepEqual(titles(look({ from: "2026-12-01" })), ["Quiz night", "Hall"], "the newest first");
-  assert.deepEqual(titles(look({ words: "roof", from: "2026-12-01", to: "2026-12-31" })), ["Quiz night", "Hall"], "no such word in those days, so the days count");
+  assert.deepEqual(titles(look({ words: "submarine", from: "2026-12-01", to: "2026-12-31" })), ["Quiz night", "Hall"], "no such word anywhere, so the days count");
+});
+
+test("a day that the AI got wrong hides no session that fits the words", () => {
+  // Gemma writes today's date now and then, when nobody named a day.
+  const today = session("Bike page", "2027-01-02T18:00:00.000Z", ["I want a page for repairs"]);
+  const all = [...ALL, today];
+  assert.deepEqual(titles(look({ words: "paint dollars Ben", from: "2027-01-02", to: "2027-01-02" }, all)), ["Hall", "Bike page"]);
+  assert.deepEqual(titles(look({ words: "roof", from: "2026-12-01", to: "2026-12-31" })), ["Shed", "Quiz night", "Hall"]);
+  // What fits in those days stays alone, also when other days have the words too.
+  const later = session("Hall again", "2026-12-29T18:00:00.000Z", ["Ben: The paint is fifty dollars now"]);
+  assert.deepEqual(titles(look({ words: "paint dollars Ben", from: "2026-12-29", to: "2026-12-29" }, [...all, later])), ["Hall again"]);
 });
 
 test("only what an AI has read before is looked through, so a search sends no words that were kept from it", () => {
