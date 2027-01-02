@@ -23,8 +23,8 @@ const ROUTES = { "/api/words": words, "/api/think": think, "/api/prompt": prompt
 // The one object that holds the day's counts. Cloudflare runs a single copy of it and lets
 // one request in at a time, so two visitors cannot both take the last of the allowance.
 export class Budget extends DurableObject {
-  spend(kind, neurons, visitor) { return spend(this.ctx.storage, Date.now(), kind, neurons, visitor); }
-  correct(kind, estimate, actual, visitor) { return correct(this.ctx.storage, Date.now(), kind, estimate, actual, visitor); }
+  spend(kind, neurons, visitor, refused) { return spend(this.ctx.storage, Date.now(), kind, neurons, visitor, refused); }
+  correct(kind, estimate, actual, visitor, payer) { return correct(this.ctx.storage, Date.now(), kind, estimate, actual, visitor, payer); }
   spendMoney(amount, kind) { return spendMoney(this.ctx.storage, Date.now(), amount, kind); }
   correctMoney(estimate, actual, kind) { return correctMoney(this.ctx.storage, Date.now(), estimate, actual, kind); }
   wrongCode(visitor) { return wrongCode(this.ctx.storage, Date.now(), visitor); }
@@ -40,8 +40,8 @@ export default {
     const visitor = await visitorOf(request);
     const counts = env.BUDGET.get(env.BUDGET.idFromName("day"));
     const budget = {
-      spend: (kind, neurons) => counts.spend(kind, neurons, visitor),
-      correct: (kind, estimate, actual) => counts.correct(kind, estimate, actual, visitor),
+      spend: (kind, neurons, refused) => counts.spend(kind, neurons, visitor, refused),
+      correct: (kind, estimate, actual, payer) => counts.correct(kind, estimate, actual, visitor, payer),
       spendMoney: (amount, kind) => counts.spendMoney(amount, kind),
       correctMoney: (estimate, actual, kind) => counts.correctMoney(estimate, actual, kind),
       wrongCode: () => counts.wrongCode(visitor),

@@ -4,7 +4,7 @@
 // microphone, and never sends any with "Keep sound on this device" on. The sound is held in
 // memory for the one call and then gone: nothing here writes it, or the words, to a log, a file
 // or a database. Cloudflare lists this model as keeping no data.
-import { allowanceGone } from "./budget.js";
+import { paid } from "./pay.js";
 
 const MODEL = "@cf/openai/whisper-large-v3-turbo";
 // Cloudflare's price for the model. https://developers.cloudflare.com/workers-ai/platform/pricing/
@@ -50,17 +50,13 @@ export async function words(request, env, budget) {
   if (sound.length < RATE / 2 || sound.length % 2) return answer({ problem: "not-sound" }, 400);
 
   const neurons = (sound.length / 2 / RATE / 60) * NEURONS_PER_MINUTE;
-  if (!(await budget.spend(kind, neurons))) {
-    return answer({ problem: "used-up", text: "The free cloud allowance is used up for today." }, 429);
-  }
-  try {
-    const heard = await env.AI.run(MODEL, { audio: base64(wav(sound)), language });
-    return answer({ text: String(heard.text ?? "").trim() });
-  } catch (error) {
-    // The message may name the model or the account, never the sound or the words.
-    console.error("words failed:", String(error?.message ?? error).slice(0, 200));
-    await budget.correct(kind, neurons, 0);
-    if (allowanceGone(error)) return answer({ problem: "used-up", text: "The free cloud allowance is used up for today." }, 429);
-    return answer({ problem: "failed" }, 502);
-  }
+  let audio;
+  const { result: text, problem, status } = await paid(budget, kind, neurons, async (options) => {
+    // Packed once, also when the call is made twice: it is most of what the server has to do here.
+    audio ??= base64(wav(sound));
+    const heard = await env.AI.run(MODEL, { audio, language }, options);
+    return String(heard.text ?? "").trim();
+  });
+  if (!problem) return answer({ text });
+  return answer(problem === "used-up" ? { problem, text: "The free cloud allowance is used up for today." } : { problem }, status);
 }

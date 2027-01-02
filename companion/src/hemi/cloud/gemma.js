@@ -17,14 +17,14 @@ export function worstCase(messages, maxOut) {
 }
 
 // Asks the model and answers { text, neurons }: what it wrote and what the call really cost,
-// or neurons null when Cloudflare did not say. Throws when the call fails.
-export async function gemma(env, messages, maxOut) {
+// or neurons null when Cloudflare did not say. `options` say who pays (pay.js). Throws when the call fails.
+export async function gemma(env, messages, maxOut, options) {
   const result = await env.AI.run(MODEL, {
     messages,
     max_tokens: maxOut,
     temperature: 0.3,
     chat_template_kwargs: { enable_thinking: false },
-  });
+  }, options);
   const used = result?.usage?.neurons;
   return {
     text: String(result?.choices?.[0]?.message?.content ?? result?.response ?? "").trim(),

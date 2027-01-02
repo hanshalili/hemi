@@ -158,11 +158,15 @@ pyannote's segmentation model missed many changes of speaker in a group and took
 
 ### The server cannot run up a bill
 
-Every call is charged to one counter before a model is asked, and refused at a limit a little under what Cloudflare gives for free (`cloud/budget.js`). Only Hemi's own pages are answered, but a program can fake that, so the limits are the real protection. They must stay: on a paid Cloudflare plan the same calls would be billed.
+Every call is charged to one counter before a model is asked, and refused at a limit (`cloud/budget.js`). Only Hemi's own pages are answered, but a program can fake that, so the limits are the real protection. They must stay: on a paid Cloudflare plan the same calls would be billed.
+
+The free part stops a little under what Cloudflare gives for free. That holds about 16 sessions of five minutes a day for everyone together, too few for a first group of testers. So credit bought in advance pays for a little more: up to 27.5 cents a day and $3.99 in all, however many people or scripts ask. Credit runs out, while a paid plan bills whatever was used. For that to hold, automatic top-up has to stay off.
+
+The credit's part of a day is divided like the free one. With the credit turned off or empty, the free day is therefore what it always was, and writing cannot use up the free words.
 
 One visitor's finished words, live words and writing are counted apart. Under one shared limit, the words of a recording of about 45 minutes would have used all of it, and nothing would have been left for the summary.
 
-Cloudflare sometimes calls the allowance gone before this counter does. It seems to count the last 24 hours and not the day in UTC that its documentation names. Hemi passes that on as "used up".
+Cloudflare sometimes calls the allowance gone before this counter does. It seems to count the last 24 hours and not the day in UTC that its documentation names. The credit then pays for the next hour, before the free allowance is tried again. Without credit, Hemi passes it on as "used up".
 
 ### Gemma writes for everyone, Claude for the owner
 
@@ -209,7 +213,7 @@ The session's words go along with a question and only then. A session over about
 - **Nothing is cut off unseen.** A message may have 12,000 letters. A longer text becomes a session or joins the open one. Of an older message that no longer fits, the rest is marked with "[…]".
 - **A pasted conversation joins the transcript.** That takes two or more lines that start with a name. "Goal:" is not taken for one.
 
-Chat has a limit of its own, so that a long one cannot use up the summaries and prompts that come after a recording. What the AI has to be told about events, messages and memory makes every question cost about 6 neurons more, so the limit holds about 100 answers a day where it held 200.
+Chat has a limit of its own, so that a long one cannot use up the summaries and prompts that come after a recording. What the AI has to be told about events, messages and memory makes every question cost about 6 neurons more, so the free part holds about 100 answers a day for everyone together where it held 200. Credit pays for about 280 more.
 
 ### The AI names first what a message asks for
 

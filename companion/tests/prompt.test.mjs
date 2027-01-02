@@ -3,22 +3,23 @@
 // Cloudflare is needed: the store and the model are pretend ones.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
+import { CREDIT_CAP, DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
 import { MODEL, worstCase } from "../src/hemi/cloud/gemma.js";
 import { KINDS } from "../src/hemi/cloud/kinds.js";
 import { ask, linesOf, personOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
 import { Library, alone, handOff, mayForget, nobodyElse, summary } from "../src/hemi/site/library.js";
 import { startsAgain, tidied, tidy } from "../src/hemi/site/tidy.js";
 
+// Nothing is left of the credit here, so that only the free part of the day counts. credit.test.mjs checks the rest.
 function store() {
-  const kept = new Map();
+  const kept = new Map([["credit", CREDIT_CAP]]);
   return { kept, get: async (key) => structuredClone(kept.get(key)), put: async (key, value) => void kept.set(key, structuredClone(value)), deleteAll: async () => kept.clear() };
 }
 const NOON = Date.parse("2026-12-30T12:00:00Z");
 const post = (body) => new Request("https://hemi.computer/api/prompt", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
 const SAID = { turns: [{ who: "", text: "I want a page that tracks whose turn it is to bring snacks" }, { who: "", text: "no wait, make it an app" }] };
 
-function pretend({ allow = true, text = "I want an app that tracks snack turns.", fail = false, neurons = 12 } = {}) {
+function pretend({ allow = "free", text = "I want an app that tracks snack turns.", fail = false, neurons = 12 } = {}) {
   const calls = [];
   const charges = [];
   const env = { AI: { run: async (model, options) => {
@@ -35,13 +36,13 @@ function pretend({ allow = true, text = "I want an app that tracks snack turns."
 
 test("thinking and writing share one cap, and the transcript keeps the rest of the day", async () => {
   const counts = store();
-  assert.equal(await spend(counts, NOON, "think-live", 1000, "a"), true);
-  for (const visitor of ["b", "c"]) assert.equal(await spend(counts, NOON, "prompt", (THINK_CAP - 1000) / 2, visitor), true);
+  assert.equal(await spend(counts, NOON, "think-live", 1000, "a"), "free");
+  for (const visitor of ["b", "c"]) assert.equal(await spend(counts, NOON, "prompt", (THINK_CAP - 1000) / 2, visitor), "free");
   assert.equal(await spend(counts, NOON, "prompt", 1, "d"), false);
   assert.equal(await spend(counts, NOON, "think-plan", 1, "d"), false);
   // With both full, the words can still spend all of what is left: 6,000.
   assert.equal(DAY_CAP - THINK_CAP, 6000);
-  for (const visitor of ["d", "e"]) assert.equal(await spend(counts, NOON, "words", 3000, visitor), true);
+  for (const visitor of ["d", "e"]) assert.equal(await spend(counts, NOON, "words", 3000, visitor), "free");
   assert.equal(await spend(counts, NOON, "words", 1, "f"), false);
   const now = await used(counts, NOON);
   assert.deepEqual([now.words, now.think, now.write], [6000, 1000, THINK_CAP - 1000]);
@@ -52,7 +53,7 @@ test("counts kept before writing existed still add up", async () => {
   await counts.put("day", "2026-12-30");
   await counts.put("spent", { words: DAY_CAP - 10, think: 0 });
   assert.equal(await spend(counts, NOON, "prompt", 11, "a"), false);
-  assert.equal(await spend(counts, NOON, "prompt", 10, "a"), true);
+  assert.equal(await spend(counts, NOON, "prompt", 10, "a"), "free");
 });
 
 test("the prompt route charges first, asks Gemma with thinking off, and corrects the charge", async () => {

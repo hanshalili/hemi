@@ -279,7 +279,7 @@ test("someone in a recording who asks for something gets no memory and no addres
 
 test("the route hands the cards to the page, and leaves out what there is none of", async () => {
   const env = { AI: { run: async () => ({ choices: [{ message: { content: '<for>event</for><say>Here it is.</say><event what="Call with Ana" day="Tue 2027-01-05" time="15:00"/>' } }], usage: { neurons: 9 } }) } };
-  const budget = { spend: async () => true, correct: async () => {} };
+  const budget = { spend: async () => "free", correct: async () => {} };
   const post = (body) => new Request("https://hemi.computer/api/chat", { method: "POST", body: JSON.stringify(body) });
   const got = await (await chat(post({ message: "Call Ana on Tuesday at 3", now: NOW, facts: [] }), env, budget)).json();
   assert.deepEqual(Object.keys(got).sort(), ["by", "cards", "change", "lines", "make", "say", "undo"]);

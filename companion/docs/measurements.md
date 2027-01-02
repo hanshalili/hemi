@@ -131,7 +131,7 @@ Cloudflare counts AI work in neurons and gives 10,000 a day for free.
 
 The two chats about a session were measured at 10 to 17 and 63 before Hemi had tools. What they cost now is worked out from the instructions, which are 2,600 letters longer.
 
-Sound is written down twice, so a session of five minutes with a first version costs about 560. Hemi's limit of 9,000 a day holds about 16 of those for everyone together.
+Sound is written down twice, so a session of five minutes with a first version costs about 560. Hemi's limit of 9,000 a day holds about 16 of those for everyone together. The 25,000 more that credit may pay for make it about 60. Paid from credit, one such session costs about 0.6 cents. The price is $0.011 per 1,000 neurons. Checked on 2027-01-02: one second of sound and one short question took 2.1 neurons, and $0.000023 from the balance.
 
 For the owner, with Claude Opus 5.6 ($4 in and $20 out per million tokens, checked 2026-12-31), worked out from the price and not yet measured: about 4 cents for the summary of a ten-minute talk, 1 to 4 cents for a chat answer, and 15 to 25 cents for a session with a first version.
 

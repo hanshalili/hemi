@@ -15,7 +15,7 @@ const WROTE = {
   project: { name: "Ticket page", goal: "A page that sells tickets to the event." },
 };
 const post = (body) => new Request("https://hemi.computer/api/sum", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
-function pretend({ allow = true, text = JSON.stringify(WROTE), fail = false } = {}) {
+function pretend({ allow = "free", text = JSON.stringify(WROTE), fail = false } = {}) {
   const calls = [];
   const charges = [];
   return {
@@ -41,7 +41,7 @@ test("a summary is charged first, and a name on a step has to be in the recordin
   assert.equal(notes.project.name, "Ticket page");
   assert.match(calls[0].messages[1].content, /1 \| Ana: I will call/);
   assert.equal(charges[0][0], "sum");
-  assert.deepEqual(charges[1].slice(2), [12]);
+  assert.deepEqual(charges[1].slice(2), [12, "free"]);
 });
 
 test("a used up day calls no model, and an answer that cannot be read is not shown", async () => {
