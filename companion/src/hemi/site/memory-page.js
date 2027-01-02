@@ -179,7 +179,7 @@ export function memoryWindow({ memory, sessionOf, projects, openProject, confirm
   function draw() {
     const { available, on, facts } = memory;
     about.textContent = !available ? "This browser does not let Hemi keep anything, as in a private window. So Hemi remembers nothing about you here."
-      : on ? "What Hemi knows about you. It is kept in this browser only. What fits goes along when you ask Hemi something."
+      : on ? "What Hemi knows about you. It is kept in this browser only. What fits goes along when you ask Hemi something or when it writes your prompt."
         : "Memory is off. Hemi uses none of this and remembers nothing new.";
     adds.hidden = !available || !on;
     turn.hidden = !available;

@@ -27,19 +27,20 @@ import {
   readChoices,
   saveChoices,
 } from "./choices.js";
-import { BIN, TICK, element, icon, tool } from "./draw.js";
+import { BIN, TICK, element, icon, press, tool } from "./draw.js";
 import { exampleTalk } from "./example.js";
 import { drawer, growFrom, openFrom, worked } from "./feel.js";
 import { notesAsText, workOut } from "./notes.js";
 import { backgroundFor, forgetFact, forgetProject, projectsIn, toCompare } from "./projects.js";
-import { Library, SAVED, asText, fileName, handOff, inPieces, isConversation, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { Library, SAVED, alone, asText, fileName, handOff, inPieces, isConversation, matches, nameOf, readLines, titleFrom } from "./library.js";
 import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { boxed, firstVersion } from "./first-version.js";
 import { canLookIn } from "./look-back.js";
-import { MEMORY, Memory, learn } from "./memory.js";
+import { MEMORY, Memory, forQuestion, learn } from "./memory.js";
 import { memoryRows, memoryWindow } from "./memory-page.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
 import { tidied, tidy } from "./tidy.js";
+import { authorize, deviceOf, toolFor } from "./tools.js";
 
 const $ = (id) => document.getElementById(id);
 const app = $("app");
@@ -617,7 +618,10 @@ async function readSession(conversation) {
   next("sum");
   // Projects are read from saved sessions only, so one that is not saved neither uses nor adds any.
   const before = conversation.kept ? otherProjects(conversation) : [];
-  const summed = await sumUp(conversation, fetch, toCompare(before));
+  // The same goes for what the person told about themselves. In a typed chat Hemi learns as it goes.
+  const origin = originOf(conversation);
+  const learning = conversation.kept && !conversation.talk && memory.on && memory.available && authorize("remember", origin) === "run";
+  const summed = await sumUp(conversation, fetch, toCompare(before), learning);
   if (!summed.notes) {
     next("");
     if (conversation.talk) conversation.view = "words";
@@ -629,6 +633,7 @@ async function readSession(conversation) {
   }
   const { notes } = summed;
   Object.assign(conversation, { notes, made: { prompt: "", page: "" }, trouble: "", gemma: usesClaude() && summed.by === "gemma" });
+  conversation.about = learn(memory, { remember: summed.about, forget: [] }, { origin, words: conversation.turns.map(({ text }) => text), from: conversation.id });
   forget(conversation);
   redrawChanges(conversation);
   drawCleaned(conversation, summed.clean());
@@ -654,6 +659,9 @@ async function readSession(conversation) {
   next("");
 }
 
+// Whose words a recording holds, as `authorize` asks. With one voice they are most likely the
+// person's own, and Hemi may suggest something from them. With several, nothing comes of them.
+const originOf = (conversation) => (alone(conversation) ? "hemi_suggestion" : "overheard");
 const otherProjects = (conversation) => projectsIn(library.kept.filter((other) => other !== conversation));
 
 async function writePrompt(conversation, next) {
@@ -663,7 +671,9 @@ async function writePrompt(conversation, next) {
   // The new summary begins at its top. Someone who reads the chat meanwhile stays where they are.
   if (conversation === shown && viewOf(conversation) !== "chat") $("pane-work").scrollTop = 0;
   const project = conversation.belongs && otherProjects(conversation).find(({ id }) => id === conversation.belongs.id);
-  const wrote = await tidy(conversation, fetch, project ? backgroundFor(project) : null);
+  const known = originOf(conversation) === "overheard" ? [] : forQuestion(memory, conversation.turns.map(({ text }) => text).join(" "));
+  const wrote = await tidy(conversation, fetch, project ? backgroundFor(project) : null, known.map(({ text }) => text));
+  conversation.knew = wrote.prompt ? known.length : 0;
   // Without an answer there is still a prompt: the one put together here from the summary.
   conversation.made.prompt = wrote.prompt ? tidied(wrote.prompt, conversation, at)
     : notes.project ? projectPrompt(notes, conversation, at)
@@ -813,7 +823,10 @@ function promptPart(conversation) {
   copy.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into your AI.", copy));
   const actions = element("div", "work-actions");
   actions.append(...openLinks(() => conversation.made.prompt, (event, words) => copyPrompt(conversation, done, words)), copy);
-  return [...part, box, actions, done];
+  // What Hemi knows about the person can be in these words, which go to another company.
+  const knew = element("p", "work-note");
+  knew.append("Hemi also used what it remembers about you. ", press("Open Memory", openMemory, "link"));
+  return [...part, box, actions, ...(conversation.knew ? [knew] : []), done];
 }
 
 // The first version runs in a closed box: it can load, send and open nothing.
@@ -868,6 +881,23 @@ function buildPart(conversation) {
   ];
 }
 
+// The button for a step that is something for the calendar, or something to write to someone. It asks
+// for that in the chat, where the event or the message then stands and can still be talked about.
+const STEP_TOOLS = { calendar: ["Add to calendar", "Put this in my calendar: "], message: ["Draft message", "Write this message for me: "] };
+function stepTool({ text }) {
+  const [label, asks] = STEP_TOOLS[toolFor(text)] ?? [];
+  if (!label) return [];
+  const go = press(label, () => look("chat", false, () => say(`${asks}${text}`)));
+  go.setAttribute("aria-label", `${label}: ${text}`);
+  return [go];
+}
+
+// What the person told about themselves in a recording. Hemi keeps none of it without a yes.
+function aboutPart(conversation) {
+  const rows = conversation.about ? memoryRows(conversation.about, { memory, from: conversation.id, open: openMemory, save: () => {} }) : [];
+  return rows.length ? [element("h2", "", "About you"), ...rows] : [];
+}
+
 // Drawing it again would start the first version from the beginning, so that happens only when
 // something in this window changed.
 let drawn = "";
@@ -883,23 +913,26 @@ function drawSummary(conversation) {
     points.append(...items.map((item) => element("li", "", item)));
     return [element("h2", "", name), points];
   };
+  const steps = (step) => {
+    const row = element("li", "idea step");
+    const go = press("Get prompt", () => openHand(stepPrompt(step, notes, conversation, at)));
+    go.setAttribute("aria-label", `Get a prompt for: ${step.text}`);
+    const fits = canChat(conversation) ? stepTool(step) : [];
+    const actions = element("div", "card-actions");
+    actions.append(...fits, go);
+    row.classList.toggle("has-tool", fits.length > 0);
+    row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", step.by)] : []), actions);
+    return row;
+  };
   const work = [...(conversation.example ? [element("p", "work-note", "An invented talk, to show what you get. Nothing was recorded or sent.")] : []), ...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation)];
   if (conversation.gemma) work.push(element("p", "work-note", NOT_CLAUDE));
   if (notes.steps.length) {
     work.push(element("h2", "", "Next steps"));
-    const steps = element("ul", "ideas");
-    steps.append(...notes.steps.map((step) => {
-      const row = element("li", "idea step");
-      const go = element("button", "button button-small", "Get prompt");
-      go.type = "button";
-      go.setAttribute("aria-label", `Get a prompt for: ${step.text}`);
-      go.addEventListener("click", () => openHand(stepPrompt(step, notes, conversation, at)));
-      row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", step.by)] : []), go);
-      return row;
-    }));
-    work.push(steps);
+    const list = element("ul", "ideas");
+    list.append(...notes.steps.map(steps));
+    work.push(list);
   }
-  work.push(...listed("Decided", notes.decided), ...listed("Still open", notes.open), ...listed("Also worth keeping", notes.points));
+  work.push(...listed("Decided", notes.decided), ...listed("Still open", notes.open), ...listed("Also worth keeping", notes.points), ...aboutPart(conversation));
   $("work").replaceChildren(...work);
 
   const rest = [...promptPart(conversation), ...buildPart(conversation)];
@@ -1235,7 +1268,7 @@ async function answerIn(conversation) {
   const before = applyChange(conversation, got.change);
   // What the person wrote in this chat, and only that, decides what Hemi may remember about them.
   const typed = messagesOf(conversation).filter(({ by }) => by !== "hemi").map(({ text }) => text);
-  const learned = learn(memory, got, typed, conversation.id);
+  const learned = learn(memory, got, { origin: "owner_request", words: typed, from: conversation.id });
   const unread = got.searched && !got.sources.length ? others.filter((one) => !canLookIn(one)).length : 0;
   const message = {
     id: crypto.randomUUID(), at: new Date().toISOString(), by: "hemi", text: got.say, lines: got.lines, ...(before ? { before, undone: false } : {}),
@@ -1797,7 +1830,8 @@ function saveFile(blob, name) {
 $("delete").addEventListener("click", () => shown && deleteSession(shown));
 async function deleteSession(conversation) {
   const where = conversation.kept ? "It will be deleted from this device for good." : "It will be gone for good.";
-  if (!await confirm("Delete this session?", where, "Delete it")) return;
+  const stays = memory.facts.some(({ from }) => from === conversation.id) ? " What Hemi remembers about you from it stays under Memory." : "";
+  if (!await confirm("Delete this session?", `${where}${stays}`, "Delete it")) return;
   forgetConversation(conversation);
   library.remove(conversation);
   if (conversation === shown) {
@@ -1862,13 +1896,18 @@ function drawKeeping() {
       ? `Then the words go ${reader}, for the summary, the prompt and a first version. If someone says stop, they do not.`
       : `The words go ${reader}, only when you press Sum up or Tidy.`);
   }
-  if (canTidy) about.push(`What you type in a chat goes ${claude ? "through Cloudflare to Claude at Anthropic, which keeps it for 30 days" : "to Hemi's AI on Cloudflare, which keeps nothing"}. In a session, its words and summary go along with each question, and only when you send one.`);
+  if (canTidy) {
+    about.push(`What you type in a chat goes ${claude ? "through Cloudflare to Claude at Anthropic, which keeps it for 30 days" : "to Hemi's AI on Cloudflare, which keeps nothing"}, with the day and time where you are. In a session, its words and summary go along with each question, and only when you send one. When you ask about an earlier session, this device looks for it, and the few lines that fit go along too.`);
+    if (memory.available) about.push("What Hemi remembers about you is kept in this browser until you delete it. What fits goes along with a chat message, and when Hemi writes your prompt. You can see it, change it or switch it off under Memory.");
+    about.push("An event or a message that Hemi prepares goes to your calendar or mail, such as Google's, only when you press its button.");
+  }
   about.push("Opening Claude or ChatGPT with your prompt puts it in the link, so Anthropic or OpenAI receives it and this browser's history keeps it.");
   if (canKeep && canTidy) about.push("When you talk, the names of your projects and a few words about each go along, so Hemi can tell which one you mean. You can see and delete what it knows about a project.");
   about.push("Hemi doesn't speak, so tell the people around you before you record them.");
   about.push(canKeep
     ? "Finished sessions are saved in this browser, only on this device, until you delete them. One where someone said stop is not saved unless you press Save."
     : "Sessions are forgotten when you close this page.");
+  if (canKeep && deviceOf(navigator).forgets) about.push("This device's browser erases everything a website has saved when you have not opened that website for seven days. Download what you want to keep for longer.");
   // A voice someone added is kept until it is deleted, so the note must not say nothing is.
   if (canKeep && !$("voices").hidden) about.push("A voice added under Voices stays on this device until you delete it.");
   $("side-foot").replaceChildren(...about.map((one) => element("p", "", one)));

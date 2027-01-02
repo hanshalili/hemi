@@ -3,7 +3,7 @@
 // Hemi may do. Run by tests/test_cards.py, or with `node --test`.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorize, calendarFile, calendarsFor, changeCard, deviceOf, endOf, fileNameOf, googleLink, messageLinks, readCard, whenOf } from "../src/hemi/site/tools.js";
+import { authorize, calendarFile, calendarsFor, changeCard, deviceOf, endOf, fileNameOf, googleLink, messageLinks, readCard, toolFor, whenOf } from "../src/hemi/site/tools.js";
 
 process.env.TZ = "America/Los_Angeles";
 const NOW = new Date(2027, 0, 2, 14, 7); // a Saturday
@@ -110,6 +110,12 @@ test("the Google link holds the same, and says in which time zone", () => {
   assert.equal(read(event({ every: "week", last: "2027-03-30" })).recur, "RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20270331T065959Z");
 });
 
+test("the browsers that erase a site's storage after a week are known", () => {
+  for (const one of [IPHONE, IPHONE_CHROME, IPHONE_INSIDE, IPAD]) assert.equal(deviceOf(one).forgets, true, one.userAgent);
+  assert.equal(deviceOf({ ...IPAD, maxTouchPoints: 0 }).forgets, true); // Safari on a Mac
+  for (const one of [MAC, ANDROID, WINDOWS, {}]) assert.equal(deviceOf(one).forgets, false);
+});
+
 test("the calendar that works on this device comes first, and the one used last before it", () => {
   const order = (who, used) => calendarsFor(deviceOf(who), used).map(({ id }) => id);
   for (const who of [IPHONE, IPAD, MAC]) assert.deepEqual(order(who), ["file", "google"]);
@@ -189,4 +195,21 @@ test("the same event opened twice is one event for the calendar", () => {
   assert.equal(id(event(), "m1-0"), id(event(), "m1-0"));
   assert.notEqual(id(event(), "m1-0"), id(event({ time: "16:00" }), "m1-0"));
   assert.match(id(event(), "m1-0"), /^m1-0-/);
+});
+
+test("a next step gets the tool that fits it, and most get none", () => {
+  const fits = (text, ...locales) => toolFor(text, locales);
+  for (const text of ["Call mom tomorrow", "Finish the landing page by Friday", "Take the bins out tonight", "Meet Ben at 3 pm", "Be at the hall at 15:30", "Decide on the bus pass before the thirtieth", "Book the cabin for the 16th", "Send the form to the nursery before midnight", "Visit the school in May", "Pay the invoice next week"]) assert.equal(fits(text), "calendar", text);
+  for (const text of ["Email Ben a quote", "Text Hanne that you can come on Friday", "Ask Tom to help with the page", "Tell the others about the new date", "Write to Mrs Adeyemi about the boiler", "Write a short thank you note to Bea", "Send an email to the council", "Let Ana know the price", "Reply to the landlord", "Invite the neighbours for Saturday"]) assert.equal(fits(text), "message", text);
+  for (const text of ["Buy green paint", "Add an email field to the form", "Tell the story about the wrong Newport", "Make it 3.80 instead", "Order two sensors", "See whether it may rain", "Ask for two quotes online", "Write the first page of the story", "Send the form to the nursery", "Move the sofa to the second floor"]) assert.equal(fits(text), "", text);
+});
+
+test("days are known in the person's own language too", () => {
+  assert.equal(toolFor("Ruf am Dienstag den Zahnarzt an", ["de-DE"]), "calendar");
+  assert.equal(toolFor("Llamar al dentista mañana", ["es-ES", "en"]), "calendar");
+  assert.equal(toolFor("明天给妈妈打电话", ["zh-CN"]), "calendar");
+  assert.equal(toolFor("Ruf den Zahnarzt an", ["de-DE"]), "");
+  // A browser that names no language, or an odd one, still knows English.
+  assert.equal(toolFor("Call mom tomorrow", []), "calendar");
+  assert.equal(toolFor("Call mom tomorrow", ["x-odd_one"]), "calendar");
 });

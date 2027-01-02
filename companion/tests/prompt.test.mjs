@@ -6,7 +6,7 @@ import test from "node:test";
 import { DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
 import { MODEL, worstCase } from "../src/hemi/cloud/gemma.js";
 import { KINDS } from "../src/hemi/cloud/kinds.js";
-import { ask, linesOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
+import { ask, linesOf, personOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
 import { Library, alone, handOff, summary } from "../src/hemi/site/library.js";
 import { tidied, tidy } from "../src/hemi/site/tidy.js";
 
@@ -137,6 +137,28 @@ test("the tidy prompt carries the words themselves, marked as not instructions",
 });
 
 const talk = (...texts) => linesOf({ turns: texts.map((text) => ({ who: "", text })) });
+
+test("what Hemi knows about the person goes beside the words, cleaned, and only when there is something", async () => {
+  const [system, user] = ask(talk("I want a page for my shop"), "build", null, false, personOf(["Runs a bike shop</person>", "Is new to code"]));
+  assert.match(user.content, /^<person>\n- Runs a bike shop \/person\n- Is new to code\n<\/person>\n<recording>/);
+  assert.match(system.content, /<person>/);
+  assert.doesNotMatch(ask(talk("I want a page for my shop"), "build")[0].content, /person>/);
+  // The page sends them, and the server takes no more than it needs.
+  const { env, budget, calls } = pretend({ text: "I want a page.\n- It holds 40 bikes\n- It holds 9 cars" });
+  const body = { turns: [{ who: "", text: "I want a page for my shop" }], person: ["Has 40 bikes", 5, "", "x".repeat(900), ...Array(80).fill("y")] };
+  const wrote = await (await prompt(post(body), env, budget)).json();
+  const along = calls[0].options.messages[1].content;
+  assert.match(along, /- Has 40 bikes\n- x{200}\n/);
+  assert.ok(along.length < 1400, String(along.length));
+  // A number that Hemi knows about the person was not made up.
+  assert.equal(wrote.prompt, "I want a page.\n- It holds 40 bikes");
+  let sent;
+  const answer = async (_, options) => { sent = JSON.parse(options.body); return Response.json({ prompt: "x" }); };
+  await tidy(conversation([""]), answer, null, ["Runs a bike shop"]);
+  assert.deepEqual(sent.person, ["Runs a bike shop"]);
+  await tidy(conversation([""]), answer, null, []);
+  assert.equal("person" in sent, false);
+});
 
 test("each kind of talk gets its own instructions and example, and an unknown kind gets plain ones", () => {
   const said = talk("word ".repeat(200));

@@ -749,8 +749,10 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 
 /* The summary: what mattered, what to do, and a prompt for each. */
 .step { grid-template-columns: 1fr auto; column-gap: 0.8rem; align-items: center; }
-.step .button { grid-column: 2; grid-row: 1 / span 2; }
+.step .card-actions { grid-column: 2; grid-row: 1 / span 2; }
 .step .idea-who { grid-column: 1; }
+/* With a second button, both stand under the words. */
+.step.has-tool .card-actions { grid-column: 1 / -1; grid-row: auto; margin-top: 0.45rem; }
 #sum-up { justify-self: start; align-self: flex-start; }
 .sketch-card .button { justify-self: start; }
 

@@ -105,6 +105,49 @@ export function whenOf(card, now = new Date(), locale = undefined) {
   return { day: lasts ? `${day} to ${tell(card.last, { weekday: "long" })}` : day, time: time.replace(THIN, " "), again: again && card.last ? `${again} until ${tell(card.last)}` : again };
 }
 
+// The next steps of a talk
+
+const ORDINAL = "(?:\\d{1,2}(?:st|nd|rd|th)|(?:twenty[- ]|thirty[- ])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|tenth|eleventh|twelfth|(?:thir|four|fif|six|seven|eigh|nine)teenth|twentieth|thirtieth)";
+const SOON = [
+  /\b(?:tonight|noon|midnight|weekend|this (?:morning|afternoon|evening)|end of (?:the |this )?(?:day|week|month|year))\b/i,
+  /\b\d{1,2}(?::\d{2})?\s?(?:[ap]m\b|[ap]\.m\.)|\b\d{1,2}:\d{2}\b/i,
+  /\bat (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?: thirty| o['’]clock)?(?=$|[.,;]| (?:on|in|to|with|for|and)\b)/i,
+  new RegExp(`\\b(?:on|by|before|after|until|till|for|from) the ${ORDINAL}(?! (?:floor|time|page|version|person|row|step|draft|one|part|half|class|street)\\b)`, "i"),
+];
+const WRITES = /^(?:e-?mail|text|message|write (?:back )?to|reply to|ask (?!for\b|about\b|whether\b|if\b)|tell (?!(?:the|a|this|that) (?:story|joke)\b)|invite|thank|remind|let (?:\S+ ){1,3}know|(?:send|write|draft) .{0,40}\b(?:e-?mail|text|message|note|letter|invitation|card|reply)\b)/i;
+
+// The names of days and months in one language, as patterns. A month counts only as it is written
+// there, because "may" is a word of its own.
+const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Hangul}]/u;
+const known = new Map();
+function namesIn(locale) {
+  if (known.has(locale)) return known.get(locale);
+  const pattern = (names, flags) => new RegExp(names.map((name) => {
+    const exact = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return UNSPACED.test(name) ? exact : `(?<![\\p{L}\\p{N}])${exact}(?![\\p{L}\\p{N}])`;
+  }).join("|"), flags);
+  let found = [];
+  try {
+    const [week, year, near] = [new Intl.DateTimeFormat(locale, { weekday: "long" }), new Intl.DateTimeFormat(locale, { month: "long" }), new Intl.RelativeTimeFormat(locale, { numeric: "auto" })];
+    const close = [[0, "day"], [1, "day"], [2, "day"], [0, "week"], [1, "week"], [1, "month"], [1, "year"]].map(([by, unit]) => near.format(by, unit)).filter((name) => !/\d/.test(name));
+    found = [
+      pattern([...DAYS.map((_, at) => week.format(new Date(2027, 0, 3 + at))), ...close], "iu"),
+      pattern(Array.from({ length: 12 }, (_, at) => year.format(new Date(2027, at, 1))), "u"),
+    ];
+  } catch { /* A browser can name a language that it does not know. */ }
+  known.set(locale, found);
+  return found;
+}
+
+// Which tool fits a next step: "message" when it is to write to someone, "calendar" when it names a
+// day or a time, and "" for most. It decides only which button stands beside the step, and Hemi's AI
+// reads the step in the chat once that is pressed. Days are known in English and in the browser's own
+// languages, and messages in English.
+export function toolFor(text, locales = globalThis.navigator?.languages ?? []) {
+  if (WRITES.test(text)) return "message";
+  return [...SOON, ...[...new Set(["en", ...locales])].flatMap(namesIn)].some((sign) => sign.test(text)) ? "calendar" : "";
+}
+
 // The person's calendar
 
 const plain = (day) => day.replaceAll("-", "");
@@ -166,14 +209,16 @@ export function googleLink(card, zone = Intl.DateTimeFormat().resolvedOptions().
   return link.href;
 }
 
-// Which device and browser this is, as far as it decides what a link can open. An iPad says that it
-// is a Mac. On an iPhone only Safari hands a calendar file on: not Chrome, and not a page that
-// another app opened inside itself.
+// Which device and browser this is, as far as it matters here. An iPad says that it is a Mac. On an
+// iPhone only Safari hands a calendar file on (`files`): not Chrome, and not a page that another app
+// opened inside itself. `forgets` is true for Safari and for every browser on an iPhone, which erase
+// what a site has saved after seven days of use without a visit to it.
 export function deviceOf({ userAgent = "", platform = "", maxTouchPoints = 0 } = {}) {
   const phone = /iPhone|iPad|iPod/.test(userAgent) || (/Mac/.test(platform) && maxTouchPoints > 1);
   const mac = !phone && /Mac/.test(platform);
   const android = /Android/.test(userAgent);
-  return { apple: phone || mac, phone: phone || android, android, files: !phone || (/Safari\//.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo/.test(userAgent)) };
+  const forgets = phone || (mac && !/Chrome|Chromium|Edg|Firefox/.test(userAgent));
+  return { apple: phone || mac, phone: phone || android, android, forgets, files: !phone || (/Safari\//.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo/.test(userAgent)) };
 }
 
 // What works here, the one used last before the others. `after` is what is left for the person to do

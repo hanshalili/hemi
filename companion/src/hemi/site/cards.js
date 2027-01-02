@@ -153,7 +153,7 @@ function drawMessage(box, card, options) {
   const words = Object.assign(element("textarea", "field"), { value: card.text, rows: 3 });
   words.setAttribute("aria-label", "Message");
   const look = element("p", "work-note");
-  const done = note(openedIn(card) || "Nothing is sent until you press Send there.");
+  const done = note();
 
   const copy = press("Copy", async () => {
     done.textContent = await copied() ? "Copied. Paste it where you want to send it." : "This browser did not let Hemi copy. Select the words and copy them yourself.";
@@ -173,10 +173,9 @@ function drawMessage(box, card, options) {
     });
     return [way.id, open];
   });
-  if (!links.length) {
-    copy.classList.add("button-main");
-    if (!card.opened) done.textContent = "Nothing is sent from here.";
-  }
+  if (!links.length) copy.classList.add("button-main");
+  const untouched = links.length ? "Nothing is sent until you press Send there." : "Nothing is sent from here.";
+  done.textContent = openedIn(card) || untouched;
   // Any other app on a phone, such as WhatsApp.
   const share = device.phone && navigator.share ? [press("Share", () => navigator.share({ text: card.text }).catch(() => {}))] : [];
   const actions = element("div", "card-actions");
@@ -195,6 +194,7 @@ function drawMessage(box, card, options) {
     Object.assign(card, { subject: subject.input.value, text: words.value });
     delete card.check;
     delete card.opened;
+    done.textContent = untouched;
     drawn();
   };
   for (const input of [subject.input, words]) {

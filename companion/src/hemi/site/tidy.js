@@ -12,13 +12,14 @@ const PROBLEMS = {
 };
 const FAILED = "Hemi's AI did not answer, so this is the prompt as Hemi wrote it on this device. Try again in a moment.";
 
-// Answers { prompt } or { problem } with words to show the person.
-export async function tidy(conversation, ask = fetch, background = null) {
+// Answers { prompt } or { problem } with words to show the person. `background` is what is known of
+// the project it is about, and `person` holds facts about the person (memory.js).
+export async function tidy(conversation, ask = fetch, background = null, person = []) {
   try {
     const response = await ask("/api/prompt", {
       method: "POST",
       headers: { "content-type": "application/json", ...ownerHeaders() },
-      body: JSON.stringify({ ...toRead(conversation), kind: conversation.notes?.kind ?? "", ...(background ? { background } : {}) }),
+      body: JSON.stringify({ ...toRead(conversation), kind: conversation.notes?.kind ?? "", ...(background ? { background } : {}), ...(person.length ? { person } : {}) }),
     });
     const body = await response.json().catch(() => ({}));
     if (response.ok && typeof body.prompt === "string" && body.prompt.trim()) return { prompt: body.prompt.trim(), by: body.by };

@@ -8,6 +8,7 @@
 // kept, and the page shows it with an "Undo". Everything else is asked about first, because words
 // from a recording or from a pasted text can be someone else's.
 import { bestFirst, mainWords } from "./match.js";
+import { authorize } from "./tools.js";
 
 export const MEMORY = "hemi.memory";
 export const MOST_FACTS = 300;
@@ -137,30 +138,38 @@ function isIn(fact, words) {
   return wanted.length > 0 && wanted.filter((word) => said.has(word)).length >= wanted.length / 2;
 }
 
-// What to do with a fact that Hemi's AI proposes: "keep", "ask" the person first, or "no". `typed`
-// is everything the person wrote in this chat, the newest message last, and nothing anyone else
-// said: a recording's words never count.
-export function decide(memory, text, typed) {
+// What to do with a fact that Hemi's AI proposes: "keep", "ask" the person first, or "no". Where the
+// fact comes from decides: `origin` is as in `authorize`, and `words` are the words behind it.
+// - "owner_request": everything the person typed in this chat, the newest message last. What a
+//   recording that the chat is about says is not in it and never counts.
+// - "hemi_suggestion": what was said in a recording with one voice. It is most likely the person's
+//   own, and Hemi only asks. It never asks about what is private.
+// - "overheard": what several people said. Nothing comes of it.
+export function decide(memory, text, { origin, words }) {
   const fact = tidy(text);
-  if (!memory.on || !memory.available || !fact || isSecret(fact) || memory.knows(fact)) return "no";
-  const asked = ASKED.test(typed.at(-1) ?? "");
-  if (isIn(fact, typed.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
-  return asked || isIn(fact, typed.join(" ")) ? "ask" : "no";
+  if (authorize("remember", origin) !== "run" || !memory.on || !memory.available || !fact || isSecret(fact) || memory.knows(fact)) return "no";
+  if (origin !== "owner_request") return isIn(fact, words.join(" ")) && !PRIVATE.test(fact) ? "ask" : "no";
+  const asked = ASKED.test(words.at(-1) ?? "");
+  if (isIn(fact, words.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
+  return asked || isIn(fact, words.join(" ")) ? "ask" : "no";
 }
 
 // Carries out what an answer proposes: { kept, asks, gone, problem }, being the new facts, the texts
 // that the person is asked about first, what was forgotten, in a form that can be put back, and why
-// something could not be kept. `forget` holds facts, and `from` is the session of the chat.
-export function learn(memory, { remember, forget }, typed, from) {
+// something could not be kept. `forget` holds facts, `source` is as in `decide`, and its `from` is the
+// session the words are in.
+export function learn(memory, { remember, forget }, source) {
+  // Only the person's own message can take something out. Nobody else's words can.
+  const mine = source.origin === "owner_request" && authorize("forget", source.origin) === "run";
   const stays = new Set(remember.map((text) => alike(tidy(text))));
-  const gone = memory.on ? forget.filter(({ text }) => !stays.has(alike(text))).map(({ id }) => memory.remove(id)).filter(Boolean) : [];
+  const gone = memory.on && mine ? forget.filter(({ text }) => !stays.has(alike(text))).map(({ id }) => memory.remove(id)).filter(Boolean) : [];
   const done = { kept: [], asks: [], gone, problem: "" };
   for (const text of remember) {
-    const what = decide(memory, text, typed);
+    const what = decide(memory, text, source);
     if (what === "ask") done.asks.push(tidy(text));
-    if (what === "no" && memory.on && isSecret(text)) done.problem = NO_SECRETS;
+    if (what === "no" && mine && memory.on && isSecret(text)) done.problem = NO_SECRETS;
     if (what !== "keep") continue;
-    const { fact, problem } = memory.add(text, { from });
+    const { fact, problem } = memory.add(text, { from: source.from });
     if (fact) done.kept.push(fact);
     else done.problem = problem;
   }

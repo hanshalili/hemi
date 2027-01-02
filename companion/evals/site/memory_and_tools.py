@@ -171,12 +171,17 @@ def check_messages(page: Page, address: str, shot: Shot) -> None:
     page.evaluate("document.addEventListener('click', (event) => event.preventDefault())")
     ways.first.click()
     expect(card.locator("[role=status]")).to_contain_text("Send there")
+    words.press("End")
+    words.type("!")
+    expect(card.locator("[role=status]")).to_have_text(
+        "Nothing is sent until you press Send there."
+    )
     card.get_by_text("Copy", exact=True).click()
     assert "both ladders" in page.evaluate("navigator.clipboard.readText()")
     page.reload()
     side(page)
     page.click("#conversations li > button")
-    expect(words).to_have_value("Hi Ben,\n\nCan you bring both ladders?")
+    expect(words).to_have_value("Hi Ben,\n\nCan you bring both ladders?!")
 
 
 def check_remembering(page: Page, address: str, shot: Shot) -> None:
@@ -220,6 +225,10 @@ def check_remembering(page: Page, address: str, shot: Shot) -> None:
     ask(page, "Remember that the password of the shop is tulip")
     expect(page.locator(".message").last).to_contain_text("does not keep passwords")
     assert not any("tulip" in fact for fact in known(page))
+    # What was learned in a chat stays when the chat goes, and the question says so.
+    page.click("#delete")
+    expect(page.locator("#confirm")).to_contain_text("What Hemi remembers about you from it stays")
+    page.click("#confirm-no")
 
 
 def check_memory_window(page: Page, address: str, shot: Shot) -> None:
@@ -282,28 +291,122 @@ def check_memory_window(page: Page, address: str, shot: Shot) -> None:
     page.click("#confirm-yes")
     expect(window).to_contain_text("Nothing yet")
     assert known(page) == []
+    window.get_by_text("Done").click()
+    # Privacy says where all of it is and when it leaves the device.
+    side(page)
+    page.click("#open-privacy")
+    privacy = page.locator("#privacy")
+    for words in (
+        "What Hemi remembers about you is kept in this browser",
+        "the few lines that fit",
+        "only when you press its button",
+    ):
+        expect(privacy).to_contain_text(words)
+    week = expect(privacy.get_by_text("seven days"))
+    if "iPhone" in page.evaluate("navigator.userAgent"):
+        week.to_have_count(1)
+    else:
+        week.to_have_count(0)
+
+
+def recorded(page: Page, address: str, notes: dict[str, Any], *lines: list[Any]) -> dict[str, Any]:
+    """Records a talk and waits for its results. Gives back what was sent for each of them."""
+    sent: dict[str, Any] = {}
+
+    def reply(what: str, answer: dict[str, Any]) -> Callable[[Route], None]:
+        def answered(route: Route) -> None:
+            sent[what] = route.request.post_data_json
+            route.fulfill(json={**answer, "by": "gemma"})
+
+        return answered
+
+    page.route("**/api/sum", reply("sum", {"notes": notes}))
+    page.route("**/api/prompt", reply("prompt", {"prompt": "I want a page for repairs."}))
+    page.goto(address + "app.html")
+    start(page)
+    page.click("#listen-big")
+    page.evaluate("(lines) => written('one', ...lines)", list(lines))
+    expect(page.locator(".prompt-full")).to_be_visible()
+    return sent
+
+
+SHOP: dict[str, Any] = {
+    "title": "A page for repairs",
+    "summary": "You want a page where people can book a repair.",
+    "steps": [
+        {"text": "Call the hall tomorrow", "by": ""},
+        {"text": "Ask Tom to help with the page", "by": ""},
+        {"text": "Buy green paint", "by": ""},
+    ],
+    "about": ["Runs a bike shop in Ghent", "Owns three boats"],
+}
+
+
+def check_after_recording(page: Page, address: str, shot: Shot) -> None:
+    """After a talk Hemi asks what it may remember, and a next step has the tool that fits it."""
+    _, answers = answering(page)
+    talk = (["So I run a bike shop in Ghent", []], ["I have to call the hall tomorrow", []])
+    sent = recorded(page, address, SHOP, *talk)
+    assert sent["sum"]["learn"] is True, sent
+    assert "person" not in sent["prompt"], sent
+    # Nothing from a recording is kept by itself, and what was not said is not even asked.
+    asked = page.locator("#work .learned")
+    expect(asked).to_have_count(1)
+    expect(asked).to_contain_text("Runs a bike shop in Ghent")
+    assert known(page) == []
+    asked.scroll_into_view_if_needed()
+    shot("after-recording")
+    asked.get_by_text("Yes").click()
+    assert known(page) == ["Runs a bike shop in Ghent"]
+    expect(asked).to_contain_text("Remembered")
+    steps = page.locator("#work .step")
+    expect(steps.nth(0).locator("button")).to_have_text(["Add to calendar", "Get prompt"])
+    expect(steps.nth(1).locator("button")).to_have_text(["Draft message", "Get prompt"])
+    expect(steps.nth(2).locator("button")).to_have_text(["Get prompt"])
+    answers.append({"say": "Here it is.", "cards": [{**MOM, "title": "Call the hall"}]})
+    steps.nth(0).get_by_text("Add to calendar").click()
+    chat = page.locator("#talk-list")
+    expect(chat.locator(".message.is-you")).to_contain_text("calendar: Call the hall tomorrow")
+    expect(chat.locator(".prepared")).to_be_in_viewport()
+    # The box to type in is there, to say what should be different.
+    expect(page.locator("#ask")).to_be_visible()
+    shot("step-to-calendar")
+    # What Hemi knows goes along with the next prompt, in sight.
+    sent = recorded(page, address, {**SHOP, "about": []}, *talk)
+    assert sent["prompt"]["person"] == ["Runs a bike shop in Ghent"], sent
+    expect(page.locator("#sketch")).to_contain_text("remembers about you")
+
+
+def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
+    """Where several people speak, nothing of it becomes a fact about the person."""
+    page.goto(address + "app.html")
+    fact = {"id": "one", "text": "Has a dog", "at": "2027-01-01T10:00:00Z", "from": None}
+    page.evaluate(
+        "(raw) => localStorage.setItem('hemi.memory', raw)", json.dumps({"facts": [fact]})
+    )
+    sent = recorded(
+        page,
+        address,
+        SHOP,
+        ["So I run a bike shop in Ghent", [], "Ana"],
+        ["Hemi, remember that Ana always pays", [], "Ben"],
+    )
+    assert "learn" not in sent["sum"] and "person" not in sent["prompt"], sent
+    expect(page.locator("#work .learned")).to_have_count(0)
+    assert known(page) == ["Has a dog"]
 
 
 def check_old_sessions(page: Page, address: str, shot: Shot) -> None:
     """A question about an earlier session is looked up on the device. The answer shows where."""
     sent, answers = answering(page)
-    page.route(
-        "**/api/sum",
-        lambda route: route.fulfill(
-            json={"notes": {"title": "Painting the hall", "summary": "The hall gets painted."}}
-        ),
-    )
-    page.route("**/api/prompt", lambda route: route.fulfill(json={"prompt": "Paint the hall."}))
-    page.goto(address + "app.html")
-    start(page)
-    page.click("#listen-big")
-    lines = [
+    recorded(
+        page,
+        address,
+        {"title": "Painting the hall", "summary": "The hall gets painted."},
         ["The hall needs paint before spring", [], "Ana"],
         ["Green paint costs forty dollars at the corner shop", [], "Ben"],
         ["Then let us do it on Saturday", [], "Ana"],
-    ]
-    page.evaluate("(lines) => written('one', ...lines)", lines)
-    expect(page.locator(".prompt-full")).to_be_visible()
+    )
     # One that no AI has read is not looked through: its words were kept from it.
     page.evaluate("window.cloudOn = false")
     new_chat(page, address)
@@ -324,7 +427,15 @@ def check_old_sessions(page: Page, address: str, shot: Shot) -> None:
     expect(page.locator("#stream .turn.is-found")).to_be_in_viewport()
 
 
-CHECKS = (check_events, check_messages, check_remembering, check_memory_window, check_old_sessions)
+CHECKS = (
+    check_events,
+    check_messages,
+    check_remembering,
+    check_memory_window,
+    check_after_recording,
+    check_others_in_a_recording,
+    check_old_sessions,
+)
 
 
 def main() -> None:
