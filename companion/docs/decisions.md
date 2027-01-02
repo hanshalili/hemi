@@ -277,7 +277,7 @@ Its pictures are renders of one 3D model, which `film.js` draws one after anothe
 
 Hemi is the same in all of them: one matte black, a neutral white light, and eyes with the logo's proportions. Flat drawings beside them looked like another product, so the sizes are thin lines around the same renders. When the design changes, render them all again.
 
-Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does.
+Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does. Pictures 31 to 33 of the turn fade at the bottom, because the edge of the picture would cut the phone there.
 
 The list of parts, the box contents and the counts from saved sessions were taken out to make the page shorter. Commit 4766e90 is the last one with them.
 
