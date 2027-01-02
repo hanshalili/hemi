@@ -43,6 +43,9 @@ const WISH = [
 ];
 // "Interested in sourdough" is what an AI makes of a question about it.
 const INTEREST = /(?<!\p{L})(?:interest|int[eé]ress|interes|curious|curio[sz]|neugierig)/iu;
+// A question that does not speak of the person, such as "Can you search the web?", tells nothing about
+// them. Only in English: other languages can do without a word for "I".
+const ASKS = /^(?:can|could|would|will|do|does|did|are|is|who|what|when|where|why|how|which)\b(?!.*\b(?:i|my|me|mine|we|our|us)\b)/is;
 const FOR_NOW = /\b(?:today|tonight|tomorrow|right now|at the moment|this (?:morning|afternoon|evening|week|weekend)|heute|hoy|oggi|hoje|aujourd['’]hui)\b/i;
 
 const LONG = 600; // characters. What is longer was most likely pasted.
@@ -162,8 +165,9 @@ export function decide(memory, text, { origin, words }) {
   const fact = tidy(text);
   if (authorize("remember", origin) !== "run" || !memory.on || !memory.available || !fact || isSecret(fact) || memory.knows(fact)) return "no";
   if (origin !== "owner_request") return isIn(fact, words.join(" ")) && !PRIVATE.test(fact) ? "ask" : "no";
-  const asked = ASKED.test(words.at(-1) ?? "");
-  if (!asked && [FOR_NOW, ...WISH].some((sign) => sign.test(fact))) return "no";
+  const last = (words.at(-1) ?? "").trim();
+  const asked = ASKED.test(last);
+  if (!asked && (ASKS.test(last) || [FOR_NOW, ...WISH].some((sign) => sign.test(fact)))) return "no";
   if (INTEREST.test(fact) && !INTEREST.test(words.join(" "))) return "no";
   if (isIn(fact, words.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
   return asked || isIn(fact, words.join(" ")) ? "ask" : "no";

@@ -168,6 +168,14 @@ test("a question about something is no interest in it, unless the person says so
   for (const [fact, said] of [["Interested in pottery", "I'm really interested in pottery"], ["Interessiert sich für Schach", "Ich interessiere mich für Schach"]]) assert.equal(told(fact, said), "keep", fact);
 });
 
+test("a question that does not speak of the person tells nothing about them", () => {
+  const told = (fact, ...said) => decide(filled(), fact, typed(...said));
+  for (const [fact, said] of [["Can search the web", "Can you search the web?"], ["Has a six-year-old girl", "what is a good gift for a six-year-old girl"], ["Lives near tides", "Why are there tides near Boston?"]]) assert.equal(told(fact, said), "no", fact);
+  assert.equal(told("Runs a bike shop", "I run a bike shop", "What does a permit cost?"), "no", "that was asked about when it was said");
+  for (const [fact, said] of [["Has a dog", "Does my dog need a license?"], ["Can speak French", "I can speak French"], ["Lives in Ghent", "what can i do tonight, i live in Ghent"]]) assert.equal(told(fact, said), "keep", fact);
+  assert.equal(told("Has a six-year-old girl", "Can you remember that there is a six-year-old girl here?"), "keep");
+});
+
 test("switched off, Hemi learns nothing, sends nothing, and keeps what it knew until it is deleted", () => {
   const storage = browser();
   const memory = new Memory(storage);
