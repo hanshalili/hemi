@@ -222,6 +222,12 @@ def check_remembering(page: Page, address: str, shot: Shot) -> None:
     row.get_by_text("Yes").click()
     assert "Has diabetes" in known(page)
     expect(page.locator(".learned.is-question")).to_have_count(0)
+    # A "No" leaves nothing behind, and the question does not come back.
+    answers.append({"say": "That sounds hard.", "remember": ["Is divorced"]})
+    ask(page, "I am divorced so the kids come on weekends")
+    row.get_by_text("No").click()
+    expect(row).to_have_count(0)
+    assert "Is divorced" not in page.evaluate("JSON.stringify(localStorage)")
     # A password is never kept, and Hemi says so.
     answers.append({"say": "Ok.", "remember": ["The password of the shop is tulip"]})
     ask(page, "Remember that the password of the shop is tulip")
@@ -230,7 +236,10 @@ def check_remembering(page: Page, address: str, shot: Shot) -> None:
     # What was learned in a chat stays when the chat goes, and the question says so.
     page.click("#delete")
     expect(page.locator("#confirm")).to_contain_text("What Hemi remembers about you from it stays")
-    page.click("#confirm-no")
+    page.click("#confirm-yes")
+    side(page)
+    page.click("#open-memory")
+    expect(page.locator("#memory .known-fact").first).to_contain_text("From a session that is gone")
 
 
 def check_memory_window(page: Page, address: str, shot: Shot) -> None:
@@ -299,6 +308,8 @@ def check_memory_window(page: Page, address: str, shot: Shot) -> None:
     page.click("#open-privacy")
     privacy = page.locator("#privacy")
     for words in (
+        "remembers what you tell it about yourself in a chat",
+        "asks you before it keeps one",
         "What Hemi remembers about you is kept in this browser",
         "the few lines that fit",
         "only when you press its button",
@@ -445,6 +456,21 @@ def check_old_sessions(page: Page, address: str, shot: Shot) -> None:
     expect(page.locator("#title")).to_have_text("Painting the hall")
     expect(page.locator("#stream .turn.is-found")).to_contain_text("forty dollars")
     expect(page.locator("#stream .turn.is-found")).to_be_in_viewport()
+    # Whoever deletes that session is told that an answer still has something from it. The way to
+    # it goes at once, also while that chat is open.
+    sessions = page.locator("#conversations li")
+    side(page)
+    sessions.filter(has_text="What did Ben say").locator("button").first.click()
+    expect(source).to_have_count(1)
+    side(page)
+    hall = sessions.filter(has_text="Painting the hall")
+    hall.hover()
+    hall.get_by_label("Delete this session").click()
+    expect(page.locator("#confirm")).to_contain_text("Hemi's answers about it in other chats stay")
+    page.click("#confirm-yes")
+    expect(sessions).to_have_count(1)
+    expect(source).to_have_count(0)
+    expect(page.locator(".message").last).to_contain_text("forty dollars")
 
 
 CHECKS = (

@@ -129,7 +129,7 @@ export function memoryWindow({ memory, sessionOf, projects, openProject, confirm
     const row = element("li", "idea known-fact");
     const session = sessionOf(fact.from);
     const words = element("div", "known-words");
-    words.append(element("span", "idea-text", fact.text), element("small", "idea-who", `${session ? `From “${session.title}”` : "Written here"}, ${day.format(new Date(fact.at))}`));
+    words.append(element("span", "idea-text", fact.text), element("small", "idea-who", `${session ? `From “${session.title}”` : fact.from ? "From a session that is gone" : "Written here"}, ${day.format(new Date(fact.at))}`));
     const change = tool("Change", PEN, () => {
       const input = Object.assign(element("input", "field"), { type: "text", maxLength: LONGEST_FACT, value: fact.text });
       input.setAttribute("aria-label", "What Hemi remembers");

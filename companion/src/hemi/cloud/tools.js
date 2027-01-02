@@ -5,7 +5,7 @@
 // sends, looks up or keeps anything. The page shows an event or a message as a card, and it leaves
 // the page only when the person presses its button and then saves or sends it in their own app.
 // What is remembered is decided and kept on the person's device (site/memory.js), and their
-// sessions are searched there too (site/tools.js).
+// sessions are searched there too (site/look-back.js).
 import { flat, madeUpNumber } from "./prompt.js";
 
 const MOST_KNOWN = 60; // facts about the person in one question

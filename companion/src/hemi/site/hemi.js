@@ -1345,6 +1345,8 @@ function show(conversation) {
   drawCleaned(conversation, []);
   stream.classList.add("has-turns");
   drawWork();
+  // A fact or a session that one of its answers names can be gone by now.
+  redrawChanges(conversation, ".learned, .source");
   title.textContent = conversation.title;
   title.disabled = Boolean(conversation.example);
   title.title = conversation.example ? "" : "Rename this session";
@@ -1838,13 +1840,15 @@ $("delete").addEventListener("click", () => shown && deleteSession(shown));
 async function deleteSession(conversation) {
   const where = conversation.kept ? "It will be deleted from this device for good." : "It will be gone for good.";
   const stays = memory.facts.some(({ from }) => from === conversation.id) ? " What Hemi remembers about you from it stays under Memory." : "";
-  if (!await confirm("Delete this session?", `${where}${stays}`, "Delete it")) return;
+  const answers = library.conversations.some((other) => messagesOf(other).some(({ sources = [] }) => sources.some(({ session }) => session === conversation.id)));
+  if (!await confirm("Delete this session?", `${where}${stays}${answers ? " Hemi's answers about it in other chats stay there." : ""}`, "Delete it")) return;
   forgetConversation(conversation);
   library.remove(conversation);
   if (conversation === shown) {
     chatOpen = false;
     show(null);
   } else drawSide();
+  if (shown) redrawChanges(shown, ".source");
   drawKeeping();
 }
 // A session saved or deleted in another tab is listed or gone here too. Without this, saving
@@ -1854,6 +1858,7 @@ addEventListener("storage", (event) => {
   for (const gone of library.sync()) forgetConversation(gone);
   if (shown && !library.conversations.includes(shown)) show(null);
   else drawSide();
+  if (shown) redrawChanges(shown, ".source");
   drawKeeping();
 });
 
@@ -1905,7 +1910,7 @@ function drawKeeping() {
   }
   if (canTidy) {
     about.push(`What you type in a chat goes ${claude ? "through Cloudflare to Claude at Anthropic, which keeps it for 30 days" : "to Hemi's AI on Cloudflare, which keeps nothing"}, with the day and time where you are. In a session, its words and summary go along with each question, and only when you send one. When you ask about an earlier session, this device looks for it, and the few lines that fit go along too.`);
-    if (memory.available) about.push("What Hemi remembers about you is kept in this browser until you delete it. What fits goes along with a chat message, and when Hemi writes your prompt. You can see it, change it or switch it off under Memory.");
+    if (memory.available) about.push("Hemi remembers what you tell it about yourself in a chat, and shows it each time. After a recording of one voice, its AI looks for such facts too, and Hemi asks you before it keeps one. What Hemi remembers about you is kept in this browser until you delete it. What fits goes along with a chat message, and when Hemi writes your prompt. You can see it, change it or switch it off under Memory.");
     about.push("An event or a message that Hemi prepares goes to your calendar or mail, such as Google's, only when you press its button.");
   }
   about.push("Opening Claude or ChatGPT with your prompt puts it in the link, so Anthropic or OpenAI receives it and this browser's history keeps it.");
