@@ -57,6 +57,11 @@ const ownOf = (kind, visitor) => (OWN[kind] ?? [WRITTEN]).map(({ name, cap }) =>
 export const MONEY_CAP = 500_000;
 // Of that, chat may cost at most this much: 20 cents. Gemma answers after that.
 export const CHAT_MONEY_CAP = 200_000;
+// What searching the web may cost in a day, in millionths of a dollar: 5 cents for everyone together,
+// and half of that for one visitor. web.js has the price of a search. Credit pays for it, but it is no
+// AI work, so it is counted apart from CREDIT_CAP.
+export const WEB_CAP = 50_000;
+export const WEB_VISITOR_CAP = 25_000;
 // Wrong owner's codes one visitor may send in a day.
 export const GUESSES = 10;
 
@@ -151,6 +156,21 @@ export async function correctMoney(store, now, estimate, actual, kind = "") {
   if (kind === "chat") await store.put("money:chat", Math.max(0, ((await store.get("money:chat")) ?? 0) + actual - estimate));
 }
 
+// Whether this visitor can still search the web today for this much money.
+export async function webLeft(store, now, amount, visitor) {
+  if (!(amount > 0) || !Number.isFinite(amount)) return false;
+  await today(store, now);
+  const fits = async (at, cap) => ((await store.get(at)) ?? 0) + amount <= cap;
+  return (await fits("web", WEB_CAP)) && fits(`web:${visitor}`, WEB_VISITOR_CAP);
+}
+
+// Charges money for a search of the web. Answers false, and charges nothing, when it no longer fits.
+export async function spendWeb(store, now, amount, visitor) {
+  if (!(await webLeft(store, now, amount, visitor))) return false;
+  for (const at of ["web", `web:${visitor}`]) await store.put(at, ((await store.get(at)) ?? 0) + amount);
+  return true;
+}
+
 export async function wrongCode(store, now, visitor) {
   await today(store, now);
   await store.put(`guesses:${visitor}`, ((await store.get(`guesses:${visitor}`)) ?? 0) + 1);
@@ -169,6 +189,6 @@ export async function used(store, now) {
   const both = (part) => free[part] + credit[part];
   return {
     day: day(now), words: both("words"), think: both("think"), write: both("write"), credit: total(credit),
-    creditInAll: (await store.get("credit")) ?? 0, cap: DAY_CAP, money: (await store.get("money")) ?? 0,
+    creditInAll: (await store.get("credit")) ?? 0, cap: DAY_CAP, money: (await store.get("money")) ?? 0, web: (await store.get("web")) ?? 0,
   };
 }

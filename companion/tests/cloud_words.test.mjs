@@ -60,7 +60,7 @@ test("a refused charge charges nothing, and odd amounts are refused", async () =
   for (const amount of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(await spend(counts, NOON, "words", amount, "a"), false);
   assert.equal(await spend(counts, NOON, "something-else", 1, "a"), false);
   assert.equal(await spend(counts, NOON, "words", DAY_CAP + 1, "a"), false);
-  assert.deepEqual(await used(counts, NOON), { day: "2026-12-30", words: 0, think: 0, write: 0, credit: 0, creditInAll: CREDIT_CAP, cap: DAY_CAP, money: 0 });
+  assert.deepEqual(await used(counts, NOON), { day: "2026-12-30", words: 0, think: 0, write: 0, credit: 0, creditInAll: CREDIT_CAP, cap: DAY_CAP, money: 0, web: 0 });
 });
 
 test("a correction replaces the estimate with the real cost", async () => {

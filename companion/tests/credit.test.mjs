@@ -56,7 +56,7 @@ test("a new day forgets the visitors and keeps only what the credit paid", async
   await crowd(counts, NOON);
   assert.equal(await spend(counts, NOON + DAY, "words", 10, "a"), "free");
   assert.deepEqual([...counts.kept.keys()].sort(), ["credit", "day", "spent", "visitor:a"]);
-  assert.deepEqual(await used(counts, NOON + DAY), { day: "2027-01-05", words: 10, think: 0, write: 0, credit: 0, creditInAll: CREDIT_DAY_CAP, cap: DAY_CAP, money: 0 });
+  assert.deepEqual(await used(counts, NOON + DAY), { day: "2027-01-05", words: 10, think: 0, write: 0, credit: 0, creditInAll: CREDIT_DAY_CAP, cap: DAY_CAP, money: 0, web: 0 });
 });
 
 test("the credit's day is shared out like the free one, which keeps its shares whether there is credit or not", async () => {

@@ -8,7 +8,7 @@
 // - Only Hemi's own pages may ask. See visitors.js for what that does and does not stop.
 import { DurableObject } from "cloudflare:workers";
 import { about } from "./about.js";
-import { correct, correctMoney, locked, spend, spendMoney, used, wrongCode } from "./budget.js";
+import { correct, correctMoney, locked, spend, spendMoney, spendWeb, used, webLeft, wrongCode } from "./budget.js";
 import { build } from "./build.js";
 import { chat } from "./chat.js";
 import { checkOwner } from "./claude.js";
@@ -27,6 +27,8 @@ export class Budget extends DurableObject {
   correct(kind, estimate, actual, visitor, payer) { return correct(this.ctx.storage, Date.now(), kind, estimate, actual, visitor, payer); }
   spendMoney(amount, kind) { return spendMoney(this.ctx.storage, Date.now(), amount, kind); }
   correctMoney(estimate, actual, kind) { return correctMoney(this.ctx.storage, Date.now(), estimate, actual, kind); }
+  webLeft(amount, visitor) { return webLeft(this.ctx.storage, Date.now(), amount, visitor); }
+  spendWeb(amount, visitor) { return spendWeb(this.ctx.storage, Date.now(), amount, visitor); }
   wrongCode(visitor) { return wrongCode(this.ctx.storage, Date.now(), visitor); }
   locked(visitor) { return locked(this.ctx.storage, Date.now(), visitor); }
   used() { return used(this.ctx.storage, Date.now()); }
@@ -44,6 +46,8 @@ export default {
       correct: (kind, estimate, actual, payer) => counts.correct(kind, estimate, actual, visitor, payer),
       spendMoney: (amount, kind) => counts.spendMoney(amount, kind),
       correctMoney: (estimate, actual, kind) => counts.correctMoney(estimate, actual, kind),
+      webLeft: (amount) => counts.webLeft(amount, visitor),
+      spendWeb: (amount) => counts.spendWeb(amount, visitor),
       wrongCode: () => counts.wrongCode(visitor),
       locked: () => counts.locked(visitor),
     };

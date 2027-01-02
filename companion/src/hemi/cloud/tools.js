@@ -14,6 +14,7 @@ const MOST_NEW = 6; // facts to remember from one message
 const MOST_FOUND = 5; // sessions that a search may bring
 const MOST_CARDS = 3; // in one answer
 const LONGEST_MESSAGE = 3000; // characters
+const LONGEST_SEARCH = 200; // characters to search the web for
 
 const DAY_LENGTH = 86_400_000;
 const WEEK = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
@@ -66,16 +67,19 @@ const words = (value, most) => flat(typeof value === "string" ? value : "", most
 
 // What the page sent for this, cleaned: the day and time where the person is, the day of the session
 // that the chat is about, what Hemi knows about them (null when memory is off), how many other
-// sessions they have, and what a search in those brought. Without `now` the page is an older one that
-// shows no cards, so nothing is offered.
+// sessions they have, and what a search in those brought. `web` holds the words of a search of the web
+// once the person has pressed for it, and `online` says that the page can ask them to. Without `now`
+// the page is an older one that shows no cards, so nothing is offered.
 export function readTools(body) {
   const now = { day: dayOf(words(body?.now?.day, 10)), time: timesIn(words(body?.now?.time, 5))[0] };
-  if (!now.day || !now.time) return { now: null, day: "", facts: null, others: 0, found: null };
+  if (!now.day || !now.time) return { now: null, day: "", facts: null, others: 0, found: null, online: false, web: "" };
   return {
     now,
     day: dayOf(words(body.day, 10)),
     facts: Array.isArray(body.facts) ? body.facts.map((fact) => words(fact, LONGEST_FACT)).filter(Boolean).slice(0, MOST_KNOWN) : null,
     others: Number.isInteger(body.others) && body.others > 0 ? body.others : 0,
+    online: body.web === true,
+    web: words(body.web, LONGEST_SEARCH),
     found: Array.isArray(body.found) ? body.found.slice(0, MOST_FOUND).map((one) => ({
       title: words(one?.title, 80), day: dayOf(words(one?.day, 10)),
       lines: list(one?.lines).map((line) => ({ who: words(line?.who, 40), text: words(line?.text, 2000) })).filter(({ text }) => text),
@@ -85,18 +89,19 @@ export function readTools(body) {
 export const sizeOf = ({ facts, found }) => [...(facts ?? []), ...(found ?? []).flatMap(({ lines }) => lines.map(({ text }) => text))].reduce((sum, text) => sum + text.length, 0);
 
 const CANNOT = "You cannot look things up, open links, send, book, remind or remember other chats: say so plainly if they ask for it.";
-const CANNOT_ALONE = "You cannot search the web, open links or send anything yourself: say so plainly if they ask for that.";
-export const cannot = ({ now }) => (now ? CANNOT_ALONE : CANNOT);
+const CANNOT_ALONE = (online) => `You cannot ${online ? "" : "search the web, "}open links or send anything yourself: say so plainly if they ask for that.`;
+export const cannot = ({ now, online }) => (now ? CANNOT_ALONE(online) : CANNOT);
 export const writes = ({ now }) => (now ? " Short emails and texts that they want to send, you do write." : "");
 
 // What the AI is told. Every word of it is paid for with every question, so it is short. It first
 // names what the message asks for: a small model that has to do so keeps the two ways of answering
 // apart, and otherwise gives advice where someone only wanted a reminder.
-const KINDS = (others, facts) => `
+const KINDS = (others, facts, online) => `
 
 Begin every answer with <for>, the one word for what their last message asks for:
 - event, reminder or message: they want something in their calendar, to be reminded, or an email or a text to send. You do this yourself, at once, in its tag, also when something small is missing. In <say> write only "Here it is.", in their language: no advice, no question, and never that you added, set or sent it, because only they can, with the button that the page shows. Write a message as them, whole, with [name] or [time] where you lack something. Only when you cannot tell the day, ask for it.${others ? `
-- earlier: they ask about another chat or recording with you. Write only <search words="roof Tom"/>, or, when they name a time, <search words="roof Tom" when="last month"/>, with that time in English, such as yesterday, Monday, this week, 2 weeks ago, December or 2026-12-20. What is found then comes back to you.` : ""}
+- earlier: they ask about another chat or recording with you. Write only <search words="roof Tom"/>, or, when they name a time, <search words="roof Tom" when="last month"/>, with that time in English, such as yesterday, Monday, this week, 2 weeks ago, December or 2026-12-20. What is found then comes back to you.` : ""}${online ? `
+- web: they ask you to look something up online, or a good answer needs what you cannot know: what is new or changes (news, prices, fees, rules, dates, weather), something local, or what others already offer. Write <web words="the words to search for"/>, with the place and the year when they matter and nothing private, and in <say> one short sentence: what you do know, and that you can look it up. The page searches only when they press, so never say that you did.` : ""}
 - talk: everything else. Then answer as said above. Only when they ask what you can do, name all of this${facts ? ", and that you remember what they tell you about themselves" : ""}.`;
 const LOOKED = `
 
@@ -127,15 +132,16 @@ const SHAPE_REMEMBER = `
 const SHAPE_FORGET = `
 <forget>3</forget>`;
 
+export const nowInWords = (now) => `It is now ${weekday(now.day)} ${inWords(now.day)}, ${now.time}.`;
 // The part of the task that says what the AI can do, for a page that can show it.
-export function toolsFor({ now, day, lines, facts, others, found }) {
+export function toolsFor({ now, day, lines, facts, others, found, online }) {
   if (!now) return "";
   const next = Array.from({ length: 7 }, (_, at) => later(now.day, at + 1));
   const ends = (one, at) => at === 6 || next[at + 1].slice(0, 7) !== one.slice(0, 7); // the last day of its month here
   const days = next.map((one, at) => `${weekday(one).slice(0, 3)} ${ends(one, at) ? (one.slice(0, 4) === now.day.slice(0, 4) ? inWords(one).slice(0, -5) : inWords(one)) : Number(one.slice(8))}`);
   const memory = facts ? `${facts.length ? KNOWN : ""}${REMEMBER}${facts.length ? FORGET : ""}` : MEMORY_OFF;
   const from = day && lines.length ? ` The session is from ${weekday(day)} ${inWords(day)}: a day that is named in it counts from there.` : "";
-  return `${found ? (found.length ? LOOKED : NOT_FOUND) : KINDS(others, facts)}${memory}\nIt is now ${weekday(now.day)} ${inWords(now.day)}, ${now.time}. Next come ${days.join(", ")}.${from}`;
+  return `${found ? (found.length ? LOOKED : NOT_FOUND) : KINDS(others, facts, online)}${memory}\n${nowInWords(now)} Next come ${days.join(", ")}.${from}`;
 }
 export const shapeFirst = ({ now, found }) => (now && !found ? SHAPE_FIRST : "");
 export const shapeFor = ({ now, facts, found }) => (now ? `${found ? "" : SHAPE_MAKE}${facts ? SHAPE_REMEMBER : ""}${facts?.length ? SHAPE_FORGET : ""}${found ? "" : SHAPE_NOTE}` : "");
@@ -147,7 +153,7 @@ export const foundBlock = ({ found }) => (found?.length ? `<found>\n${found.map(
   `${at + 1} | "${title}"${day ? `, ${weekday(day)} ${inWords(day)}` : ""}`, ...lines.map(({ who, text }) => `${who || "Someone"}: ${text}`),
 ].join("\n")).join("\n")}\n</found>\n\n` : "");
 
-const ALONE = "event|reminder|search"; // tags that hold everything in their parts
+const ALONE = "event|reminder|search|web"; // tags that hold everything in their parts
 const AROUND = "message|remember|forget|sources"; // tags that stand around words
 export const TAGS = `${ALONE}|${AROUND}`;
 
@@ -169,7 +175,7 @@ const ASIDE = new RegExp(`<(?:${ALONE})\\b[^<>]*>|<(${AROUND})\\b[^<>]*>[\\s\\S]
 export const withoutTools = (text) => text.replace(ASIDE, " ");
 export const withoutFirst = (text) => text.replace(/<for>(?:[^<\n]{0,40}<\/for>|\s*\p{L}+)?/iu, "");
 
-const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+ /gm, "").replace(/[^\S\n]+/g, " ").trim();
+export const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+ /gm, "").replace(/[^\S\n]+/g, " ").trim();
 // The parts of one tag by their names, as in day="2027-01-05".
 const partsOf = (text) => Object.fromEntries([...text.matchAll(/([a-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map(([, name, one, other]) => [name.toLowerCase(), plain(one ?? other)]));
 const inside = (text, tag) => [...text.matchAll(new RegExp(`<${tag}\\b([^<>]*)>([\\s\\S]*?)</${tag}>`, "gi"))].map(([, parts, inner]) => ({ ...partsOf(parts), inner: inner.trim() }));
@@ -299,6 +305,7 @@ function messageFrom({ as = "", to: whom = "", about = "", inner }, { now }, typ
 }
 
 const READY = "Here it is.";
+const CAN_LOOK = "I can look that up.";
 const OVER = "That day or time is already over. Which one do you mean?";
 const MESSAGE_BROKE_OFF = "My message broke off halfway. Ask me again, or for a shorter one.";
 const NOTHING_DONE = "I have not sent or added anything: I can only make it ready for you. Tell me what it should say, or the day and the time.";
@@ -309,10 +316,10 @@ const FALSE = /\bI(?:['’]ve| have)?(?: just| now)? (?:sent|emailed|texted|sche
 // An AI writes "the user's sister" about someone who will read it themselves.
 const aboutThem = (fact) => fact.replace(/^the user['’]s /i, "Their ").replace(/\bthe user['’]s\b/gi, "their").replace(/^the user (\p{L})/iu, (_, first) => first.toUpperCase());
 
-// What the answer makes, as far as it holds: { cards, remember, forget, search, sources }, with only
-// what there is, and the words to say with it. `known` are all lines that a number can come from.
+// What the answer makes, as far as it holds: { cards, remember, forget, search, sources, web }, with
+// only what there is, and the words to say with it. `known` are all lines that a number can come from.
 export function actionsFrom(text, asked, say, changed, known) {
-  const { now, facts, others, found } = asked;
+  const { now, facts, others, found, online } = asked;
   if (!now) return { say };
   const typed = [...asked.said.filter(({ by }) => by === "you").map((one) => one.text), asked.message];
 
@@ -346,6 +353,7 @@ export function actionsFrom(text, asked, say, changed, known) {
   const numbers = (tag, most) => [...new Set(inside(text, tag).flatMap(({ inner }) => inner.match(/\d+/g) ?? []).map(Number))].filter((at) => at >= 1 && at <= most).map((at) => at - 1);
   const forget = numbers("forget", facts?.length ?? 0);
   const sources = numbers("sources", found?.length ?? 0).slice(0, 3);
+  const look = online && !found ? flat(alone(text, "web")[0]?.words ?? "", LONGEST_SEARCH) : "";
 
   if (!cards.length && over) say = OVER;
   else if (!cards.length && brokeOff) say = MESSAGE_BROKE_OFF;
@@ -354,10 +362,11 @@ export function actionsFrom(text, asked, say, changed, known) {
     const honest = sentences.filter((one) => !(cards.length ? CLAIM : FALSE).test(one));
     if (honest.length < sentences.length) say = [...honest, cards.length ? READY : NOTHING_DONE].join(" ");
   }
-  if (!say) say = cards.length ? READY : remember.length ? "Good to know." : forget.length ? "It is forgotten." : "";
+  if (!say) say = cards.length ? READY : look ? CAN_LOOK : remember.length ? "Good to know." : forget.length ? "It is forgotten." : "";
   return {
     say,
     ...(cards.length ? { cards: cards.slice(0, MOST_CARDS) } : {}),
     ...(remember.length ? { remember } : {}), ...(forget.length ? { forget } : {}), ...(sources.length ? { sources } : {}),
+    ...(look ? { web: { words: look } } : {}),
   };
 }
