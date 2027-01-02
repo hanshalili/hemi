@@ -5,6 +5,7 @@
 // Hemi can answer about them. They are sent only when the person presses Send, to Hemi's server on
 // Cloudflare (cloud/chat.js), and a line under the box says so.
 import { ownerHeaders } from "./claude.js";
+import { bestFirst } from "./match.js";
 import { parted } from "./tidy.js";
 
 // Characters of a session's words that go along: about half an hour of talk. Longer ones cost too
@@ -16,20 +17,12 @@ const MOST_SAID = 12_000; // characters of the chat before the question
 const OPENING = 3000; // of those, kept for the first message
 const MESSAGES = 100; // before the question, at most
 
-const SMALL = new Set("a an and are as at be but by can could did do does for from had has have hemi how i if in is it its me my not of on or our said say says she so that the their them then there they this to us was we were what when where which who why will with would you your".split(" "));
-const mainWords = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, ""));
-
 // The turns to send with a question, in order. A long session gives the lines that share the most
 // words with the question, a rare word counting for more, each with the lines around it.
 export function closest(turns, question, most = MOST) {
   const size = (turn) => turn.text.length + (turn.speaker?.length ?? 0) + 8;
   if (turns.reduce((sum, turn) => sum + size(turn), 0) <= most) return { turns, partly: false };
-  const words = turns.map((turn) => new Set(mainWords(`${turn.speaker ?? ""} ${turn.text}`)));
-  const asked = [...new Set(mainWords(question))].map((word) => {
-    const often = words.filter((line) => line.has(word)).length;
-    return { word, weight: often ? Math.log(1 + turns.length / often) : 0 };
-  });
-  const order = words.map((line, at) => ({ at, score: asked.reduce((sum, { word, weight }) => sum + (line.has(word) ? weight : 0), 0) })).sort((a, b) => b.score - a.score || a.at - b.at);
+  const order = bestFirst(turns.map((turn) => `${turn.speaker ?? ""} ${turn.text}`), question);
   const taken = new Set();
   let left = most;
   const take = (at) => {

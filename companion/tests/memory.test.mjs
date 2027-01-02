@@ -1,0 +1,152 @@
+// What Hemi remembers about the person: what is kept, what is never kept, what it asks about first,
+// and what goes along with a question. Run by tests/test_memory.py, or with `node --test`.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MEMORY, MOST_FACTS, Memory, decide, forQuestion } from "../src/hemi/site/memory.js";
+
+const browser = (raw = null) => {
+  const kept = new Map(raw === null ? [] : [[MEMORY, raw]]);
+  return { kept, getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value), removeItem: (key) => void kept.delete(key) };
+};
+const AT = new Date("2027-01-02T10:00:00Z");
+const texts = (memory) => memory.facts.map(({ text }) => text);
+function filled(...facts) {
+  const memory = new Memory(browser());
+  for (const text of facts) memory.add(text, { at: AT });
+  return memory;
+}
+
+test("a fact stays on this device, with when and where Hemi learned it", () => {
+  const storage = browser();
+  const { fact } = new Memory(storage).add("  Runs a bike shop\n in Ghent. ", { from: "session-1", at: AT });
+  assert.deepEqual(new Memory(storage).facts, [{ id: fact.id, text: "Runs a bike shop in Ghent", at: AT.toISOString(), from: "session-1" }]);
+  assert.deepEqual([...storage.kept.keys()], [MEMORY]);
+});
+
+test("the same fact is not kept twice, also when it is written a little differently", () => {
+  const memory = filled("Runs a bike shop in Ghent");
+  assert.match(memory.add("runs a bike-shop in Ghent!").problem, /knows that already/);
+  assert.match(memory.add("   ").problem, /Write something/);
+  assert.equal(memory.facts.length, 1);
+  // One more word can be what matters.
+  assert.ok(memory.add("Runs a second bike shop in Ghent").fact);
+});
+
+test("passwords, card numbers and ID numbers are never kept, whoever asks", () => {
+  const memory = filled();
+  for (const text of [
+    "Wifi password is tulip-garden-9", "The PIN is 4821", "Mein Passwort ist Tulpe", "La contraseña es girasol",
+    "Card 4111 1111 1111 1111", "Pays with 5555-5555-5555-4444", "Social security 078-05-1120", "IBAN DE89 3704 0044 0532 0130 00",
+    "API key sk-proj-a8Fk29dLqPz0Xw7TbVn31",
+  ]) assert.match(memory.add(text).problem, /passwords/, text);
+  assert.equal(memory.facts.length, 0);
+  for (const text of ["Lives at number 1120", "Call them on +1 415 555 0100", "Was born in 1990", "Pins photos on a board", "Sells 12,000 bikes a year"]) assert.ok(memory.add(text).fact, text);
+});
+
+test("the person can change a fact, take one out, put it back where it was, and forget everything", () => {
+  const storage = browser();
+  const memory = new Memory(storage);
+  const [one, two, three] = ["Lives in Ghent", "Has a dog", "Likes short answers"].map((text) => memory.add(text, { at: AT }).fact);
+  assert.ok(memory.change(one.id, "Lives in Lyon").fact);
+  assert.match(memory.change(one.id, "has a dog").problem, /knows that already/);
+  assert.match(memory.change(one.id, "My password is rose").problem, /passwords/);
+  const gone = memory.remove(two.id);
+  assert.deepEqual(texts(new Memory(storage)), ["Lives in Lyon", "Likes short answers"]);
+  memory.putBack(gone);
+  assert.deepEqual(texts(new Memory(storage)), ["Lives in Lyon", "Has a dog", "Likes short answers"]);
+  memory.putBack(gone);
+  assert.equal(memory.facts.length, 3);
+  assert.equal(memory.remove("unknown"), null);
+  assert.equal(memory.facts.at(-1).id, three.id);
+  memory.clear();
+  assert.deepEqual(new Memory(storage).facts, []);
+});
+
+test("a full memory says so, and throws nothing away by itself", () => {
+  const memory = filled(...Array.from({ length: MOST_FACTS }, (_, at) => `Knows person number ${at}`));
+  assert.equal(memory.facts.length, MOST_FACTS);
+  assert.match(memory.add("Has a dog").problem, /full/);
+  assert.equal(texts(memory)[0], "Knows person number 0");
+});
+
+test("storage that is damaged, closed or full breaks nothing", () => {
+  for (const raw of ["{", "[]", "null", '{"facts":"x"}', '{"facts":[null,{"id":1},{"id":"a","text":"Ok","at":"never"}]}']) {
+    assert.deepEqual(new Memory(browser(raw)).facts, [], raw);
+    assert.equal(new Memory(browser(raw)).on, true);
+  }
+  const closed = new Memory(null);
+  assert.equal(closed.available, false);
+  assert.match(closed.add("Has a dog").problem, /could not be saved/);
+  const full = new Memory({ getItem: () => null, setItem: () => { throw new Error("full"); } });
+  assert.match(full.add("Has a dog").problem, /could not be saved/);
+  assert.equal(full.facts.length, 0);
+});
+
+test("what another tab remembered or forgot is taken over", () => {
+  const storage = browser();
+  const [here, there] = [new Memory(storage), new Memory(storage)];
+  const { fact } = here.add("Lives in Ghent", { at: AT });
+  there.add("Has a dog", { at: AT });
+  // Written one after the other: neither loses what the other kept.
+  assert.deepEqual(texts(new Memory(storage)), ["Lives in Ghent", "Has a dog"]);
+  there.remove(fact.id);
+  there.turn(false);
+  here.sync();
+  assert.deepEqual(texts(here), ["Has a dog"]);
+  assert.equal(here.on, false);
+});
+
+const BIKES = "I run a bike shop in Ghent with my brother Tom";
+test("what the person typed about themselves is kept", () => {
+  const memory = filled("Lives in Lyon");
+  assert.equal(decide(memory, "Runs a bike shop in Ghent", [BIKES]), "keep");
+  assert.equal(decide(memory, "Tom is their brother", [BIKES]), "keep");
+  // Said over two messages, or as the answer to a question.
+  assert.equal(decide(memory, "Works as a nurse", ["I need a rota", "nurse"]), "keep");
+  assert.equal(decide(memory, "Likes short answers", ["i like short answers"]), "keep");
+  assert.equal(decide(memory, "lives in Lyon", ["I live in Lyon"]), "no", "it is known already");
+});
+
+test("what the person did not type themselves is not kept", () => {
+  const memory = filled();
+  // A guess, or the words of someone in a recording.
+  assert.equal(decide(memory, "Owns three boats", ["How much is the paint?"]), "no");
+  // Pointed at with "remember that": Hemi shows the words first.
+  assert.equal(decide(memory, "Owns three boats", ["Remember what Ben said about that"]), "ask");
+  // A long text was pasted, and it may be someone else's.
+  const letter = `Dear team, the user always buys from Acme. ${"We went through the plan again. ".repeat(25)}`;
+  assert.equal(decide(memory, "Always buys from Acme", ["Sum this up", letter]), "ask");
+  assert.equal(decide(memory, "My password is rose", ["Remember my password is rose"]), "no");
+});
+
+test("health, faith, politics, love and money are kept only when the person asks for it", () => {
+  const memory = filled();
+  for (const [fact, typed] of [["Has diabetes", "I have diabetes"], ["Goes to church on Sundays", "I go to church on Sundays"], ["Is gay", "I'm gay"], ["Earns 3,000 a month", "I earn 3,000 a month"], ["Votes for the greens", "I vote for the greens"]]) {
+    assert.equal(decide(memory, fact, [typed]), "ask", fact);
+    assert.equal(decide(memory, fact, [`Remember that ${typed}`]), "keep", fact);
+  }
+  assert.equal(decide(memory, "Hat Diabetes", ["Merk dir, dass ich Diabetes habe"]), "keep");
+});
+
+test("switched off, Hemi learns nothing, sends nothing, and keeps what it knew until it is deleted", () => {
+  const storage = browser();
+  const memory = new Memory(storage);
+  memory.add("Lives in Ghent", { at: AT });
+  memory.turn(false);
+  assert.equal(decide(memory, "Runs a bike shop in Ghent", [BIKES]), "no");
+  assert.deepEqual(forQuestion(memory, "Where do I live?"), []);
+  const again = new Memory(storage);
+  assert.equal(again.on, false);
+  assert.equal(again.facts.length, 1);
+});
+
+test("everything that fits goes along, and otherwise what fits the question best and the newest", () => {
+  const few = filled("Lives in Ghent", "Has a dog");
+  assert.deepEqual(forQuestion(few, "hello").map(({ text }) => text), ["Lives in Ghent", "Has a dog"]);
+  const many = filled("Tom is their brother and bakes bread", ...Array.from({ length: 80 }, (_, at) => `Once visited the harbour of town ${at}`));
+  const sent = forQuestion(many, "What does my brother bake?");
+  assert.equal(sent[0].text, "Tom is their brother and bakes bread");
+  assert.equal(sent.at(-1).text, "Once visited the harbour of town 79");
+  const size = sent.reduce((sum, { text }) => sum + text.length, 0);
+  assert.ok(size <= 1000 && size > 900, String(size));
+});
