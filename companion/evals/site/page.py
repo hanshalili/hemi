@@ -75,6 +75,14 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:
         pass
 
+    def do_POST(self) -> None:
+        """Hemi looks for facts about the person beside everything else. Here it finds none."""
+        self.rfile.read(int(self.headers["content-length"]))
+        about = self.path == "/api/about"
+        self.send_response(200 if about else 501)
+        self.end_headers()
+        self.wfile.write(b'{"about": []}' if about else b"{}")
+
 
 ON_THE_MAC = """
 window.hemiDemo = {
@@ -1024,7 +1032,8 @@ def check_chat(page: Page, address: str, shot: Callable[[str], None] = lambda na
     expect(page.locator(".is-thinking .busy-word")).not_to_be_empty()
     expect(page.locator("#send")).to_be_hidden()
     shot("7-chat-thinking")
-    assert sent[0] == {"message": "I want an app that says whose turn it is to cook", "said": []}
+    assert sent[0]["message"] == "I want an app that says whose turn it is to cook", sent
+    assert sent[0]["said"] == [] and "turns" not in sent[0], sent
     held.pop().fulfill(json={**plain, "say": "Nice. Who lives with you?"})
     expect(page.locator(".message.is-hemi")).to_contain_text("Who lives with you?")
     expect(page.locator(".is-thinking")).to_have_count(0)
@@ -1344,6 +1353,8 @@ def check_projects(page: Page, address: str) -> None:
 
     def reply(route: Route) -> None:
         name = route.request.url.rsplit("/", 1)[1]
+        if name == "about":
+            return route.fulfill(json={"about": []})
         asked.append((name, route.request.post_data_json))
         if name == "sum":
             route.fulfill(json={"notes": answers.pop(0)})
