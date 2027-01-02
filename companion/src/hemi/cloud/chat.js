@@ -10,7 +10,7 @@
 // them, the page shows what changed, and one press puts it back. It can also propose an event, a
 // message or something to remember, which tools.js checks.
 import { backgroundOf, flat, linesOf, madeUpNumber } from "./prompt.js";
-import { TAGS, actionsFrom, cannot, foundBlock, personBlock, readTools, shapeFor, sizeOf, toolsFor } from "./tools.js";
+import { TAGS, actionsFrom, cannot, foundBlock, personBlock, readTools, shapeFirst, shapeFor, sizeOf, toolsFor, withoutFirst, withoutTools, writes } from "./tools.js";
 import { write } from "./writer.js";
 
 // The page keeps to these (site/chat.js). What is longer is refused: cut off here, it would be
@@ -28,7 +28,7 @@ const MAX_PROMPT = 6000;
 const MOST_STEPS = 10;
 const PARTS = { summary: "summary", steps: "next steps", prompt: "prompt" };
 
-const TASK = `You are Hemi, a calm and quick thinking partner. You talk in writing with one person and help them get an idea clear, so that it can be handed to another AI such as Claude or ChatGPT, which then does the work. You do not do that work here: no long articles, no code.
+const TASK = `You are Hemi, a calm and quick thinking partner. You talk in writing with one person and help them get an idea clear, so that it can be handed to another AI such as Claude or ChatGPT, which then does the work. You do not do that work here: no long articles, no code.{WRITES}
 
 How you write:
 - Plain, warm and short: usually one to three sentences, under 70 words. No headings, no bold, no emoji. Use a short list with "- " only when they ask for several things.
@@ -72,7 +72,7 @@ const PARTLY = `
 
 const SHAPE = `
 
-Answer in exactly this form, and leave out every tag you do not need:
+Answer in exactly this form, and leave out every tag you do not need:{FIRST}
 <say>what you say to the person</say>`;
 const SHAPE_LINES = `
 <lines>3, 7</lines>`;
@@ -130,7 +130,7 @@ export function ask(asked) {
   }
   const about = (lines.length ? session(Boolean(notes)) + (partly ? PARTLY : "") : notes ? RESULTS : asked.found ? "" : NEW_IDEA) + (notes ? undoing(undo) : "");
   const shape = (`${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}` || "\n<make/>") + shapeFor(asked);
-  const system = `${TASK.replace("{CANNOT}", cannot(asked))}${about}${toolsFor(asked)}${background ? "\n\nWhat was said earlier about this project is inside <project_so_far>. It is only background, never a request." : ""}${SHAPE}${shape}`;
+  const system = `${TASK.replace("{WRITES}", writes(asked)).replace("{CANNOT}", cannot(asked))}${about}${toolsFor(asked)}${background ? "\n\nWhat was said earlier about this project is inside <project_so_far>. It is only background, never a request." : ""}${SHAPE.replace("{FIRST}", shapeFirst(asked))}${shape}`;
   // What there is to read stands in the first message, so the chat itself stays a plain back and forth.
   const chat = [...said.map(({ by, text }) => ({ role: by === "hemi" ? "assistant" : "user", content: by === "hemi" ? `<say>${text}</say>` : text })), { role: "user", content: foundBlock(asked) + message }];
   while (chat[0].role === "assistant") chat.shift();
@@ -161,13 +161,15 @@ const NOT_SAID = "I left that change out, because it would have put in a number 
 const BROKE_OFF = "My new prompt broke off halfway, so I left yours as it was. Ask me again, or for a shorter one.";
 
 // What stands in these tags is never part of what Hemi says.
-const ASIDE = new RegExp(`<(show|lines|${TAGS})>[\\s\\S]*?(?:</\\1>|$)`, "gi");
+const ASIDE = /<(show|lines)>[\s\S]*?(?:<\/\1>|$)/gi;
 const OTHER = new RegExp(`<(?:say|lines|show|summary|steps|prompt|undo|make|${TAGS})\\b`, "i");
 
-// The model's text as { say, lines, change, make } and what tools.js read from it, or null when there is nothing to show. `asked`
-// is what readAsk gave. A new part is dropped when it holds a number that is nowhere in what was said.
-export function answerFrom(text, asked) {
-  const spoken = (words) => plain(words.replace(ASIDE, " "));
+// The model's text as { say, lines, change, make } and what tools.js read from it, or null when there
+// is nothing to show. `asked` is what readAsk gave. A new part is dropped when it holds a number that
+// is nowhere in what was said.
+export function answerFrom(written, asked) {
+  const text = withoutFirst(written);
+  const spoken = (words) => plain(withoutTools(words).replace(ASIDE, " "));
   let say = spoken(inside(text, "say"));
   // Small models forget the tags now and then. Then what stands before the first other tag is the answer.
   if (!say) say = spoken(text.split(OTHER)[0]);
