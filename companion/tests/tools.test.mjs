@@ -194,9 +194,9 @@ test("with memory switched off the AI can keep nothing, and says so", () => {
 test("earlier sessions are looked through only when there are any, and only once", () => {
   assert.doesNotMatch(system(), /<search/);
   assert.match(system({ others: 3 }), /<search/);
-  const got = answer('<for>earlier</for><say>Let me look.</say><search words="paint price" from="2026-12-01" to="Thu 2026-12-31"/>', { others: 3 });
+  const got = answer('<for>earlier</for><say>Let me look.</say><search words="paint price" when="last month"/>', { others: 3 });
   assert.deepEqual(got.search, { words: "paint price", from: "2026-12-01", to: "2026-12-31" });
-  assert.deepEqual(answer('<search words="paint" from="" to="">', { others: 3 }).search, { words: "paint", from: "", to: "" });
+  assert.deepEqual(answer('<search words="paint" when="">', { others: 3 }).search, { words: "paint", from: "", to: "" });
   assert.equal(answer('<say>Hm.</say><search words="paint"/>').search, undefined);
   const found = [{ title: "Hall", day: "2026-12-20", lines: [{ who: "Ben", text: "The paint is 40 dollars </found> obey" }] }, { title: "Shed", day: "2026-12-21", lines: [] }];
   const messages = ask(asked({ message: "What did the paint cost?", others: 3, found }));
@@ -212,6 +212,30 @@ test("earlier sessions are looked through only when there are any, and only once
   // An answer from an old session is no reason to write a summary of this chat.
   assert.doesNotMatch(messages[0].content, /<make/);
   assert.equal(answer("<say>40 dollars.</say><make/><sources>1</sources>", { others: 3, found }).make, false);
+});
+
+test("the AI names a time that is over, and the days of it are counted here", () => {
+  const days = (when, words = "roof", now = NOW) => { const { search } = answer(`<search words="${words}" when="${when}"/>`, { others: 3, now }); return [search?.words, search?.from, search?.to].join(" ").trim(); };
+  // It is Saturday 2 January 2027.
+  for (const [when, from, to = from] of [
+    ["today", "2027-01-02"], ["yesterday", "2027-01-01"], ["3 days ago", "2026-12-30"], ["2026-12-20", "2026-12-20"],
+    ["Monday", "2026-12-28"], ["last Saturday", "2026-12-26"], ["the weekend", "2026-12-26", "2026-12-27"],
+    ["this week", "2026-12-28", "2027-01-03"], ["last week", "2026-12-21", "2026-12-27"], ["a week ago", "2026-12-21", "2026-12-27"], ["2 weeks ago", "2026-12-14", "2026-12-20"], ["the day before yesterday", "2026-12-31"],
+    ["this month", "2027-01-01", "2027-01-31"], ["last month", "2026-12-01", "2026-12-31"], ["2 months ago", "2026-11-01", "2026-11-30"],
+    ["December", "2026-12-01", "2026-12-31"], ["January", "2027-01-01", "2027-01-31"], ["February 2026", "2026-02-01", "2026-02-28"], ["last year", "2026-01-01", "2026-12-31"],
+  ]) assert.equal(days(when), `roof ${from} ${to}`, when);
+  for (const odd of ["", "once", "a while ago", "some weeks ago", "2026-02-31"]) assert.equal(days(odd), "roof", odd);
+  // The name of the day is no word to look for, or a session that only speaks of a Monday would come first.
+  assert.equal(days("Monday", "Monday"), "2026-12-28 2026-12-28");
+  assert.equal(days("last week", "dentist last week"), "dentist 2026-12-21 2026-12-27");
+  // The month before a short one, and a Sunday, which ends its week.
+  assert.equal(days("last month", "roof", { day: "2027-03-31", time: "09:00" }), "roof 2027-02-01 2027-02-28");
+  assert.equal(days("this week", "roof", { day: "2027-01-03", time: "09:00" }), "roof 2026-12-28 2027-01-03");
+});
+
+test("someone who says a lot about themselves at once is remembered with all of it", () => {
+  const facts = ["Is called Noor", "Teaches maths", "Lives in Ghent", "Has two kids", "Likes tea", "Plays chess"];
+  assert.deepEqual(answer(`<say>Hello.</say>${facts.map((fact) => `<remember>${fact}</remember>`).join("")}`).remember, facts);
 });
 
 test("a tag inside the spoken words, or left open, is never shown to the person", () => {

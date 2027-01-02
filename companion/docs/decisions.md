@@ -230,9 +230,11 @@ The AI has to name the line that says it, and most words of the fact have to be 
 
 ### Earlier sessions are searched on the device
 
-The AI says which words and days to look for, the page searches, and the AI answers from the few lines that fit. So it takes two calls, and no session leaves the device for the search itself. There is no index to keep and nothing to delete twice.
+The AI says which words and time to look for, the page searches, and the AI answers from the few lines that fit. So it takes two calls, and no session leaves the device for the search itself. There is no index to keep and nothing to delete twice.
 
-The search goes by words, rare ones counting for more. It can miss something that was said in other words. The days count for less than the words: Gemma once wrote today's date when nobody had named a day, and the right session would never have been found. So when the words fit much better on other days, those sessions come along too, each with its day. Sessions that were kept from the AI, because someone said "stop" or sound stays on the device, are kept from it here too.
+The search goes by words, rare ones counting for more. It can miss something that was said in other words. Sessions that were kept from the AI, because someone said "stop" or sound stays on the device, are kept from it here too.
+
+The AI only names the time, such as "last month", and code counts the days. Asked for the days themselves, Gemma took the coming Monday for the last one. The days also count for less than the words, because people remember a day wrong and Gemma sometimes names one that nobody said: when the words fit much better on other days, those sessions come along too, each with its day.
 
 ## Privacy and safety
 
