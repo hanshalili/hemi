@@ -214,6 +214,19 @@ test("earlier sessions are looked through only when there are any, and only once
   assert.equal(answer("<say>40 dollars.</say><make/><sources>1</sources>", { others: 3, found }).make, false);
 });
 
+test("what must be done before a time comes half an hour before it, and the AI only names that time", () => {
+  const time = (attributes) => answer(`<reminder what="Send the invoice before noon" day="Mon 2027-01-04" ${attributes}/>`).cards[0].time;
+  assert.equal(time('by="12:00"'), "11:30");
+  assert.equal(time('by="9:15"'), "08:45");
+  assert.equal(time('by="00:00"'), "23:30", "by midnight is still that day");
+  // A time that was said stays as it was said.
+  assert.equal(time('time="18:00"'), "18:00");
+  assert.equal(time('time="18:00" by="18:00"'), "18:00");
+  assert.doesNotMatch(system(), /half an hour/);
+  const today = (time) => answer('<reminder what="Call before noon" day="2027-01-02" by="12:00"/>', { now: { day: "2027-01-02", time } }).cards?.[0].time;
+  assert.deepEqual([today("10:30"), today("11:45"), today("12:30")], ["11:30", "12:00", undefined]);
+});
+
 test("the AI names a time that is over, and the days of it are counted here", () => {
   const days = (when, words = "roof", now = NOW) => { const { search } = answer(`<search words="${words}" when="${when}"/>`, { others: 3, now }); return [search?.words, search?.from, search?.to].join(" ").trim(); };
   // It is Saturday 2 January 2027.

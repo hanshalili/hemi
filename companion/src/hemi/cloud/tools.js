@@ -121,7 +121,7 @@ const SHAPE_MAKE = `
 <reminder what="Call Ana" day="Ddd YYYY-MM-DD" time="18:00" every="day"/>
 <message as="email" to="Ana" about="the subject of an email">the whole message</message>`;
 const SHAPE_NOTE = `
-In an event or a reminder, give only what they said: minutes when they said how long, last when it takes several days or stops coming back, every (day, weekday, week, month or year, or its days, such as "Tue, Thu") when it comes back. What must be done before noon or by five starts half an hour before that, and its title says so. A message is an email or a text.`;
+In an event or a reminder, give only what they said: minutes when they said how long, last when it takes several days or stops coming back, every (day, weekday, week, month or year, or its days, such as "Tue, Thu") when it comes back. Something that must be done before noon gets by="12:00" in place of its time, and its title says so. A message is an email or a text.`;
 const SHAPE_REMEMBER = `
 <remember>Runs a bike shop</remember>`;
 const SHAPE_FORGET = `
@@ -226,6 +226,13 @@ function onThat(day, names, comes, time, now, lines) {
   return [1, -1, 2, -2, 3, -3, 4, 5, 6].map((by) => later(day, by)).find((one) => is(one) && one > now.day) ?? day;
 }
 
+// What must be done before a time comes half an hour earlier, unless that is over. Gemma once took that
+// half hour off a plain "at six" too, so it only names the time.
+function before(time, day, now) {
+  const early = (minutesOf(time) + 1410) % 1440;
+  const start = `${String(Math.floor(early / 60)).padStart(2, "0")}:${String(early % 60).padStart(2, "0")}`;
+  return day === now.day && start <= now.time ? time : start;
+}
 // Without a time, a reminder comes at nine in the morning, and one for today in the next hours.
 function reminderTime(day, now) {
   const hour = Math.ceil((minutesOf(now.time) + 30) / 60);
@@ -240,7 +247,8 @@ function eventFrom(parts, kind, now, lines) {
   if (!title || !given || given > later(now.day, 5 * 366)) return {};
   const [start = "", end] = timesIn(parts.time ?? "");
   let day = onThat(given, on ?? namesIn(parts.day ?? "").slice(0, 1), Boolean(on), start, now, lines);
-  let time = start || (kind === "reminder" ? reminderTime(day, now) : "");
+  const [by] = timesIn(parts.by ?? "");
+  let time = start || (by ? before(by, day, now) : kind === "reminder" ? reminderTime(day, now) : "");
   const gone = () => day < now.day || (day === now.day && time && time <= now.time);
   if (every) {
     const misses = () => (every === "weekday" ? WEEKEND.includes(short(day)) : on && !on.includes(short(day)));
