@@ -35,7 +35,7 @@ Answer with one JSON object with these keys, in this order:
 - "steps": everything someone will do, offered to do, needs to do or was asked to do, each as {"text", "who"}. "text" starts with a verb, is at most 16 words, makes sense by itself and includes the deadline, person or amount if one was said anywhere in the recording. "who" is the name of the person who will do it, or "" when that is not known or one person is thinking out loud. Join steps that are one errand. In the order to do them. At most 10. Not a feature of something they want to make, and not something they decided against or put off.
 - "open": what they were unsure about or left unanswered, each as one short question. Leave out a question that was answered later in the recording or that a step already covers. At most 5.
 - "points": other facts and ideas worth keeping that the summary and the lists above do not say, each one short sentence, most important first. At most 8.
-- "project": only if they want to make or start something, such as an app, a page, a business or an event, {"name": at most 4 words, "goal": one sentence that says what it is and for whom}. Chores, plans for a trip and thoughts are not a project. Otherwise null.
+- "project": only if they want to make or start something, such as an app, a page, a business or an event, {"name": at most 4 words, "goal": one sentence that says what it is and for whom}. Chores, plans for a trip and thoughts are not a project. Otherwise null.{ABOUT}
 
 An empty list is a good answer. Add nothing that was not said.`;
 
@@ -45,11 +45,9 @@ const WHICH = `
 Inside <projects> are projects they talked about in earlier recordings, one per line as "number | name: what is known". They are there only to tell whether this recording goes on with one of them. Never put anything from them into the notes. Add one more key to the object, at the end:
 - "continues": {"project": the number of the project this recording goes on with, "sure": true or false}, or null when it is about none of them. "sure" is true only when they name the project, or speak of a thing that is part of that project and of no other. When it could be one of them but they do not say which, give the likeliest with "sure": false. A new idea, a chore or a thought that has nothing to do with them is null. Fill in every other key just as you would without <projects>: a new idea for something to make, however short, still gets its "kind" and its "project". Only when this recording goes on with one of them is "project" null.`;
 
-// Added only when the page asked for it: one person spoke, and remembering is on.
+// Added to the keys only when the page asked for it: one person spoke, and remembering is on.
 const ABOUT = `
-
-Add one more key to the object, at the end:
-- "about": lasting facts that the person tells about themselves, which would help someone who works for them again in a month: what they do, where they live, who the people around them are, what they use or know, how they like things done. Each as {"fact": at most 12 words that start with a verb, such as "Runs a bakery in Lyon" or "Is new to code", "line": the number of the line that says it}. Never a plan, task, wish or idea, nothing about the thing they want to make, and nothing about health, faith, politics, love or money. At most 3. Most recordings have none: then it is an empty list.`;
+- "about": lasting facts that the person tells about themselves, which would help someone who works for them again in a month: what they do, where they live, who the people around them are, what they use or know, how they like things done. Each as {"fact": at most 12 words that start with a verb, such as "Runs a bakery in Lyon" or "Is new to code", "line": the number of the line that says it}. Never a plan, task, wish or idea, nothing about the thing they want to make, and nothing about health, faith, politics, love or money. At most 3, and most recordings have none.`;
 
 const MOST_PROJECTS = 8;
 // The projects as the page sent them, cleaned: [{ name, about }].
@@ -68,7 +66,7 @@ const one = (text, most) => {
 export function ask(lines, projects = [], typed = false, learning = false) {
   const recording = lines.map((line, at) => `${at + 1} | ${line.who || "Someone"}: ${line.text}`).join("\n");
   return [
-    { role: "system", content: `${TASK}${projects.length ? WHICH : ""}${learning ? ABOUT : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. This time "steps" is never empty, whatever is said above: give the two or three first things the person can do to get this going, such as asking the others something that is still open. Each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
+    { role: "system", content: `${TASK.replace("{ABOUT}", learning ? ABOUT : "")}${projects.length ? WHICH : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. This time "steps" is never empty, whatever is said above: give the two or three first things the person can do to get this going, such as asking the others something that is still open. Each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
     { role: "user", content: `${projects.length ? `<projects>\n${projects.map(({ name, about }, at) => `${at + 1} | ${name}: ${about}`).join("\n")}\n</projects>\n` : ""}<recording>\n${recording}\n</recording>` },
   ];
 }

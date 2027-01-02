@@ -115,7 +115,7 @@ test("the page sends only the words and who said them, and falls back in plain w
     sent = { address, body: JSON.parse(options.body) };
     return Response.json({ prompt: " I want snacks. ", by: "gemma" });
   });
-  assert.deepEqual(ok, { prompt: "I want snacks.", by: "gemma" });
+  assert.deepEqual(ok, { prompt: "I want snacks.", by: "gemma", knew: false });
   assert.equal(sent.address, "/api/prompt");
   assert.deepEqual(sent.body, { turns: [{ who: "", text: "line 0" }, { who: "", text: "line 1" }], kind: "" });
   await tidy({ ...conversation([""]), notes: { kind: "plan" } }, async (address, options) => { sent = JSON.parse(options.body); return Response.json({}); });
@@ -158,6 +158,21 @@ test("what Hemi knows about the person goes beside the words, cleaned, and only 
   assert.deepEqual(sent.person, ["Runs a bike shop"]);
   await tidy(conversation([""]), answer, null, []);
   assert.equal("person" in sent, false);
+});
+
+test("what Hemi knew and used is a plain line in the prompt, and the page is told", async () => {
+  const wrote = async (text, person) => {
+    const { env, budget } = pretend({ text });
+    return (await prompt(post({ ...SAID, ...(person ? { person } : {}) }), env, budget)).json();
+  };
+  const used = "I want a page for repairs.\n<me>I am new to code.</me>\nStart by asking what I have.";
+  assert.deepEqual(await wrote(used, ["Is new to code"]), { prompt: "I want a page for repairs.\nI am new to code.\nStart by asking what I have.", by: "gemma", knew: true });
+  assert.equal("knew" in await wrote("I want a page for repairs.", ["Is new to code"]), false);
+  for (const odd of ["I want a page. <me></me>", "I want a page.\n<me>\n</me>"]) assert.deepEqual(await wrote(odd, ["Is new to code"]), { prompt: "I want a page.", by: "gemma" });
+  // Nothing was known, so nothing can come from it.
+  assert.equal("knew" in await wrote(used), false);
+  const answer = async () => Response.json({ prompt: "x", by: "gemma", knew: true });
+  assert.equal((await tidy(conversation([""]), answer, null, ["Is new to code"])).knew, true);
 });
 
 test("each kind of talk gets its own instructions and example, and an unknown kind gets plain ones", () => {

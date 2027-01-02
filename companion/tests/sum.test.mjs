@@ -173,6 +173,9 @@ test("nobody is asked what they told about themselves unless the page asked for 
   assert.doesNotMatch(ask(SHOP)[0].content, /"about"/);
   assert.equal("about" in notesFrom(JSON.stringify({ summary: "Fine.", about: [{ fact: "Runs a bike shop in Ghent", line: 1 }] }), SHOP), false);
   assert.match(ask(SHOP, [], false, true)[0].content, /"about"/);
+  // It stands among the other keys. At the very end it drew attention away from the misheard words.
+  assert.match(ask(SHOP, [], false, true)[0].content, /"about"[^\n]*\n\nAn empty list is a good answer\. Add nothing that was not said\.$/);
+  assert.doesNotMatch(ask(SHOP)[0].content, /\{ABOUT\}/);
   const text = JSON.stringify({ ...WROTE, about: [{ fact: "Will call the hall", line: 1 }] });
   const asked = pretend({ text });
   const { notes } = await (await sum(post({ ...SAID, learn: true }), asked.env, asked.budget)).json();

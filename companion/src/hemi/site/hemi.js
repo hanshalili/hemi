@@ -673,7 +673,7 @@ async function writePrompt(conversation, next) {
   const project = conversation.belongs && otherProjects(conversation).find(({ id }) => id === conversation.belongs.id);
   const known = originOf(conversation) === "overheard" ? [] : forQuestion(memory, conversation.turns.map(({ text }) => text).join(" "));
   const wrote = await tidy(conversation, fetch, project ? backgroundFor(project) : null, known.map(({ text }) => text));
-  conversation.knew = wrote.prompt ? known.length : 0;
+  conversation.knew = Boolean(wrote.knew);
   // Without an answer there is still a prompt: the one put together here from the summary.
   conversation.made.prompt = wrote.prompt ? tidied(wrote.prompt, conversation, at)
     : notes.project ? projectPrompt(notes, conversation, at)
@@ -823,9 +823,8 @@ function promptPart(conversation) {
   copy.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into your AI.", copy));
   const actions = element("div", "work-actions");
   actions.append(...openLinks(() => conversation.made.prompt, (event, words) => copyPrompt(conversation, done, words)), copy);
-  // What Hemi knows about the person can be in these words, which go to another company.
   const knew = element("p", "work-note");
-  knew.append("Hemi also used what it remembers about you. ", press("Open Memory", openMemory, "link"));
+  knew.append("It also uses something that Hemi remembers about you. ", press("Open Memory", openMemory, "link"));
   return [...part, box, actions, ...(conversation.knew ? [knew] : []), done];
 }
 
