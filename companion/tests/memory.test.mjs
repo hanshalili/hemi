@@ -210,7 +210,10 @@ const SHOP = ["So I run a bike shop in Ghent", "and it gets busy in spring", "so
 const told = (...found) => factsFrom(JSON.stringify({ about: found }), linesOf({ turns: SHOP }));
 test("a fact from a recording counts only when the line it names says it", () => {
   assert.deepEqual(told({ fact: "Runs a bike shop in Ghent", line: 1 }, { fact: "Has a brother called Tom.", line: 4 }), ["Runs a bike shop in Ghent", "Has a brother called Tom"]);
-  assert.deepEqual(told({ fact: "Lives in Ghent", line: 1 }), ["Lives in Ghent"]);
+  // "Hates" is in "I hate". But who works in a shop does not own it, and need not live beside it.
+  const hates = linesOf({ turns: [{ text: "I hate phone calls so always suggest an email" }, { text: "the bakery is quiet in the morning" }] });
+  assert.deepEqual(factsFrom('{"about": [{"fact": "Hates phone calls and prefers email", "line": 1}, {"fact": "Runs a bakery", "line": 2}]}', hates), ["Hates phone calls and prefers email"]);
+  assert.deepEqual(told({ fact: "Lives in Ghent", line: 1 }), []);
   // Said one line away is near enough. A guess, a number nobody said and an odd shape are nothing.
   assert.deepEqual(told({ fact: "Has a shop that is busy in spring", line: 3 }), ["Has a shop that is busy in spring"]);
   for (const odd of [{ fact: "Owns three boats", line: 1 }, { fact: "Runs a bike shop in Ghent", line: 4 }, { fact: "Runs 2 bike shops in Ghent", line: 1 }, { fact: "Runs a bike shop", line: 9 }, { fact: "", line: 1 }, "Runs a bike shop", null, 5]) assert.deepEqual(told(odd), [], JSON.stringify(odd));
