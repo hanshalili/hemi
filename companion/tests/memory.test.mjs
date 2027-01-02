@@ -147,11 +147,13 @@ test("the idea of a chat, and what is only for today, is kept only when the pers
   for (const [fact, said] of [
     ["Wants to build a tool-sharing app", "I want to build a tool-sharing app"], ["Is planning a podcast about bikes", "I'm planning a podcast about bikes"],
     ["Feels stuck today", "I feel stuck today"], ["Is at the airport right now", "I'm at the airport right now"],
+    ["Möchte einen Podcast über Räder machen", "Ich möchte einen Podcast über Räder machen"], ["Quiere abrir una librería", "Quiero abrir una librería"], ["Veut ouvrir un café à Lyon", "Je veux ouvrir un café à Lyon"],
   ]) {
     assert.equal(decide(memory, fact, typed(said)), "no", fact);
     assert.equal(decide(memory, fact, typed(`Remember that ${said}`)), "keep", fact);
   }
-  for (const [fact, said] of [["Wants short answers", "I want short answers"], ["Wants to be called Sam", "I want to be called Sam"], ["Plans weddings for a living", "I plan weddings for a living"]]) {
+  for (const [fact, said] of [["Wants short answers", "I want short answers"], ["Wants to be called Sam", "I want to be called Sam"], ["Plans weddings for a living", "I plan weddings for a living"],
+    ["Möchte kurze Antworten", "Ich möchte kurze Antworten"], ["Quiere respuestas cortas", "Quiero respuestas cortas"]]) {
     assert.equal(decide(memory, fact, typed(said)), "keep", fact);
   }
 });

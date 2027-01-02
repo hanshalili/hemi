@@ -34,8 +34,14 @@ const PRIVATE = /\b(?:diagnos|disease|illness|cancer|diabet|hiv\b|aids\b|depress
 const ASKED = /\b(?:remember|memori[sz]e|don['’]?t forget|keep in mind|merke? dir|vergiss nicht|denk dran|recuerda|no olvides|retiens|souviens|n['’]oublie pas|ricorda|non dimenticare|lembre|lembra|não (?:se )?esque|onthoud|vergeet niet|pamiętaj|zapamiętaj|hatırla|unutma)|запомни|не забудь|запам['’]ятай|记住|記住|記得|覚えて|기억해|تذكر|याद रख/iu;
 
 // What someone wants to make is the idea of the chat, which is saved as a session, and what is only for
-// today is soon wrong. Both are kept only when the person asks for it. In English only, as above.
-const PASSING = /^(?:wants? to (?!be called)|(?:would like|hopes?|plans?|intends?|is trying) to\b|is (?:planning|thinking (?:of|about))\b|feels?\b)|\b(?:today|tonight|tomorrow|right now|at the moment|this (?:morning|afternoon|evening|week|weekend))\b/i;
+// today is soon wrong. Both are kept only when the person asks for it. "Wants to open a café" is
+// known by its verb, so that "Wants short answers" stays, also in German, Spanish, Portuguese, French
+// and Italian.
+const WISH = [
+  /^(?:wants? to (?!be called)|(?:would like|hopes?|plans?|intends?|is trying) to\b|is (?:planning|thinking (?:of|about))\b|feels?\b)/i,
+  /^[Mm]öchte\b(?!.*\bgenannt\b).*\s\p{Ll}+n$/u, /^(?:quiere|quisiera|quer|veut|voudrait|vuole|vorrebbe) (?!(?:ser|être|essere)\b)\p{L}+re?(?!\p{L})/iu,
+];
+const FOR_NOW = /\b(?:today|tonight|tomorrow|right now|at the moment|this (?:morning|afternoon|evening|week|weekend)|heute|hoy|oggi|hoje|aujourd['’]hui)\b/i;
 
 const LONG = 600; // characters. What is longer was most likely pasted.
 const READ = 4000; // characters of a recording that are looked through for facts
@@ -155,7 +161,7 @@ export function decide(memory, text, { origin, words }) {
   if (authorize("remember", origin) !== "run" || !memory.on || !memory.available || !fact || isSecret(fact) || memory.knows(fact)) return "no";
   if (origin !== "owner_request") return isIn(fact, words.join(" ")) && !PRIVATE.test(fact) ? "ask" : "no";
   const asked = ASKED.test(words.at(-1) ?? "");
-  if (PASSING.test(fact) && !asked) return "no";
+  if (!asked && [FOR_NOW, ...WISH].some((sign) => sign.test(fact))) return "no";
   if (isIn(fact, words.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
   return asked || isIn(fact, words.join(" ")) ? "ask" : "no";
 }
