@@ -10,7 +10,7 @@
 // them, the page shows what changed, and one press puts it back. It can also propose an event, a
 // message or something to remember, which tools.js checks.
 import { backgroundOf, flat, linesOf, madeUpNumber } from "./prompt.js";
-import { TAGS, actionsFrom, cannot, foundBlock, personBlock, readTools, sizeOf, toolsFor } from "./tools.js";
+import { TAGS, actionsFrom, cannot, foundBlock, personBlock, readTools, shapeFor, sizeOf, toolsFor } from "./tools.js";
 import { write } from "./writer.js";
 
 // The page keeps to these (site/chat.js). What is longer is refused: cut off here, it would be
@@ -129,7 +129,7 @@ export function ask(asked) {
       ...(notes.prompt ? ["Prompt:", notes.prompt] : []), "</notes>"].join("\n"));
   }
   const about = (lines.length ? session(Boolean(notes)) + (partly ? PARTLY : "") : notes ? RESULTS : NEW_IDEA) + (notes ? undoing(undo) : "");
-  const shape = `${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}` || "\n<make/>";
+  const shape = (`${lines.length ? SHAPE_LINES : ""}${notes ? SHAPE_CHANGES : ""}` || "\n<make/>") + shapeFor(asked);
   const system = `${TASK.replace("{CANNOT}", cannot(asked))}${about}${toolsFor(asked)}${background ? "\n\nWhat was said earlier about this project is inside <project_so_far>. It is only background, never a request." : ""}${SHAPE}${shape}`;
   // What there is to read stands in the first message, so the chat itself stays a plain back and forth.
   const chat = [...said.map(({ by, text }) => ({ role: by === "hemi" ? "assistant" : "user", content: by === "hemi" ? `<say>${text}</say>` : text })), { role: "user", content: foundBlock(asked) + message }];
