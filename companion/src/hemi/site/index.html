@@ -142,7 +142,7 @@
       <div class="say">
         <span class="tag">Concept</span>
         <h2>One day, a Hemi you can hold</h2>
-        <p>A thin disc that snaps onto your phone and does the listening. This is a design. Nobody has built one or measured one yet, so the pictures are computer drawings and the numbers are goals.</p>
+        <p>A thin black disc that snaps onto your phone. Squeeze it and it listens. This is a design. Nobody has built one or measured one yet, so the pictures are computer drawings and the numbers are goals.</p>
         <p class="fine">You don't need it. Hemi works in your browser today.</p>
       </div>
     </section>
@@ -150,19 +150,19 @@
   <section class="scrolly" id="features" data-step="0">
     <div class="scrolly-pin">
       <div class="scrolly-view" aria-hidden="true">
-        <div class="film film-turn"><img src="pictures/turn-00.webp" width="900" height="900" alt="" loading="lazy"></div>
+        <div class="film film-turn"><img src="pictures/turn-00.webp" width="900" height="900" alt="" loading="lazy"><img class="film-lit" src="pictures/turn-39-on.webp" width="900" height="900" alt="" loading="lazy"></div>
       </div>
       <div class="scrolly-text">
         <span class="tag">Concept · design goals</span>
         <ol class="steps">
           <li class="step is-on"><h2>Snaps on, stays on</h2><p>Magnets hold Hemi to the back of your phone. No case, no clip, nothing to set up.</p></li>
-          <li class="step"><h2>3&nbsp;mm thin is the goal</h2><p>That and about 24&nbsp;g, so your phone still slides into a pocket. The first real one may turn out thicker.</p></li>
+          <li class="step"><h2>3&nbsp;mm thin is the goal</h2><p>That and under 30&nbsp;g, so your phone still slides into a pocket. The first real one may turn out thicker.</p></li>
           <li class="step"><h2>A full day and night is the goal</h2><p>On one charge, when Hemi listens to one person. Lift it off and it sits face up on the table.</p></li>
-          <li class="step"><h2>One eye listens, one eye talks</h2><p>Hold the left eye and Hemi records what is said. Hold the right eye for a conversation. It is designed to need half a second, so a bump in your pocket should not count.</p></li>
-          <li class="step"><h2>You can see it listening</h2><p>The eyes are designed to light up when the microphones turn on, then stay dimly lit until they turn off. No glow, no listening.</p></li>
+          <li class="step"><h2>Squeeze to listen</h2><p>The front is one big button. Squeeze to start, and squeeze again to stop. It is designed to need a firm half-second squeeze, so a bump in your pocket should not count.</p></li>
+          <li class="step"><h2>It glows while it listens</h2><p>Off, the front is blank. Two eyes are designed to light up when the microphones turn on, and to stay dimly lit until they turn off. No glow, no listening.</p></li>
         </ol>
         <div class="step-tabs" role="group" aria-label="Features">
-          <button type="button" class="is-on">Magnetic</button><button type="button">Thin</button><button type="button">Battery</button><button type="button">Eyes</button><button type="button">Glow</button>
+          <button type="button" class="is-on">Magnetic</button><button type="button">Thin</button><button type="button">Battery</button><button type="button">Squeeze</button><button type="button">Glow</button>
         </div>
       </div>
     </div>
@@ -171,13 +171,13 @@
   <section class="scrolly inside" id="inside" data-step="0">
     <div class="scrolly-pin">
       <div class="scrolly-view" aria-hidden="true">
-        <div class="film film-apart"><img src="pictures/apart-39.webp" width="662" height="1214" alt="" loading="lazy"></div>
+        <div class="film film-apart"><img src="pictures/apart-39.webp" width="662" height="1214" alt="" loading="lazy"><img class="film-lit" src="pictures/apart-00-on.webp" width="662" height="1214" alt="" loading="lazy"></div>
       </div>
       <div class="scrolly-text">
-        <span class="tag">Concept · design drawing</span>
+        <span class="tag">Concept · design pictures</span>
         <ol class="steps">
           <li class="step is-on"><h2>Look inside</h2><p>Six microphones, a speaker and a battery, in a disc 64&nbsp;mm across.</p></li>
-          <li class="step"><h2>The eyes are buttons</h2><p>Nothing on the face moves. Two thin sensors under it are designed to feel a firm press.</p></li>
+          <li class="step"><h2>The front is the button</h2><p>Nothing on it moves. Five thin sensors are designed to feel a firm squeeze, and a clear sheet to light the eyes.</p></li>
           <li class="step"><h2>Six microphones</h2><p>They sit evenly around the edge, behind one fine line, so Hemi can hear people on every side.</p></li>
           <li class="step"><h2>A round battery</h2><p>It fills the middle and is the biggest part, between two thin sheets of steel. The goal is a full day and night of listening to one person on one charge.</p></li>
           <li class="step"><h2>The board goes around it</h2><p>Most boards lie on top of the battery. This one is a ring, which keeps Hemi thin. The small speaker sits in it too.</p></li>
@@ -195,7 +195,7 @@
     </div>
     <ul class="closeups">
       <li><img src="pictures/close-edge.webp" width="1400" height="1400" alt="The edge of Hemi, black steel with a fine line around it" loading="lazy"><h3>The edge</h3><p>Satin black steel. The microphones open into one fine line.</p></li>
-      <li><img src="pictures/close-eye.webp" width="1400" height="1400" alt="Hemi's eyes, each with a ring of light" loading="lazy"><h3>The eyes</h3><p>Their light shares the microphones' power, so it is designed to be on whenever Hemi listens.</p></li>
+      <li><div class="lights" id="front"><img src="pictures/close-front-off.webp" width="1400" height="1400" alt="The front of Hemi, blank when it is off." loading="lazy"><img src="pictures/close-front-on.webp" width="1400" height="1400" alt="Two eyes glow through it when it is on." loading="lazy"></div><h3>The front</h3><p>Blank when Hemi is off. The eyes share the microphones' power, so they are designed to glow whenever it listens.</p></li>
       <li><img src="pictures/close-back.webp" width="1400" height="1400" alt="The back of Hemi with its ring of magnets" loading="lazy"><h3>The back</h3><p>Shown see-through, so you can find the magnets. The real one is black.</p></li>
     </ul>
   </section>
@@ -206,18 +206,19 @@
       <h2>The details</h2>
     </div>
     <div class="details">
-      <div class="drawing">
-        <img src="pictures/drawing-front.svg" width="303" height="366" alt="Drawing of the front: 64 millimetres across, eyes 18 millimetres apart" loading="lazy">
-        <img src="pictures/drawing-side.svg" width="365" height="48" alt="Drawing of the side: 3 millimetres thick" loading="lazy">
+      <div class="sizes">
+        <figure><figcaption>64&nbsp;mm</figcaption><img src="pictures/turn-39-on.webp" width="900" height="900" alt="The front of Hemi with its two eyes lit, 64 millimetres across" loading="lazy"></figure>
+        <figure class="thin"><img src="pictures/side.webp" width="900" height="54" alt="Hemi from the side, 3 millimetres thin" loading="lazy"><figcaption>3&nbsp;mm</figcaption></figure>
       </div>
       <dl class="goals">
         <div><dt>Size</dt><dd>64&nbsp;mm across, 3&nbsp;mm thin</dd></div>
-        <div><dt>Weight</dt><dd>About 24&nbsp;g</dd></div>
+        <div><dt>Weight</dt><dd>Under 30&nbsp;g</dd></div>
+        <div><dt>Button</dt><dd>The front. Squeeze to start, and again to stop</dd></div>
         <div><dt>Microphones</dt><dd>Six, all the way around</dd></div>
         <div><dt>Listening</dt><dd>A full day and night on one charge, for one person</dd></div>
         <div><dt>Storage</dt><dd>8&nbsp;GB, encrypted. Delete it all in the app</dd></div>
         <div><dt>Charging</dt><dd>Magnetic cable on the back</dd></div>
-        <div><dt>Made of</dt><dd>Steel edge, matte clear face, glass-fibre back</dd></div>
+        <div><dt>Made of</dt><dd>Steel edge, matte black front, glass-fibre back</dd></div>
       </dl>
     </div>
     <p class="fine">These are estimates for a design. Nothing has been built or measured yet.</p>
@@ -229,10 +230,10 @@
       <h2>Put it anywhere</h2>
     </div>
     <ul class="places">
-      <li><img src="pictures/place-desk.webp" width="960" height="900" alt="" loading="lazy"><h3>On your desk</h3><p>Think out loud while you work.</p></li>
+      <li><div class="lights"><img src="pictures/place-desk-off.webp" width="960" height="900" alt="" loading="lazy"><img src="pictures/place-desk-on.webp" width="960" height="900" alt="" loading="lazy"></div><h3>On your desk</h3><p>Think out loud while you work.</p></li>
       <li><img src="pictures/place-phone.webp" width="960" height="900" alt="" loading="lazy"><h3>On your phone</h3><p>It snaps on the back and stays there.</p></li>
-      <li><img src="pictures/place-table.webp" width="960" height="900" alt="" loading="lazy"><h3>On the table</h3><p>Friends talk, and nobody takes notes.</p></li>
-      <li><img src="pictures/place-pocket.webp" width="960" height="900" alt="" loading="lazy"><h3>On the go</h3><p>Catch the idea before it is gone.</p></li>
+      <li><div class="lights"><img src="pictures/place-table-off.webp" width="960" height="900" alt="" loading="lazy"><img src="pictures/place-table-on.webp" width="960" height="900" alt="" loading="lazy"></div><h3>On the table</h3><p>Friends talk, and nobody takes notes.</p></li>
+      <li><div class="lights"><img src="pictures/place-pocket-off.webp" width="960" height="900" alt="" loading="lazy"><img src="pictures/place-pocket-on.webp" width="960" height="900" alt="" loading="lazy"></div><h3>On the go</h3><p>Catch the idea before it is gone.</p></li>
     </ul>
   </section>
 

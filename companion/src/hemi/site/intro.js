@@ -40,8 +40,7 @@ if (!still) {
   // The phone turns, lies down, lets go of Hemi and comes close, a little ahead of the words.
   // Each pair is a place in the five steps and the picture that belongs there.
   const features = document.querySelector("#features");
-  const EYES_DARK = "pictures/turn-39-eyes-dark.webp";
-  const turn = film(features.querySelector(".film"), "turn", 40, [EYES_DARK]);
+  const turn = film(features.querySelector(".film"), "turn", 40);
   const along = [[0.3, 0], [1.1, 12], [1.8, 13], [2.2, 24], [2.8, 30], [3.3, 39]];
   pin(features, (done) => {
     const step = done * 5;
@@ -49,13 +48,18 @@ if (!still) {
     const [to, last] = along.at(next);
     const [from, first] = along[Math.max(0, (next < 0 ? along.length : next) - 1)];
     const at = next < 0 ? last : next === 0 ? 0 : first + ((step - from) / (to - from)) * (last - first);
-    turn(at, [[EYES_DARK, smooth((step - 3.95) / 0.25)]]);
+    turn(at);
+    // Close by now, Hemi is squeezed and its light comes on.
+    features.classList.toggle("is-lit", step > 3.5);
   });
-  // Hemi opens during the first of the seven steps and closes again during the last.
+  // Hemi opens during the first of the seven steps and closes again during the last. Then it is
+  // whole, and its light comes on.
   const inside = document.querySelector("#inside");
-  // The part being described is lit and the others wait in the dark.
+  // The part being described is lit and the others wait in the dark. From the bottom, the layers are
+  // the back, its steel guard, magnets, battery, speaker, board, steel plate, squeeze sensors, rim,
+  // light sheet and front.
   const layers = (...numbers) => numbers.map((one) => `pictures/layer-${String(one).padStart(2, "0")}.webp`);
-  const PARTS = { 1: layers(7, 9, 10), 2: layers(6, 8), 3: layers(2, 4), 4: layers(5, 6), 5: layers(1, 3) };
+  const PARTS = { 1: layers(8, 10, 11), 2: layers(6, 9), 3: layers(2, 4, 7), 4: layers(5, 6), 5: layers(1, 3) };
   const view = inside.querySelector(".film");
   const apart = film(view, "apart", 40, [...new Set(Object.values(PARTS).flat())]);
   pin(inside, (done) => {
@@ -65,6 +69,7 @@ if (!still) {
     const now = Math.floor(step);
     const seen = PARTS[now] ? smooth((step - now) / 0.2) * smooth((now + 1 - step) / 0.2) : 0;
     apart(open * 39, (PARTS[now] ?? []).map((one) => [one, seen]), 0.72 * seen);
+    inside.classList.toggle("is-lit", step > 6.8);
   });
 
   // Hemi's eyes look toward the pointer.
@@ -118,6 +123,23 @@ if (!still && "IntersectionObserver" in window) {
     });
   }
 }
+
+// The front of Hemi is one button, so the picture of it is one too. Without this script it is the
+// picture with the light on.
+const front = document.querySelector("#front");
+const squeeze = document.createElement("button");
+const hint = document.createElement("span");
+const light = (on) => {
+  squeeze.setAttribute("aria-pressed", String(on));
+  hint.textContent = on ? "Squeeze again" : "Squeeze it";
+};
+squeeze.type = "button";
+squeeze.className = "squeeze";
+hint.className = "squeeze-hint";
+squeeze.addEventListener("click", () => light(squeeze.getAttribute("aria-pressed") === "false"));
+squeeze.append(...front.children, hint);
+front.replaceWith(squeeze);
+light(false);
 
 // While no "Start recording" button is in sight, the App link in the bar lights up instead. Nothing
 // floats over the page, so nothing can cover it.

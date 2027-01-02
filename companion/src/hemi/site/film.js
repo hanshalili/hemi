@@ -34,6 +34,7 @@ export function film(view, folder, count, extras = []) {
     drawing = false;
     shown += (wanted - shown) * 0.25;
     if (Math.abs(wanted - shown) < 0.05) shown = wanted;
+    view.classList.toggle("is-there", shown === wanted);
     const picture = nearest(Math.round(shown));
     if (!picture) return;
     if (!canvas.isConnected) {
@@ -83,6 +84,7 @@ export function film(view, folder, count, extras = []) {
     start();
   }, { rootMargin: "150% 0px" }).observe(view);
 
+  // The view is marked as "is-there" while it shows the place it was asked for.
   // `at` is a place in the film. `lit` is a list of [picture, how visible] drawn over it, after
   // the film itself is darkened by `dim`, 0 to 1.
   return (at, lit = [], dim = 0) => {

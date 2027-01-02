@@ -163,6 +163,17 @@ def check_tour(page: Page, shot: Callable[[str], None]) -> None:
     page.evaluate("sessionStorage.removeItem('first-visit')")
 
 
+def light_in_film(page: Page, section: str, along: float, glows: bool) -> None:
+    """Scrolls a pinned section and waits until Hemi glows in its picture, or does not."""
+    page.evaluate(
+        "([name, along]) => { const it = document.getElementById(name);"
+        " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
+        [section, along],
+    )
+    expect(page.locator(f"#{section} .film")).to_contain_class("is-there")
+    expect(page.locator(f"#{section} .film-lit")).to_have_css("opacity", "1" if glows else "0")
+
+
 def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
@@ -445,6 +456,14 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             part,
         )
         expect(page.locator(".concept-mark > span")).to_be_in_viewport(ratio=1)
+    # However narrow the phone, it stands beside the links and never over them.
+    for width in (320, 360, 375, 393):
+        page.set_viewport_size({"width": width, "height": 700})
+        mark = page.locator(".concept-mark > span").bounding_box()
+        links = page.locator(".topbar-links").bounding_box()
+        assert mark and links and mark["x"] + mark["width"] < links["x"], (width, mark, links)
+    if before:
+        page.set_viewport_size(before)
     page.evaluate("scrollTo(0, 0)")
     # The pinned sections go through their steps while the page scrolls under them, and the
     # link to the app lights up while no other button is in sight.
@@ -464,6 +483,9 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             expect(to_app).to_contain_class("is-calling")
     # The pictures that move with the scroll have loaded and are drawn over the still one.
     expect(page.locator("#features .film canvas")).to_be_visible()
+    # Hemi's front is blank until it is squeezed. Then two eyes glow, and they stay lit.
+    for along, glows in ((0.68, False), (0.78, True), (0.99, True), (0.68, False)):
+        light_in_film(page, "features", along, glows)
     # Hemi is closed at the start of the exploded view, apart in the middle and closed at the end.
     for along, step, apart in ((0, "0", 0), (0.5, "3", 1), (1, "6", 0)):
         page.evaluate(
@@ -478,6 +500,27 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         )
         assert abs(open_by - apart) < 0.02, (along, open_by)
     expect(page.locator("#inside .film canvas")).to_be_visible()
+    light_in_film(page, "inside", 0, False)
+    light_in_film(page, "inside", 1, True)
+    # The picture of the front is a button, like the front: a squeeze lights it, the next one
+    # turns it off. Keys work too.
+    squeeze = page.locator("#close").get_by_role("button", name="Squeeze")
+    eyes = squeeze.locator("img >> nth=1")
+    expect(eyes).to_have_css("opacity", "0")
+    squeeze.click()
+    expect(squeeze).to_have_attribute("aria-pressed", "true")
+    expect(squeeze).to_contain_text("Squeeze again")
+    expect(eyes).to_have_css("opacity", "1")
+    page.keyboard.press("Enter")
+    expect(squeeze).to_have_attribute("aria-pressed", "false")
+    expect(eyes).to_have_css("opacity", "0")
+    # In the places where it is used, it lights up by itself once the picture has been seen.
+    places = page.locator(".places .lights")
+    places.first.scroll_into_view_if_needed()
+    for place in places.all():
+        expect(place.locator("img >> nth=1")).to_have_css("opacity", "1", timeout=6000)
+    # There is one button and one thing it does, so no side of the front means anything.
+    expect(page.locator("main")).not_to_contain_text(re.compile("(left|right) eye", re.I))
     page.click("#features .step-tabs >> text=Thin")
     expect(page.locator("#features .step.is-on h2")).to_have_text("3 mm thin is the goal")
     page.evaluate("scrollTo(0, 0)")
@@ -1672,6 +1715,15 @@ def check_feel(page: Page, address: str) -> None:
           .filter((name) => name !== "opacity")"""
     )
     assert not moves, moves
+    # Home's moving sections are plain lists then. Each picture stands above its list on a phone
+    # and never covers the words.
+    page.goto(address + "index.html")
+    for name in ("features", "inside"):
+        page.locator(f"#{name} .step >> nth=3").scroll_into_view_if_needed()
+        picture = page.locator(f"#{name} .film").bounding_box()
+        words = page.locator(f"#{name} .steps").bounding_box()
+        assert picture and words, name
+        assert picture["y"] + picture["height"] <= words["y"], (name, picture, words)
 
 
 def main() -> None:
