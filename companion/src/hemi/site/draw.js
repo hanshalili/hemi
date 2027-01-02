@@ -9,6 +9,7 @@ export function element(tag, className, text) {
 
 export const BIN = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
 export const BOOKMARK = "M7 4h10v16l-5-4-5 4z";
+export const LENS = "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L20 20";
 export const PEN = "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3";
 export const TICK = "M5 12.5l4.5 4.5L19 7.5";
 export function icon(path) {

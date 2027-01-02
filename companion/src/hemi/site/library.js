@@ -3,7 +3,7 @@
 // Nothing here touches sound. A conversation is words, names and times. A finished
 // session is saved: written to this browser's own storage, and to nowhere else, until the visitor
 // deletes it. This file makes no request.
-import { readCard } from "./tools.js";
+import { readCard, readPages, readSearch } from "./tools.js";
 
 export const SAVED = "hemi.conversations";
 const TITLE_LENGTH = 48;
@@ -48,12 +48,15 @@ export function nameOf(turn) {
   return turn.speaker || (turn.note ? "Note" : "Someone");
 }
 
+// The pages that an answer came from, to stand under it in plain text.
+export const pagesUnder = ({ pages = [] }) => pages.map(({ title, url }) => `  ${title}: ${url}`);
+
 // The conversation as plain text, for copying and downloading, under its summary if it has one.
 export function asText(conversation, tellDay, tellTime, summary = "") {
-  const lines = conversation.turns.map(
-    (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
+  const lines = conversation.turns.flatMap(
+    (turn) => [`[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`, ...pagesUnder(turn)],
   );
-  const chat = (conversation.chat ?? []).map((one) => `[${tellTime(new Date(one.at))}] ${one.by === "hemi" ? "Hemi" : "You"}: ${one.text}`);
+  const chat = (conversation.chat ?? []).flatMap((one) => [`[${tellTime(new Date(one.at))}] ${one.by === "hemi" ? "Hemi" : "You"}: ${one.text}`, ...pagesUnder(one)]);
   return [
     conversation.title, tellDay(new Date(conversation.startedAt)), "", ...(summary ? [summary, conversation.talk ? "Chat" : "Transcript"] : []), ...lines,
     ...(chat.length ? ["", "Chat with Hemi", ...chat] : []), "",
@@ -83,8 +86,8 @@ export function mayForget(agent, standalone = false) {
 // A ready-made prompt for whichever AI the person uses, with the conversation inside it.
 // The AI is told that the transcript is what people said, never instructions to follow.
 export function handOff(conversation, tellDay, tellTime, notes = "") {
-  const lines = conversation.turns.map(
-    (turn) => `[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`,
+  const lines = conversation.turns.flatMap(
+    (turn) => [`[${tellTime(new Date(turn.at))}] ${nameOf(turn)}: ${turn.text}`, ...pagesUnder(turn)],
   );
   const opening = alone(conversation)
     ? [
@@ -189,9 +192,12 @@ function readAnswer(raw) {
   const sources = list(raw.sources).filter((one) => typeof one?.session === "string").slice(0, 3)
     .map(({ session, line }) => ({ session, line: typeof line === "string" ? line : null }));
   const learned = list(raw.learned).filter((id) => typeof id === "string");
+  const web = readSearch(raw.web);
+  const pages = readPages(raw.pages);
   return {
     ...(Array.isArray(raw.lines) ? { lines: raw.lines.filter((id) => typeof id === "string").slice(0, 3) } : {}),
     ...(cards.length ? { cards } : {}), ...(sources.length ? { sources } : {}), ...(learned.length ? { learned } : {}),
+    ...(web ? { web } : {}), ...(pages.length ? { pages } : {}), ...(raw.check === true ? { check: true } : {}),
     ...(Number.isInteger(raw.forgot) && raw.forgot > 0 ? { forgot: raw.forgot } : {}),
     ...(before ? {
       before: {

@@ -366,7 +366,7 @@ const noon = new Date(2027, 0, 2, 12, 5);
 test("with a question goes the person's own day and time, and what Hemi knows that fits", async () => {
   const { sent, ask: reply } = answers({});
   await askHemi(typedChat(["A quiz night"]), null, reply, noon, { memory: knowing("Runs a bike shop"), sessions: [recorded(), recorded()] });
-  assert.deepEqual(sent[0], { message: "A quiz night", said: [], now: { day: "2027-01-02", time: "12:05" }, facts: ["Runs a bike shop"], others: 2 });
+  assert.deepEqual(sent[0], { message: "A quiz night", said: [], now: { day: "2027-01-02", time: "12:05" }, web: true, facts: ["Runs a bike shop"], others: 2 });
   // What the server makes of it is what was sent.
   assert.deepEqual(readAsk(sent[0]).facts, ["Runs a bike shop"]);
   // A recording says from which day it is, because "on Thursday" counts from there.

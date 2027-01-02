@@ -5,6 +5,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as counts from "../src/hemi/cloud/budget.js";
 import { ask, chat, readAsk } from "../src/hemi/cloud/chat.js";
+import { agreedSearch, askHemi, searchWeb, toAsk } from "../src/hemi/site/chat.js";
+import { Library, asText } from "../src/hemi/site/library.js";
+import { Memory } from "../src/hemi/site/memory.js";
+import { authorize, googleSearch, readPages, readSearch, searchesLeft } from "../src/hemi/site/tools.js";
 
 const NOON = Date.parse("2027-01-04T12:00:00Z");
 const DAY = 86_400_000;
@@ -227,4 +231,123 @@ test("a search is offered and never promised, also when the AI runs its first tw
   const { got } = await offer({ text: '<for>web words="Davis market booth fee" />\n<say>I will look that up for you. I\'ll check two towns.</say>' });
   assert.deepEqual(got.web, { words: "Davis market booth fee", left: true });
   assert.equal(got.say, "I can look that up for you. I can check two towns.");
+});
+
+// The page's side
+
+const AT = new Date("2027-01-02T22:07:00Z");
+const browser = () => { const kept = new Map(); return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) }; };
+const told = (by, text, more = {}) => ({ id: `${by}-${text.length}`, at: AT.toISOString(), speaker: by === "hemi" ? "Hemi" : "You", text, note: false, ...(by === "hemi" ? { by } : {}), ...more });
+const talk = (...turns) => ({ id: "c", title: "Permit", startedAt: AT.toISOString(), named: false, kept: true, talk: true, turns, chat: [], notes: null, made: { prompt: "", page: "" }, belongs: null, forgot: [] });
+const tools = () => ({ memory: new Memory(browser()), sessions: [] });
+// The page's question, answered by the server's own code.
+const through = (all) => (url, init) => chat(new Request(`https://hemi.computer${url}`, init), all.env, all.budget);
+
+test("the page says that it can ask for a search, and gets the words to show", async () => {
+  const asks = talk(told("you", "What does a food truck permit cost here?"));
+  assert.equal(toAsk(asks, null, { ...tools(), now: AT }).body.web, true);
+  assert.equal("web" in toAsk(asks).body, false);
+  const all = pretend({ text: OFFER });
+  const got = await askHemi(asks, null, through(all), AT, tools());
+  assert.deepEqual([got.say, got.web], ["Fees differ by county.", { words: WORDS }]);
+  const none = await askHemi(asks, null, through(pretend({ text: OFFER, allow: false })), AT, tools());
+  assert.deepEqual(none.web, { words: WORDS, full: "2027-01-02" });
+  assert.equal((await askHemi(asks, null, through(pretend({ text: "<say>Hi.</say>" })), AT, tools())).web, null);
+});
+
+test("only the words, the day and the last few messages go along with a search", async () => {
+  const offered = told("hemi", "I can look that up.", { web: { words: WORDS } });
+  const asks = talk(...Array.from({ length: 9 }, (_, at) => told("you", `Message ${at}`)), told("you", "What does the permit cost?"), offered, told("you", "Something newer"));
+  const sent = [];
+  const all = pretend();
+  const got = await searchWeb(asks, offered, (url, init) => { sent.push(JSON.parse(init.body)); return through(all)(url, init); }, AT);
+  const { now, said, ...rest } = sent[0];
+  assert.deepEqual(rest, { message: WORDS, web: WORDS });
+  assert.deepEqual(Object.keys(now), ["day", "time"]);
+  assert.deepEqual(said.slice(-2), [{ by: "you", text: "What does the permit cost?" }, { by: "hemi", text: "I can look that up." }]);
+  assert.equal(said.length, 6);
+  assert.equal(all.searches[0].query, WORDS);
+  assert.deepEqual(got, { say: "Between $201 and $812 a year.", pages: [{ title: "Permits & fees | County", url: "https://emd.example.gov/fees", site: "emd.example.gov" }], check: false, by: "gemma" });
+  // The words as the person changed them are what is sent, and no words are no search.
+  offered.web.words = "  food truck fee <Reno> ";
+  await searchWeb(asks, offered, through(all), AT);
+  assert.equal(all.searches[1].query, "food truck fee Reno");
+  offered.web.words = " ";
+  assert.match((await searchWeb(asks, offered, through(all), AT)).problem, /words/);
+  assert.equal(all.searches.length, 2);
+});
+
+test("a search about a recording takes nothing of its words along", async () => {
+  const offered = { id: "o", at: AT.toISOString(), by: "hemi", text: "I can look that up.", web: { words: WORDS } };
+  const session = { ...talk(told("you", "The secret paint is blue")), talk: false, chat: [{ id: "q", at: AT.toISOString(), by: "you", text: "What does a permit cost?" }, offered] };
+  const sent = [];
+  await searchWeb(session, offered, (url, init) => { sent.push(init.body); return through(pretend())(url, init); }, AT);
+  assert.doesNotMatch(sent[0], /secret paint/);
+});
+
+test("when a search does not work the card says so, and a used up day is over at midnight UTC", async () => {
+  const offered = told("hemi", "I can look that up.", { web: { words: WORDS } });
+  const asks = talk(told("you", "What does the permit cost?"), offered);
+  const full = await searchWeb(asks, offered, through(pretend({ allow: false })), AT);
+  assert.deepEqual(full, { full: "2027-01-02" });
+  assert.equal(searchesLeft({ words: WORDS, ...full }, AT), false);
+  assert.equal(searchesLeft({ words: WORDS, ...full }, new Date("2027-01-03T00:00:00Z")), true);
+  assert.equal(searchesLeft({ words: WORDS }, AT), true);
+  const { error } = console;
+  console.error = () => {};
+  try {
+    for (const ask of [through(pretend({ items: new Response("no", { status: 500 }) })), async () => { throw new Error("offline"); }, async () => new Response("<html>", { status: 200 }), async () => Response.json({ say: "An older server just chats." })]) {
+      assert.match((await searchWeb(asks, offered, ask, AT)).problem, /did not work/);
+    }
+  } finally {
+    console.error = error;
+  }
+});
+
+test("a plain yes right after the offer is as good as the press, and nothing else is", () => {
+  const offered = (more = {}) => told("hemi", "I can look that up once you press Search.", { web: { words: WORDS }, ...more });
+  const after = (text, one = offered()) => agreedSearch(talk(told("you", "What does it cost?"), one, told("you", text)));
+  for (const yes of ["yes", "Yes please!", "ok", "Sure, go ahead.", "Search", "yes, search for it", "look it up", "do it", "Please do", "yep thanks", "Ja bitte", "Sí, por favor", "oui", "\u{1F44D}"]) {
+    assert.equal(after(yes)?.web.words, WORDS, yes);
+  }
+  for (const other of ["no", "no thanks", "thanks", "yes but for Davis", "Yes, and remind me tomorrow", "Do you search the web?", "search for food trucks in Davis", "ok what else?", "okra", "", `yes ${"yes ".repeat(40)}`]) {
+    assert.equal(after(other), null, other);
+  }
+  // It is a yes to the last thing that Hemi said, and only while that is still to be done.
+  assert.equal(after("yes", offered({ web: { words: WORDS, done: true } })), null);
+  assert.equal(after("yes", told("hemi", "Shall we go on?")), null);
+  assert.equal(agreedSearch(talk(offered(), told("hemi", "And a second answer."), told("you", "yes"))), null);
+  assert.equal(agreedSearch(talk(told("you", "yes"))), null);
+  assert.equal(agreedSearch(talk(told("you", "What does it cost?"), offered())), null);
+  // In a chat about a recording too, and it is the message itself, so that it can be changed there.
+  const one = offered();
+  assert.equal(agreedSearch({ ...talk(told("you", "yes")), talk: false, chat: [one, { id: "y", by: "you", text: "yes" }] }), one);
+});
+
+test("a saved search and its pages are read as data, and a page is only ever a web link", () => {
+  assert.deepEqual(readSearch({ words: " a <b> ", done: true, left: false, full: "2027-01-02", problem: "x" }), { words: "a b", done: true, full: "2027-01-02" });
+  for (const odd of [null, {}, { words: "" }, { words: 7 }, "x"]) assert.equal(readSearch(odd), null);
+  assert.deepEqual(readSearch({ words: "a", done: "yes", full: "today" }), { words: "a" });
+  const good = { title: "Fees", url: "https://www.example.gov/fees?a=1", site: "example.gov" };
+  assert.deepEqual(readPages([good, { ...good, url: "javascript:alert(1)" }, { ...good, url: "data:text/html,x" }, null, { title: "", url: "http://example.com/x", site: "bank.example" }, good, good]), [good, { title: "example.com", url: "http://example.com/x", site: "example.com" }, good]);
+  assert.deepEqual(readPages("x"), []);
+  // Kept with the session, and in the text that someone copies.
+  const storage = browser();
+  const library = new Library(storage);
+  library.conversations.push(talk(told("you", "What does it cost?"), told("hemi", "I can look.", { web: { words: WORDS, done: true } }), told("hemi", "It is $201.", { pages: [good], check: true })));
+  library.save();
+  const [, offered, answered] = new Library(storage).conversations[0].turns;
+  assert.deepEqual([offered.web, answered.pages, answered.check], [{ words: WORDS, done: true }, [good], true]);
+  assert.match(asText(new Library(storage).conversations[0], () => "", () => "12:00"), /Hemi: It is \$201\.\n {2}Fees: https:\/\/www\.example\.gov\/fees\?a=1/);
+});
+
+test("the same words can be searched for with Google, in the person's own browser", () => {
+  const link = new URL(googleSearch("permit & fee: 5%"));
+  assert.deepEqual([link.origin, link.pathname, link.searchParams.get("q")], ["https://www.google.com", "/search", "permit & fee: 5%"]);
+});
+
+test("a search is a question to the person, never something that runs", () => {
+  assert.equal(authorize("searchWeb", "owner_request"), "ask");
+  assert.equal(authorize("searchWeb", "hemi_suggestion"), "ask");
+  assert.equal(authorize("searchWeb", "overheard"), "refuse");
 });

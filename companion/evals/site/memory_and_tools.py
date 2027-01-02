@@ -1,5 +1,5 @@
 """Drives Hemi's memory and tools in a real Chrome: what it remembers about a person, the events,
-reminders and messages it prepares, and the search in old sessions.
+reminders and messages it prepares, and the searches in old sessions and on the web.
 
     uv run --with playwright python evals/site/memory_and_tools.py [path/to/chrome] [folder]
 
@@ -313,6 +313,7 @@ def check_memory_window(page: Page, address: str, shot: Shot) -> None:
         "What Hemi remembers about you is kept in this browser",
         "the few lines that fit",
         "only when you press its button",
+        "only the words on its card go to Linkup",
     ):
         expect(privacy).to_contain_text(words)
     week = expect(privacy.get_by_text("seven days"))
@@ -473,6 +474,162 @@ def check_old_sessions(page: Page, address: str, shot: Shot) -> None:
     expect(page.locator(".message").last).to_contain_text("forty dollars")
 
 
+FEES = {
+    "title": "Permits & fees | County",
+    "url": "https://emd.example.gov/fees",
+    "site": "emd.example.gov",
+}
+TRUCKS = {
+    "title": "How to start a food truck",
+    "url": "https://www.trucks.example.com/start",
+    "site": "trucks.example.com",
+}
+
+
+def check_web_search(page: Page, address: str, shot: Shot) -> None:
+    """Hemi proposes the words for a search. Only the person's press sends them."""
+    sent, answers = answering(page)
+    new_chat(page, address)
+    words = "food truck permit cost Sacramento"
+    offer = {"say": "Fees differ by county. I can look it up once you press Search."}
+    answers.append({**offer, "web": {"words": words, "left": True}})
+    ask(page, "What does a food truck permit cost here in Sacramento?")
+    card = page.locator(".prepared")
+    box = card.get_by_label("Words to search for")
+    expect(box).to_have_value(words)
+    expect(card).to_contain_text("Search the web")
+    expect(card).to_contain_text("gets only these words")
+    expect(card.locator("a")).to_have_count(0)
+    # The card is what comes next, so nothing else is offered under it. Nothing was sent yet.
+    expect(page.locator("#make")).to_have_count(0)
+    assert len(sent) == 1 and sent[0]["web"] is True, sent
+    size = box.evaluate("(box) => getComputedStyle(box).fontSize")
+    assert float(size.removesuffix("px")) >= 16, size
+    shot("search-offer")
+    box.fill("")
+    expect(card.get_by_role("button", name="Search")).to_be_disabled()
+    box.fill("food truck permit fee Sacramento County")
+
+    # What stands there when they press is what goes out, and nothing that Hemi knows goes with it.
+    held: list[Route] = []
+    page.route("**/api/chat", held.append)
+    card.get_by_role("button", name="Search").click()
+    expect(page.locator(".is-thinking")).to_contain_text("Looking it up")
+    looked = page.locator(".looked")
+    asked = "the web for \u201cfood truck permit fee Sacramento County\u201d"
+    expect(looked).to_have_text(f"Searching {asked}")
+    expect(box).to_have_count(0)
+    shot("search-waiting")
+    body = held[0].request.post_data_json
+    assert body["web"] == body["message"] == "food truck permit fee Sacramento County", body
+    assert set(body) == {"now", "message", "web", "said"}, body
+    found = {"say": "Between $201 and $812 a year, by what you cook.", "pages": [FEES, TRUCKS]}
+    held[0].fulfill(json={**found, "check": True, "by": "gemma"})
+    answer = page.locator(".message.is-hemi").last
+    expect(answer).to_contain_text("Between $201 and $812")
+    links = answer.locator("a.source")
+    expect(links).to_have_count(2)
+    expect(links.first).to_contain_text("emd.example.gov")
+    expect(links.first).to_contain_text("Permits & fees | County")
+    expect(links.first).to_have_attribute("href", str(FEES["url"]))
+    expect(links.first).to_have_attribute("target", "_blank")
+    expect(links.first).to_have_attribute("rel", "noopener noreferrer")
+    expect(answer).to_contain_text("Check it there")
+    expect(looked).to_have_text(f"Searched {asked}")
+    shot("search-answer")
+    page.reload()
+    side(page)
+    page.click("#conversations li > button")
+    expect(links).to_have_count(2)
+    expect(looked).to_have_text(f"Searched {asked}")
+    expect(box).to_have_count(0)
+
+    # It did not work: the words are still there, and so is another way.
+    page.unroute("**/api/chat")
+    sent, answers = answering(page)
+    answers.append({**offer, "web": {"words": "booth fee & rules Davis", "left": True}})
+    ask(page, "And a booth at the market in Davis?")
+    page.route("**/api/chat", lambda route: route.fulfill(status=502, json={"problem": "x"}))
+    box.press("Enter")
+    expect(card.locator("[role=status]")).to_contain_text("did not work")
+    google = card.get_by_role("link", name="Search with Google")
+    asks = parse_qs(urlparse(google.get_attribute("href") or "").query)
+    assert asks["q"] == ["booth fee & rules Davis"], asks
+    shot("search-failed")
+    # None left today: the card says when there are more, and Google is there at once.
+    page.unroute("**/api/chat")
+    used_up = {"problem": "no-searches"}
+    page.route("**/api/chat", lambda route: route.fulfill(status=429, json=used_up))
+    card.get_by_role("button", name="Search").click()
+    expect(card.locator("[role=status]")).to_contain_text("start again tomorrow at 12:00")
+    expect(card.get_by_role("button", name="Search")).to_have_count(0)
+    box.fill("booth fee Davis")
+    asks = parse_qs(urlparse(google.get_attribute("href") or "").query)
+    assert asks["q"] == ["booth fee Davis"], asks
+    shot("search-none-left")
+    # Whoever types "yes" gets the same as with a press: no second card, and no way to get stuck.
+    ask(page, "yes please")
+    tail = page.locator(".chat-next")
+    expect(tail).to_contain_text("start again tomorrow")
+    page.unroute("**/api/chat")
+    sent, answers = answering(page)
+    answers.append({"say": "A booth is $45 a day.", "pages": [FEES]})
+    tail.get_by_role("button", name="Try again").click()
+    expect(page.locator(".message").last).to_contain_text("A booth is $45 a day.")
+    assert sent[0]["web"] == "booth fee Davis", sent
+    expect(looked).to_have_count(2)
+    expect(card).to_have_count(0)
+    expect(tail.get_by_role("button", name="Try again")).to_have_count(0)
+    answers.append({**offer, "web": {"words": "booth fee Davis", "left": False}})
+    ask(page, "And what about next year?")
+    expect(card.locator("[role=status]")).to_contain_text("start again tomorrow")
+    # On the next day there is a button again.
+    page.clock.set_fixed_time("2027-01-03T09:00:00")
+    page.reload()
+    side(page)
+    page.click("#conversations li > button")
+    expect(box).to_have_value("booth fee Davis")
+    expect(card.get_by_role("button", name="Search")).to_be_enabled()
+
+
+def check_search_in_session(page: Page, address: str, shot: Shot) -> None:
+    """In the chat about a recording a search works the same, and takes nothing of the recording."""
+    _, answers = answering(page)
+    recorded(page, address, ["The secret paint is blue", []], ["We want a stall in Davis", []])
+    page.get_by_role("button", name="Chat", exact=True).first.click()
+    answers.append(
+        {"say": "I can look that up.", "web": {"words": "stall fee Davis", "left": True}}
+    )
+    ask(page, "What does a stall cost?")
+    card = page.locator("#talk-list .prepared")
+    go = card.get_by_role("button", name="Search")
+    page.unroute("**/api/chat")
+    page.route("**/api/chat", lambda route: route.fulfill(status=502, json={"problem": "x"}))
+    go.click()
+    expect(card.locator("[role=status]")).to_contain_text("did not work")
+    shot("session-search-failed")
+
+    # Someone who looks at another session meanwhile finds the answer when they come back.
+    page.unroute("**/api/chat")
+    held: list[Route] = []
+    page.route("**/api/chat", held.append)
+    go.click()
+    expect(page.locator("#talk-list .looked")).to_have_text(re.compile("^Searching the web for"))
+    assert "secret paint" not in json.dumps(held[0].request.post_data_json), held
+    side(page)
+    page.click("#new")
+    expect(page.locator("#talk-list")).to_be_hidden()
+    held[0].fulfill(json={"say": "A stall is $45 a day.", "pages": [FEES], "by": "gemma"})
+    side(page)
+    page.click("#conversations li > button")
+    page.get_by_role("button", name="Chat", exact=True).first.click()
+    expect(page.locator("#talk-list .message").last).to_contain_text("A stall is $45 a day.")
+    expect(page.locator("#talk-list a.source")).to_have_count(1)
+    expect(page.locator("#talk-list .looked")).to_have_text(re.compile("^Searched the web for"))
+    expect(card).to_have_count(0)
+    shot("session-search")
+
+
 CHECKS = (
     check_events,
     check_messages,
@@ -481,6 +638,8 @@ CHECKS = (
     check_after_recording,
     check_others_in_a_recording,
     check_old_sessions,
+    check_web_search,
+    check_search_in_session,
 )
 
 

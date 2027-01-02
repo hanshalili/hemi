@@ -8,8 +8,8 @@
 // program. Opened from the web, there is no program, so the browser itself does the listening.
 
 import { actionLink, isIPhone, isOwnLink } from "./action.js";
-import { drawCard } from "./cards.js";
-import { LONGEST_MESSAGE, PARTS, applyChange, askHemi, forget, lastChange, messagesOf, partsOf, stillFits, undo } from "./chat.js";
+import { drawCard, drawSearch, noneLeft } from "./cards.js";
+import { LONGEST_MESSAGE, PARTS, agreedSearch, applyChange, askHemi, forget, lastChange, messagesOf, partsOf, searchWeb, stillFits, undo } from "./chat.js";
 import { chime, unlockChimes } from "./chime.js";
 import {
   EFFORTS,
@@ -40,7 +40,7 @@ import { MEMORY, Memory, forQuestion, learn, toldIn } from "./memory.js";
 import { memoryRows, memoryWindow } from "./memory-page.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
 import { tidied, tidy } from "./tidy.js";
-import { authorize, toolFor } from "./tools.js";
+import { authorize, readSearch, toolFor } from "./tools.js";
 
 const $ = (id) => document.getElementById(id);
 const app = $("app");
@@ -1099,7 +1099,7 @@ function drawMessage(conversation, message) {
     const badge = element("div", "turn-badge");
     badge.append($("hemi-face").content.cloneNode(true));
     item.append(badge);
-    words.append(...cardsPart(conversation, message), ...linesPart(conversation, message), ...sourcesPart(message), ...changePart(conversation, message), ...memoryRows(message, {
+    words.append(...cardsPart(conversation, message), ...linesPart(conversation, message), ...sourcesPart(message), ...pagesPart(message), ...changePart(conversation, message), ...memoryRows(message, {
       memory, from: conversation.id, open: openMemory, save: () => changed(conversation),
     }));
   }
@@ -1135,15 +1135,31 @@ function linesPart(conversation, { lines = [] }) {
   return [all];
 }
 
-// What Hemi prepared for the person's calendar, or for them to send. They typed the message that asked
-// for it, so it is their own request.
-const cardsPart = (conversation, { id, cards = [] }) => cards.map((card, at) => drawCard(card, {
-  id: `${id}-${at}`, origin: "owner_request", used: choices, save: () => changed(conversation),
-  use: (what, used) => {
-    choices[what] = used;
-    saveChoices(localStorage, choices);
-  },
-}));
+// What Hemi prepared for the person's calendar, for them to send, or to search the web for. They typed
+// the message that asked for it, so it is their own request.
+const cardsPart = (conversation, message) => [
+  ...(message.cards ?? []).map((card, at) => drawCard(card, {
+    id: `${message.id}-${at}`, origin: "owner_request", used: choices, save: () => changed(conversation),
+    use: (what, used) => {
+      choices[what] = used;
+      saveChoices(localStorage, choices);
+    },
+  })),
+  ...(message.web ? [drawSearch(message.web, {
+    origin: "owner_request", busy: conversation.searching === message.id, save: () => changed(conversation), search: () => searchFor(conversation, message),
+  })] : []),
+];
+
+// The pages that an answer from the web came from, to open in a tab of their own.
+function pagesPart({ pages = [], check }) {
+  const all = element("div", "sources");
+  all.append(...pages.map(({ title, url, site }) => {
+    const open = Object.assign(element("a", "source"), { href: url, target: "_blank", rel: "noopener noreferrer", title: "Open this page in a new tab" });
+    open.append(element("small", "", site), element("span", "", title));
+    return open;
+  }));
+  return [...(pages.length ? [all] : []), ...(check ? [element("p", "work-note", "One number in this answer is not on the pages that Hemi read. Check it there.")] : [])];
+}
 
 // The other sessions an answer came from. A press opens each at the line that says it.
 function sourcesPart({ sources = [] }) {
@@ -1214,7 +1230,7 @@ function chatTail(conversation) {
     badge.append($("hemi-face").content.cloneNode(true));
     const words = element("p", "turn-text");
     words.setAttribute("role", "status");
-    words.append(element("b", "busy-word"), ...(conversation.looking ? [" Looking through your sessions"] : []));
+    words.append(element("b", "busy-word"), ...(conversation.looking ? [" Looking through your sessions"] : conversation.searching ? [" Looking it up"] : []));
     item.append(badge, words);
     return [item];
   }
@@ -1230,9 +1246,10 @@ function chatTail(conversation) {
     return [tail];
   }
   const typed = messages.filter(({ by }) => by !== "hemi").reduce((sum, { text }) => sum + text.split(/\s+/).length, 0);
-  // An event, a message or an answer from another session is a result of its own.
-  const { cards = [], sources = [] } = messages.at(-1);
-  if (!conversation.talk || conversation.notes || conversation.doing || typed < FEW_WORDS || cards.length || sources.length) return [];
+  // An event, a message or an answer from another session is a result of its own, and a search that is
+  // offered comes first.
+  const { cards = [], sources = [], web } = messages.at(-1);
+  if (!conversation.talk || conversation.notes || conversation.doing || typed < FEW_WORDS || cards.length || sources.length || web) return [];
   const make = element("button", "button", "Turn into steps and a prompt");
   make.type = "button";
   make.id = "make";
@@ -1328,20 +1345,36 @@ function say(text) {
   }, !conversation);
 }
 
+// The chat after anything new in it: saved, drawn, and its end in sight.
+function drawChat(conversation) {
+  changed(conversation);
+  if (conversation.talk) drawTail(conversation);
+  if (conversation !== shown) return;
+  drawView();
+  refreshSend();
+  toEnd();
+}
+// An answer of Hemi's. The older messages with `changes` in them are drawn again, because what can be
+// done there is different now.
+function addAnswer(conversation, answer, changes = "") {
+  const message = { id: crypto.randomUUID(), at: new Date().toISOString(), by: "hemi", ...answer };
+  if (conversation.talk) {
+    conversation.turns.push({ ...message, speaker: "Hemi", note: false });
+    drawTail(conversation);
+  } else conversation.chat.push(message);
+  if (changes) redrawChanges(conversation, changes);
+  if (conversation.talk) listFor(conversation).append(drawMessage(conversation, conversation.turns.at(-1)));
+  drawChat(conversation);
+}
+
 async function answerIn(conversation) {
   if (conversation.asking) return;
+  const agreed = agreedSearch(conversation);
+  if (agreed) return searchFor(conversation, agreed);
   conversation.asking = true;
   conversation.chatTrouble = "";
   tell("");
-  const draw = () => {
-    changed(conversation);
-    if (conversation.talk) drawTail(conversation);
-    if (conversation !== shown) return;
-    drawView();
-    refreshSend();
-    toEnd();
-  };
-  draw();
+  drawChat(conversation);
   await whenWritten(conversation);
   // Deleted meanwhile: then nothing of it is sent, and there is nothing to add to.
   if (!library.conversations.includes(conversation)) return;
@@ -1363,7 +1396,7 @@ async function answerIn(conversation) {
   const problem = got.problem ?? (fits ? "" : "Your results changed meanwhile, so this change was left out.");
   if (problem) {
     conversation.chatTrouble = problem;
-    return draw();
+    return drawChat(conversation);
   }
   if (got.undo) undo(conversation);
   const before = applyChange(conversation, got.change);
@@ -1371,24 +1404,42 @@ async function answerIn(conversation) {
   const typed = messagesOf(conversation).filter(({ by }) => by !== "hemi").map(({ text }) => text);
   const learned = learn(memory, got, { origin: "owner_request", words: typed, from: conversation.id });
   const unread = got.searched && !got.sources.length ? others.filter((one) => !canLookIn(one)).length : 0;
-  const message = {
-    id: crypto.randomUUID(), at: new Date().toISOString(), by: "hemi", text: got.say, lines: got.lines, ...(before ? { before, undone: false } : {}),
-    cards: got.cards, sources: got.sources, learned: learned.kept.map(({ id }) => id), forgot: learned.gone.length, gone: learned.gone, asks: learned.asks,
+  addAnswer(conversation, {
+    text: got.say, lines: got.lines, ...(before ? { before, undone: false } : {}),
+    cards: got.cards, sources: got.sources, ...(got.web ? { web: got.web } : {}), learned: learned.kept.map(({ id }) => id), forgot: learned.gone.length, gone: learned.gone, asks: learned.asks,
     problem: learned.problem || (unread ? `Not looked in: ${unread === 1 ? "1 session" : `${unread} sessions`} that no AI has read yet. Open one and press Sum up first.` : ""),
     // Hemi was shown only what fits, so "forget everything" has not reached the rest.
     rest: learned.gone.length && learned.gone.length === got.knew ? memory.facts.length : 0,
-  };
-  if (conversation.talk) {
-    conversation.turns.push({ ...message, speaker: "Hemi", note: false });
-    drawTail(conversation);
-    if (before || got.undo) redrawChanges(conversation);
-    listFor(conversation).append(drawMessage(conversation, conversation.turns.at(-1)));
-  } else {
-    conversation.chat.push(message);
-    if (before || got.undo) redrawChanges(conversation);
-  }
-  draw();
+  }, before || got.undo ? ".change" : "");
   if (got.make) makeFrom(conversation);
+}
+
+// The search that Hemi offered in `offer`, once the person has pressed for it or said yes. What came up
+// is a new answer at the end of the chat. When it did not work, the card is there again and says so.
+async function searchFor(conversation, offer) {
+  const web = readSearch(offer.web);
+  if (!web || conversation.asking) return;
+  const saidYes = agreedSearch(conversation) === offer;
+  offer.web = web;
+  Object.assign(conversation, { asking: true, searching: offer.id, chatTrouble: "" });
+  tell("");
+  redrawChanges(conversation, ".is-search");
+  drawChat(conversation);
+  // The button that had the focus is gone. On a phone the box would bring up the keyboard.
+  if (document.activeElement === document.body && matchMedia("(hover: hover)").matches) ask.focus({ preventScroll: true });
+  const got = await searchWeb(conversation, offer);
+  Object.assign(conversation, { asking: false, searching: null });
+  if (!library.conversations.includes(conversation)) return;
+  if (got.say) {
+    offer.web.done = true;
+    return addAnswer(conversation, { text: got.say, pages: got.pages, ...(got.check ? { check: true } : {}) }, ".looked");
+  }
+  Object.assign(offer.web, got);
+  // Under a yes the chat says it, where it can be tried again. Otherwise it stands on the card.
+  if (saidYes) conversation.chatTrouble = got.problem ?? noneLeft();
+  redrawChanges(conversation, ".looked");
+  drawChat(conversation);
+  if (!saidYes && conversation === shown) chatList(conversation).querySelector(`[data-turn="${offer.id}"] .is-search`)?.scrollIntoView({ block: "nearest" });
 }
 
 // Turns a chat into results, the same way as a recording.
@@ -1439,8 +1490,8 @@ function show(conversation) {
   drawCleaned(conversation, []);
   stream.classList.add("has-turns");
   drawWork();
-  // A fact or a session that one of its answers names can be gone by now.
-  redrawChanges(conversation, ".learned, .source");
+  // A fact or a session that one of its answers names can be gone by now, and a search can be over.
+  redrawChanges(conversation, ".learned, .source, .looked, .is-search");
   title.textContent = conversation.title;
   title.disabled = Boolean(conversation.example);
   title.title = conversation.example ? "" : "Rename this session";
@@ -2022,6 +2073,7 @@ function drawKeeping() {
     about.push(`What you type in a chat goes ${claude ? "through Cloudflare to Claude at Anthropic, which keeps it for 30 days" : "to Hemi's AI on Cloudflare, which keeps nothing"}, with the day and time where you are. In a session, its words and summary go along with each question, and only when you send one. When you ask about an earlier session, this device looks for it, and the few lines that fit go along too.`);
     if (memory.available) about.push("Hemi remembers what you tell it about yourself in a chat, and shows it each time. After a recording of one voice, its AI looks for such facts too, and Hemi asks you before it keeps one. What Hemi remembers about you is kept in this browser until you delete it. What fits goes along with a chat message, and when Hemi writes your prompt. You can see it, change it or switch it off under Memory.");
     about.push("An event or a message that Hemi prepares goes to your calendar or mail, such as Google's, only when you press its button.");
+    about.push(`When Hemi offers to search the web, only the words on its card go to Linkup, a search service that keeps nothing, and only after your yes. ${claude ? "Claude" : "Hemi's AI"} then reads what came up.`);
   }
   about.push("Opening Claude or ChatGPT with your prompt puts it in the link, so Anthropic or OpenAI receives it and this browser's history keeps it.");
   if (canKeep && canTidy) about.push("When you talk, the names of your projects and a few words about each go along, so Hemi can tell which one you mean. You can see and delete what it knows about a project.");

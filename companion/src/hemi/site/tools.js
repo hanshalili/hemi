@@ -2,8 +2,9 @@
 //
 // Hemi's AI proposes an event, a reminder or a message (cloud/tools.js checks it), and the page shows
 // it as a card (cards.js). Nothing is added or sent from here. A press opens the person's own
-// calendar or mail with the words filled in, and they save or send it there. This file holds what
-// needs no page: the rule, a card as data, the words for its day, and the file and links to open.
+// calendar or mail with the words filled in, and they save or send it there. Words to search the web
+// for are a card too, and leave only when its button is pressed. This file holds what needs no page:
+// the rule, a card as data, the words for its day, and the file and links to open.
 
 // The same rule as `authorize` in actions.py, and a test holds the two together. What the person
 // typed or pressed is their own request. Everything a microphone heard is not.
@@ -13,6 +14,7 @@ const EFFECT = {
   lookBack: "private", // a search in the person's own sessions
   prepare: "private", // a card, or a question whether to remember something
   handOver: "outward", // into another app, where others may see it
+  searchWeb: "outward", // words that go to a search service
 };
 export function authorize(tool, origin) {
   const effect = EFFECT[tool];
@@ -104,6 +106,39 @@ export function whenOf(card, now = new Date(), locale = undefined) {
     : dayOf(end(card)) === card.day ? span() : `${clock.format(moment(card.day, card.time))} – ${clock.format(end(card))}`;
   return { day: lasts ? `${day} to ${tell(card.last, { weekday: "long" })}` : day, time: time.replace(THIN, " "), again: again && card.last ? `${again} until ${tell(card.last)}` : again };
 }
+
+// Searching the web
+
+export const LONGEST_SEARCH = 200; // characters, as in cloud/tools.js
+const MOST_PAGES = 3; // with one answer
+
+// A search that Hemi offers, from the server or from storage: { words, done, full }. `done` says that
+// it was made, and `full` is the day on which none was left. Null when there are no words in it.
+export function readSearch(raw) {
+  const words = line(raw?.words, LONGEST_SEARCH);
+  return words ? { words, ...(raw.done === true ? { done: true } : {}), ...(typeof raw.full === "string" && isDay(raw.full) ? { full: raw.full } : {}) } : null;
+}
+// Hemi's searches are counted from midnight to midnight UTC.
+export const dayOfCount = (now = new Date()) => now.toISOString().slice(0, 10);
+export const searchesLeft = ({ full }, now = new Date()) => full !== dayOfCount(now);
+
+// The pages that an answer came from: [{ title, url, site }]. Only a web address becomes a link, and
+// the site beside it is the one that it leads to, whatever else was said.
+export const readPages = (raw) => (Array.isArray(raw) ? raw : []).flatMap((one) => {
+  let link;
+  try { link = new URL(one.url); } catch { return []; }
+  if (!["https:", "http:"].includes(link.protocol)) return [];
+  const site = link.hostname.replace(/^www\./, "");
+  return [{ title: line(one.title, 120) || site, url: link.href, site }];
+}).slice(0, MOST_PAGES);
+
+// Whether a message is nothing but a yes. To "I can look that up" many people write one, and the words of
+// the search stand right above it, so it counts like the press.
+const YES = "yes|yeah|yep|yup|sure|ok(?:ay)?|alright|please(?: do)?|go (?:ahead|for it)|do (?:it|that)|search(?: (?:for )?(?:it|that)| the web)?|look (?:it|that) up|\u{1F44D}\\p{Emoji_Modifier}?|ja|klar|gerne|oui|s[ií]|sì|sim|claro";
+const PLAIN_YES = new RegExp(`^(?:${YES})(?:[\\s,.!]+(?:${YES}|thanks|thank you|bitte|danke|merci|por favor|gracias|grazie))*[\\s.!]*$`, "iu");
+export const saysYes = (text) => text.length <= 60 && PLAIN_YES.test(text.trim());
+
+export const googleSearch = (words) => `https://www.google.com/search?${new URLSearchParams({ q: words })}`;
 
 // The next steps of a talk
 

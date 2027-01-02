@@ -818,6 +818,7 @@ a.button-main, a.button-main:visited { color: var(--paper); }
   display: grid; gap: 0.1rem; padding: 0.5rem 0.8rem; text-align: left;
   background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 0.9rem; font-size: 0.92rem;
 }
+a.source { text-decoration: none; }
 .source:hover { background: var(--hover); }
 .source small { color: var(--soft); }
 .source span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -837,6 +838,7 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 .prepared-words span, .prepared-words small { color: var(--soft); font-size: 0.9rem; }
 .prepared .card-actions { align-items: center; }
 .prepared-top .turn-tool { align-self: flex-start; margin: -0.25rem -0.25rem 0 0; }
+.prepared .work-note { text-wrap: pretty; }
 .prepared .work-note:empty { display: none; }
 .prepared textarea { display: block; resize: none; overflow: hidden; line-height: 1.5; }
 .prepared-form { display: grid; gap: 0.7rem; }
@@ -847,9 +849,15 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 .prepared-pair > * { flex: 1 1 0; }
 .prepared-form:focus, #memory-title:focus { outline: none; }
 @media (max-width: 760px) { .prepared-top + .card-actions .button { flex: 1 1 auto; text-align: center; } }
-/* What Hemi remembered or forgot with this answer (memory-page.js). */
-.learned { display: flex; align-items: flex-start; gap: 0.5rem; color: var(--soft); font-size: 0.88rem; }
-.learned svg { flex: none; width: 1rem; height: 1rem; margin-top: 0.2rem; }
+.is-search .prepared-top { gap: 0.55rem; }
+.is-search .prepared-top b { font-weight: 600; }
+.is-search .prepared-top svg { flex: none; width: 1.15rem; height: 1.15rem; }
+/* One thing at a time: while an answer is on its way, no other search can be started. */
+.turns:has(.is-thinking) .is-search button { opacity: 0.45; pointer-events: none; }
+/* What Hemi remembered or forgot with this answer (memory-page.js), and what it searched for. */
+.learned, .looked { display: flex; align-items: flex-start; gap: 0.5rem; color: var(--soft); font-size: 0.88rem; }
+.learned svg, .looked svg { flex: none; width: 1rem; height: 1rem; margin-top: 0.2rem; }
+.looked span { min-width: 0; overflow-wrap: anywhere; }
 .learned-text { min-width: 0; padding: 0; background: none; border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .learned-text b { color: var(--ink); font-weight: 500; }
 .learned-text:hover b { text-decoration: underline; }

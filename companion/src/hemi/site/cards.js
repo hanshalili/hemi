@@ -1,13 +1,15 @@
-// Draws what Hemi prepared, under its answer: an event or a reminder for the person's calendar, or a
-// message to send. tools.js has the rule on what may happen, the words for a day and the links.
+// Draws what Hemi prepared, under its answer: an event or a reminder for the person's calendar, a
+// message to send, or words to search the web for. tools.js has the rule on what may happen, the words
+// for a day and the links.
 //
 // Hemi adds and sends nothing. A card is the question that `authorize` asks for: it shows exactly
 // what would go out, and everything in it can be changed there. A press on one of its links is the
 // answer. It opens the person's own calendar, mail or Messages with that filled in, and the person
-// saves or sends it there.
-import { PEN, element, press, tool } from "./draw.js";
+// saves or sends it there. A search is made for the words as they stand on its card at the press.
+import { LENS, PEN, element, icon, press, tool } from "./draw.js";
 import { worked } from "./feel.js";
-import { authorize, calendarFile, calendarsFor, changeCard, deviceOf, endOf, fileNameOf, googleLink, messageLinks, whenOf } from "./tools.js";
+import { startsAgain } from "./tidy.js";
+import { LONGEST_SEARCH, authorize, calendarFile, calendarsFor, changeCard, deviceOf, endOf, fileNameOf, googleLink, googleSearch, messageLinks, searchesLeft, whenOf } from "./tools.js";
 
 const device = deviceOf(globalThis.navigator);
 const NAMES = { file: device.apple ? "Apple Calendar" : "a calendar file", google: "Google Calendar", mail: "your mail app", gmail: "Gmail", messages: "Messages" };
@@ -26,6 +28,22 @@ function link(way, at, label, fill) {
   open.rel = "noopener";
   Object.assign(open, fill);
   return open;
+}
+
+// A box for words that is always as tall as they are. Answers a function for when they have changed.
+function growing(box) {
+  const fit = () => {
+    box.style.height = "";
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+  };
+  // Its height is known once it stands on the page, and changes with the width.
+  let wide = 0;
+  new ResizeObserver(() => {
+    if (box.offsetWidth === wide) return;
+    wide = box.offsetWidth;
+    fit();
+  }).observe(box);
+  return fit;
 }
 
 // The fields of `card` become those of `made`, in the same object that is saved with the chat.
@@ -183,9 +201,9 @@ function drawMessage(box, card, options) {
   actions.append(...links.map(([, open]) => open), copy, ...share);
 
   // What is in the boxes is what goes out.
+  const fit = growing(words);
   const drawn = () => {
-    words.style.height = "";
-    words.style.height = `${words.scrollHeight + words.offsetHeight - words.clientHeight}px`;
+    fit();
     look.textContent = [/\[[^\]\n]{1,40}\]/.test(card.text) ? "Fill in what stands in [brackets]." : "", card.check ? "Check the numbers: one of them was not said." : ""].filter(Boolean).join(" ");
     look.hidden = !look.textContent;
     const now = new Map(messageLinks(card, device).map(({ id, href }) => [id, href]));
@@ -202,12 +220,57 @@ function drawMessage(box, card, options) {
     input.addEventListener("input", typed);
     input.addEventListener("change", options.save);
   }
-  // Its height is known once it stands on the page, and changes with the width.
-  let wide = 0;
-  new ResizeObserver(() => {
-    if (words.offsetWidth === wide) return;
-    wide = words.offsetWidth;
-    drawn();
-  }).observe(words);
   box.replaceChildren(top, ...(email ? [subject.row] : []), words, look, actions, done);
+  drawn();
+}
+
+// To search the web for
+
+const WHO_SEARCHES = "Linkup, the search service, gets only these words and keeps nothing.";
+export const noneLeft = () => `Today's free searches are used up. They start again ${startsAgain()}.`;
+
+// The search that Hemi offers in `web` (see `readSearch`). `busy` says that it is being made, `search`
+// makes it, and `save` keeps the words as they are now. `web.problem` is why the last try did not work.
+export function drawSearch(web, { origin, busy, save, search }) {
+  if (busy || web.done) {
+    const line = element("p", "looked");
+    line.append(icon(LENS), element("span", "", `${busy ? "Searching" : "Searched"} the web for \u201c${web.words}\u201d`));
+    return line;
+  }
+  const box = element("section", "prepared is-search");
+  box.setAttribute("aria-label", "Web search");
+  const top = element("div", "prepared-top");
+  top.append(icon(LENS), element("b", "", "Search the web"));
+  const words = Object.assign(element("textarea", "field"), { value: web.words, rows: 1, maxLength: LONGEST_SEARCH, enterKeyHint: "search" });
+  words.setAttribute("aria-label", "Words to search for");
+  const fit = growing(words);
+
+  const left = searchesLeft(web);
+  const may = authorize("searchWeb", origin) === "ask";
+  const done = note(left ? web.problem || WHO_SEARCHES : noneLeft());
+  const go = press("Search", search, "button button-small button-main");
+  // The other way when this one does not work: free, and in a tab of the person's own.
+  const google = link("google", left, "Search with Google", { target: "_blank", rel: "noopener noreferrer" });
+  const actions = element("div", "card-actions");
+  actions.append(...(may && left ? [go] : []), ...(may && (web.problem || !left) ? [google] : []));
+
+  const drawn = () => {
+    go.disabled = !web.words.trim();
+    google.href = googleSearch(web.words);
+  };
+  words.addEventListener("input", () => {
+    web.words = words.value;
+    if (left) done.textContent = WHO_SEARCHES;
+    fit();
+    drawn();
+  });
+  words.addEventListener("change", save);
+  words.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    if (may && left && !go.disabled) search();
+  });
+  box.append(top, words, actions, done);
+  drawn();
+  return box;
 }

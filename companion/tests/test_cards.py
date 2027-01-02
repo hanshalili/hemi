@@ -32,6 +32,7 @@ def test_what_hemi_prepares_opens_the_persons_own_apps() -> None:
         ("lookBack", Effect.PRIVATE),
         ("prepare", Effect.PRIVATE),
         ("handOver", Effect.OUTWARD),
+        ("searchWeb", Effect.OUTWARD),
     ],
 )
 def test_the_page_decides_as_the_program_does(tool: str, effect: Effect, origin: Origin) -> None:

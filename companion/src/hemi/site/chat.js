@@ -9,7 +9,7 @@ import { lookBack, sourceOf } from "./look-back.js";
 import { bestFirst } from "./match.js";
 import { forQuestion } from "./memory.js";
 import { parted, startsAgain } from "./tidy.js";
-import { authorize, readCard, timeNow, today } from "./tools.js";
+import { authorize, dayOfCount, readCard, readPages, readSearch, saysYes, timeNow, today } from "./tools.js";
 
 // Characters of a session's words that go along: about half an hour of talk. Longer ones cost too
 // much of the day's free share for every question, so only the closest parts are sent.
@@ -20,6 +20,7 @@ const MOST_SAID = 12_000; // characters of the chat before the question
 const OPENING = 3000; // of those, kept for the first message
 const MESSAGES = 100; // before the question, at most
 const PREPARED = 2; // of Hemi's last answers that had cards, whose cards go along
+const BEFORE_SEARCH = 6; // messages that go along with a search of the web
 
 // The turns to send with a question, in order. A long session gives the lines that share the most
 // words with the question, a rare word counting for more, each with the lines around it.
@@ -94,6 +95,7 @@ export function toAsk(conversation, background = null, tools = null) {
     const { memory, sessions, now, found } = tools;
     Object.assign(body, {
       now: { day: today(now), time: timeNow(now) },
+      web: true, // this page can show the words of a search and wait for the press
       // "On Thursday" in a recording counts from the day of the recording.
       ...(turns.length ? { day: today(new Date(conversation.startedAt)) } : {}),
       ...(memory.on && memory.available ? { facts: facts.map(({ text }) => text) } : {}),
@@ -109,14 +111,15 @@ const PROBLEMS = {
   "too-long": () => "That is too long to send in one go. Try a shorter message.",
 };
 const FAILED = "Hemi did not answer. Try again in a moment.";
+const SEARCH_FAILED = "The search did not work. Try again in a moment.";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
-// Answers { say, lines, change, undo, make, by, cards, remember, forget, knew, sources, searched }, or
-// { problem } with words to show the person. `lines` are the ids of the turns the answer rests on, `undo`
-// says that the last change is to be put back, `cards` is what Hemi prepared, `remember` and `forget` what
-// it proposes about the person, out of the `knew` facts it was shown, and `sources` the lines in other
-// sessions that an answer came from, when it `searched` those.
+// Answers { say, lines, change, undo, make, by, cards, web, remember, forget, knew, sources, searched },
+// or { problem } with words to show the person. `lines` are the ids of the turns the answer rests on, `undo`
+// says that the last change is to be put back, `cards` is what Hemi prepared, `web` the search that it
+// offers, `remember` and `forget` what it proposes about the person, out of the `knew` facts it was shown,
+// and `sources` the lines in other sessions that an answer came from, when it `searched` those.
 //
 // `tools` is as in toAsk, and `looking` in it is called when Hemi goes through the other sessions.
 export async function askHemi(conversation, background = null, ask = fetch, now = new Date(), tools = null) {
@@ -148,6 +151,7 @@ export async function askHemi(conversation, background = null, ask = fetch, now 
       say: got.say.trim(), lines: list(got.lines).map((at) => turns[at]?.id).filter(Boolean),
       change: got.change ?? null, undo: got.undo === true, make: got.make === true, by: got.by,
       cards: list(got.cards).map(readCard).filter(Boolean),
+      web: readSearch({ words: got.web?.words, ...(got.web?.left === false ? { full: dayOfCount(now) } : {}) }),
       remember: list(got.remember).filter((one) => typeof one === "string"),
       forget: list(got.forget).map((at) => facts[at]).filter(Boolean), knew: facts.length,
       searched: found !== null,
@@ -156,6 +160,39 @@ export async function askHemi(conversation, background = null, ask = fetch, now 
   } catch {
     return { problem: FAILED };
   }
+}
+
+// Searches the web once the person has pressed for it: for the words on the card under `message`, as
+// they stand there now. The answer is to the question before that card, also when the chat has gone on.
+// Nothing of a recording and nothing that Hemi knows about the person goes along.
+//
+// Answers { say, pages, check, by }, { full } when no search is left today, or { problem }.
+export async function searchWeb(conversation, message, ask = fetch, now = new Date()) {
+  const { words } = readSearch(message.web) ?? {};
+  if (!words) return { problem: "Write the words to search for." };
+  const all = messagesOf(conversation);
+  const until = all.findIndex(({ id }) => id === message.id) + 1;
+  const said = earlier(all.slice(0, until).slice(-BEFORE_SEARCH).map(({ by, text }) => ({ by, text })));
+  try {
+    const response = await ask("/api/chat", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...ownerHeaders() },
+      body: JSON.stringify({ now: { day: today(now), time: timeNow(now) }, message: words, web: words, said }),
+    });
+    const got = await response.json().catch(() => ({}));
+    if (got.problem === "no-searches") return { full: dayOfCount(now) };
+    // An answer without pages is from a server that did not search.
+    if (!response.ok || !Array.isArray(got.pages) || typeof got.say !== "string" || !got.say.trim()) return { problem: SEARCH_FAILED };
+    return { say: got.say.trim(), pages: readPages(got.pages), check: got.check === true, by: got.by };
+  } catch {
+    return { problem: SEARCH_FAILED };
+  }
+}
+
+// Hemi's message with a search that is still to be done, when the person's answer to it is a plain yes.
+export function agreedSearch({ talk, turns, chat }) {
+  const [offer, reply] = (talk ? turns : chat).slice(-2);
+  return readSearch(offer?.web) && !offer.web.done && reply && reply.by !== "hemi" && saysYes(reply.text) ? offer : null;
 }
 
 // The parts of a session that chat can change, and their names on the page.
