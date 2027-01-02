@@ -245,7 +245,7 @@ function reminderTime(day, now) {
 
 // An event or a reminder: { card }, { over } when its time has gone by, or nothing.
 function eventFrom(parts, kind, now, lines, message) {
-  const title = flat(parts.what ?? "", 120);
+  const title = flat(parts.what ?? "", 120).replace(/^\p{Ll}+(?=\s|$)/u, (word) => word[0].toUpperCase() + word.slice(1));
   const { every, step, on } = comesBack(parts.every ?? "");
   const given = dateIn(parts.day ?? "", now) || (on ? now.day : "");
   if (!title || !given || given > later(now.day, 5 * 366)) return {};

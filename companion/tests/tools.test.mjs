@@ -31,6 +31,8 @@ test("an event needs a title and a real day, and the rest only when it was said"
   assert.deepEqual(read('what="Call with Ana" day="Tue 2027-01-05" time="15:00" minutes="30"'), { kind: "event", title: "Call with Ana", day: "2027-01-05", time: "15:00", minutes: 30, every: "" });
   assert.deepEqual(read('what="Gym" every="week" day="2027-01-04" time="7:30"'), { kind: "event", title: "Gym", day: "2027-01-04", time: "07:30", minutes: 60, every: "week" });
   assert.deepEqual(read("what='Trip to Rome' day='2027-03-20' time=''"), { kind: "event", title: "Trip to Rome", day: "2027-03-20", time: "", minutes: 0, every: "" });
+  assert.equal(read('what="take my pills" day="2027-01-05" time="20:00"').title, "Take my pills");
+  assert.equal(read('what="iPhone repair" day="2027-01-05" time="10:00"').title, "iPhone repair");
   assert.equal(read('what="Dinner" day="2027-01-05" time="7:15 pm"').time, "19:15");
   assert.equal(read('what="Bank" day="2027-01-05" time="10:00" minutes="1.5 hours"').minutes, 90);
   assert.equal(read('what="Bank" day="2027-01-05" time="10:00-11:30"').minutes, 90);
