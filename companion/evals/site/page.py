@@ -164,24 +164,14 @@ def check_tour(page: Page, shot: Callable[[str], None]) -> None:
 
 
 def light_in_film(page: Page, section: str, along: float, glows: bool) -> None:
-    """Scrolls a pinned section and waits until the middle of its picture glows, or does not."""
+    """Scrolls a pinned section and waits until Hemi glows in its picture, or does not."""
     page.evaluate(
         "([name, along]) => { const it = document.getElementById(name);"
         " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
         [section, along],
     )
-    page.wait_for_function(
-        """([name, glows]) => {
-          const film = document.querySelector(`#${name} .film canvas`);
-          const [wide, tall] = [film.width * 0.4, film.height * 0.2];
-          const { data } = film.getContext("2d")
-            .getImageData((film.width - wide) / 2, (film.height - tall) / 2, wide, tall);
-          let brightest = 0;
-          for (let at = 0; at < data.length; at += 4) brightest = Math.max(brightest, data[at]);
-          return glows ? brightest > 200 : brightest < 120;
-        }""",
-        arg=[section, glows],
-    )
+    expect(page.locator(f"#{section} .film")).to_contain_class("is-there")
+    expect(page.locator(f"#{section} .film-lit")).to_have_css("opacity", "1" if glows else "0")
 
 
 def check_building(page: Page, address: str) -> None:

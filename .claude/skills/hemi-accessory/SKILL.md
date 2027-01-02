@@ -21,6 +21,8 @@ The logo and the device share one face, as a share of the body's diameter:
 
 The eyes have fully rounded ends and sit level, centred on the body. When one changes, change the other: the logo is drawn in `companion/docs/hemi.svg`, in the pages and icons in `companion/src/hemi/site/`, and in the pictures there. The small tab and home-screen icons have slightly thicker, taller eyes so they can be made out.
 
+Every picture shows the same Hemi. The front is matte black with one soft highlight, never grey. The lit eyes are flat neutral white like the logo's, with a soft edge, a faint neutral halo and no ring. Use renders of the 3D model, not flat drawings.
+
 ## The front is the button, the eyes are the light
 
 - Off, the front is a blank black disc. On, two eyes glow through it. Left and right mean nothing.

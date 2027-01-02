@@ -273,7 +273,9 @@ The typing box has no dictation button, because a browser's own dictation sends 
 
 First the promise, then a whole example from talk to prompt, then projects, devices and privacy, and the accessory last. Everything about the accessory stands in one block under a line that says "Concept: not built or measured yet", and its numbers are goals.
 
-Its pictures are renders of one 3D model, always at the same scale, which `film.js` draws one after another as the page scrolls. They replaced a version drawn in CSS that could not show enough detail. They need no 3D library, are about 2 MB, and load shortly before they come into sight. When the design changes, render them all again.
+Its pictures are renders of one 3D model, which `film.js` draws one after another as the page scrolls. They replaced a version drawn in CSS that could not show enough detail. They need no 3D library, are about 2 MB, and load shortly before they come into sight.
+
+Hemi is the same in all of them: one matte black, a neutral white light, and eyes with the logo's proportions. Flat drawings beside them looked like another product, so the sizes are thin lines around the same renders. When the design changes, render them all again.
 
 Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does.
 
