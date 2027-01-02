@@ -23,10 +23,15 @@ const LONGEST_QUESTION = 600;
 
 const SIGNS = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 // Titles and texts come with signs such as "&amp;" in them.
-const readable = (text) => String(text ?? "").replace(/&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]{2,4}));/gi, (all, number, hex, name) => {
+const readable = (text) => text.replace(/&(?:#(\d{1,6})|#x([\da-f]{1,5})|([a-z]{2,4}));/gi, (all, number, hex, name) => {
   const code = number ? Number(number) : hex ? parseInt(hex, 16) : 0;
   return code ? (code <= 0x10ffff ? String.fromCodePoint(code) : " ") : SIGNS[name.toLowerCase()] ?? all;
 });
+// Many pages come marked up, with the address of every link in them. Only the words are worth the room.
+const LINK = /(!?)\[([^\]\n]{0,200})\]\((?:[^()\s]|\([^()\s]*\))*\)/g;
+const wordsOf = (raw, most) => flat(readable(String(raw ?? "").slice(0, 8 * most)).replace(/<\/?[a-z][^<>]*>/gi, "")
+  .replace(LINK, (_, picture, words) => (picture || /^\d*$/.test(words) ? " " : `${words} `))
+  .replace(/^#+\s|(?<=\s)#{2,}\s|\*\*|__|\\(?=[^\p{L}\d\s])/gmu, ""), most);
 function linkOf(raw) {
   try {
     const link = new URL(raw);
@@ -41,10 +46,10 @@ export function pagesFrom(items) {
   const pages = [];
   for (const item of Array.isArray(items) ? items : []) {
     const link = linkOf(item?.url);
-    const text = flat(readable(item?.description).replace(/<\/?[a-z][^<>]*>/gi, ""), LONGEST_PAGE);
+    const text = wordsOf(item?.description, LONGEST_PAGE);
     if (!link || !text || pages.some((one) => one.text === text || one.url === link.href)) continue;
     const site = link.hostname.replace(/^www\./, "");
-    pages.push({ title: flat(readable(item.title).replace(/<\/?[a-z][^<>]*>/gi, ""), 120) || site, url: link.href, site, text });
+    pages.push({ title: wordsOf(item.title, 120) || site, url: link.href, site, text });
   }
   return pages.slice(0, MOST_PAGES);
 }
@@ -84,6 +89,20 @@ export function pagesBlock(pages, { web, said }) {
   return `<pages for="${web.replaceAll('"', "'")}">\n${pages.map(({ title, site, text }, at) => `${at + 1} | ${title} (${site})\n${text}`).join("\n")}\n</pages>\n\n${question.slice(0, LONGEST_QUESTION)}`;
 }
 
+// When the AI names more pages than are shown: those that together say the most of its answer.
+function best(pages, say) {
+  const wordsIn = (text) => new Set(text.toLowerCase().match(/[\p{L}\d]+(?:[.,]\d+)*/gu));
+  const left = wordsIn(say);
+  const chosen = [];
+  while (pages.length > MOST_SOURCES && chosen.length < MOST_SOURCES) {
+    const [next] = pages.filter((page) => !chosen.includes(page)).map((page) => ({ page, adds: [...wordsIn(`${page.title} ${page.text}`)].filter((word) => left.has(word)) }))
+      .sort((one, other) => other.adds.length - one.adds.length);
+    chosen.push(next.page);
+    for (const word of next.adds) left.delete(word);
+  }
+  return chosen.length ? chosen : pages;
+}
+
 export const shown = ({ title, url, site }) => ({ title, url, site });
 // The AI's text as { say, pages, check }, or null when there is nothing to show. A link comes only
 // from the search, never from what the AI wrote. `check` says that a number in the answer stands in
@@ -94,5 +113,5 @@ export function answerFromPages(text, asked, pages) {
   if (!say) return null;
   const named = [...new Set((/<sources>([\s\S]*?)(?:<\/sources>|$)/i.exec(text)?.[1].match(/\d+/g) ?? []).map(Number))].filter((at) => at >= 1 && at <= pages.length);
   const known = [...pages.map((page) => ({ text: `${page.title} ${page.text}` })), ...asked.said, { text: asked.web }, { text: nowInWords(asked.now) }];
-  return { say, pages: named.slice(0, MOST_SOURCES).map((at) => shown(pages[at - 1])), ...(madeUpNumber(say, known) ? { check: true } : {}) };
+  return { say, pages: best(named.map((at) => pages[at - 1]), say).map(shown), ...(madeUpNumber(say, known) ? { check: true } : {}) };
 }
