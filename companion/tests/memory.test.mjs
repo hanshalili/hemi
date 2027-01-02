@@ -2,7 +2,7 @@
 // and what goes along with a question. Run by tests/test_memory.py, or with `node --test`.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MEMORY, MOST_FACTS, Memory, decide, forQuestion } from "../src/hemi/site/memory.js";
+import { MEMORY, MOST_FACTS, Memory, decide, forQuestion, learn } from "../src/hemi/site/memory.js";
 
 const browser = (raw = null) => {
   const kept = new Map(raw === null ? [] : [[MEMORY, raw]]);
@@ -149,4 +149,38 @@ test("everything that fits goes along, and otherwise what fits the question best
   assert.equal(sent.at(-1).text, "Once visited the harbour of town 79");
   const size = sent.reduce((sum, { text }) => sum + text.length, 0);
   assert.ok(size <= 1000 && size > 900, String(size));
+});
+
+test("what an answer proposes is kept, asked about or left out, and what is forgotten can come back", () => {
+  const memory = filled("Lives in Ghent", "Has a dog");
+  const [home] = memory.facts;
+  const done = learn(memory, { remember: ["Lives in Lyon", "Has diabetes", "Is a famous singer"], forget: [home] }, ["I moved to Lyon, and I have diabetes"], "session-1");
+  assert.deepEqual(done.kept.map(({ text, from }) => [text, from]), [["Lives in Lyon", "session-1"]]);
+  assert.deepEqual(done.asks, ["Has diabetes"]);
+  assert.deepEqual(done.gone.map(({ fact }) => fact.text), ["Lives in Ghent"]);
+  assert.deepEqual(texts(memory), ["Has a dog", "Lives in Lyon"]);
+  memory.putBack(done.gone[0]);
+  assert.deepEqual(texts(memory), ["Lives in Ghent", "Has a dog", "Lives in Lyon"]);
+});
+
+test("someone in a recording cannot make Hemi remember or forget", () => {
+  const memory = filled("Has a dog");
+  // The question was typed, and the fact stands only in the words of the recording.
+  const done = learn(memory, { remember: ["Ana always pays"], forget: [] }, ["What did Eve say?"], "session-1");
+  assert.deepEqual([done.kept, done.asks, done.gone], [[], [], []]);
+  assert.deepEqual(texts(memory), ["Has a dog"]);
+});
+
+test("a fact that is to go and to come again in one answer simply stays", () => {
+  const memory = filled("Likes short answers");
+  const done = learn(memory, { remember: ["likes short answers"], forget: [...memory.facts] }, ["I like short answers"], null);
+  assert.deepEqual([done.kept, done.gone], [[], []]);
+  assert.deepEqual(texts(memory), ["Likes short answers"]);
+});
+
+test("what Hemi was asked to remember and cannot is said, and not passed over", () => {
+  assert.match(learn(filled(), { remember: ["Wifi password is tulip"], forget: [] }, ["Remember my wifi password is tulip"], null).problem, /does not keep passwords/);
+  const full = filled(...Array.from({ length: MOST_FACTS }, (_, at) => `Knows number ${at}`));
+  assert.match(learn(full, { remember: ["Has a dog"], forget: [] }, ["I have a dog"], null).problem, /Memory is full/);
+  assert.equal(learn(filled(), { remember: ["Has a dog"], forget: [] }, ["I have a dog"], null).problem, "");
 });

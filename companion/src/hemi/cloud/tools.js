@@ -123,6 +123,19 @@ export const foundBlock = ({ found }) => (found?.length ? `<found>\n${found.map(
 const ALONE = "event|reminder|search"; // tags that hold everything in their parts
 const AROUND = "message|remember|forget|sources"; // tags that stand around words
 export const TAGS = `${ALONE}|${AROUND}`;
+
+// What Hemi prepared earlier in the chat, as the page sends it back, in the form in which the AI
+// wrote it. So "make it an hour later" can be followed.
+export function asTags(cards) {
+  const part = (name, value) => (value || value === 0 ? ` ${name}="${words(String(value), 120).replaceAll('"', "'")}"` : "");
+  return list(cards).slice(0, MOST_CARDS).map((card) => {
+    if (card?.kind === "message") return `<message as="${card.way === "text" ? "text" : "email"}" to="${words(card.to, 60).replaceAll('"', "'")}" about="${words(card.subject, 120).replaceAll('"', "'")}">${words(card.text, LONGEST_MESSAGE)}</message>`;
+    const day = dayOf(words(card?.day, 10));
+    if (!["event", "reminder"].includes(card?.kind) || !day) return "";
+    const every = list(card.on).length ? card.on.join(", ") : card.step ? `${card.step} ${card.every}s` : card.every;
+    return `<${card.kind}${part("what", card.title)}${part("day", `${weekday(day).slice(0, 3)} ${day}`)}${part("time", card.time)}${card.kind === "event" && card.time ? part("minutes", card.minutes) : ""}${part("last", card.last)}${part("every", every)}/>`;
+  }).filter(Boolean).join("\n");
+}
 const ASIDE = new RegExp(`<(?:${ALONE})\\b[^<>]*>|<(${AROUND})\\b[^<>]*>[\\s\\S]*?(?:</\\1>|$)`, "gi");
 // What the AI says, without these tags and what stands in them, and without the word that it began
 // with: that one has done its work once the answer is written.

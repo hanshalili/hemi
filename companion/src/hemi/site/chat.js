@@ -5,8 +5,11 @@
 // Hemi can answer about them. They are sent only when the person presses Send, to Hemi's server on
 // Cloudflare (cloud/chat.js), and a line under the box says so.
 import { ownerHeaders } from "./claude.js";
+import { lookBack, sourceOf } from "./look-back.js";
 import { bestFirst } from "./match.js";
+import { forQuestion } from "./memory.js";
 import { parted } from "./tidy.js";
+import { authorize, readCard, timeNow, today } from "./tools.js";
 
 // Characters of a session's words that go along: about half an hour of talk. Longer ones cost too
 // much of the day's free share for every question, so only the closest parts are sent.
@@ -16,6 +19,7 @@ export const LONGEST_MESSAGE = 12_000; // characters, as in cloud/chat.js
 const MOST_SAID = 12_000; // characters of the chat before the question
 const OPENING = 3000; // of those, kept for the first message
 const MESSAGES = 100; // before the question, at most
+const PREPARED = 2; // of Hemi's last answers that had cards, whose cards go along
 
 // The turns to send with a question, in order. A long session gives the lines that share the most
 // words with the question, a rare word counting for more, each with the lines around it.
@@ -38,7 +42,7 @@ export function closest(turns, question, most = MOST) {
   return { turns: turns.filter((_, at) => taken.has(at)), partly: true };
 }
 
-export const messagesOf = (conversation) => (conversation.talk ? conversation.turns.map((turn) => ({ by: turn.by ?? "you", text: turn.text })) : conversation.chat);
+export const messagesOf = (conversation) => (conversation.talk ? conversation.turns.map((turn) => ({ ...turn, by: turn.by ?? "you" })) : conversation.chat);
 
 const CUT = " […]";
 // What was written before the question: the newest messages that there is room for, and always the
@@ -48,22 +52,28 @@ function earlier([first, ...rest]) {
   const room = Math.min(first.text.length, OPENING);
   let left = MOST_SAID - room;
   const kept = [];
-  for (const { by, text } of rest.slice(1 - MESSAGES).reverse()) {
+  for (const { by, text, cards } of rest.slice(1 - MESSAGES).reverse()) {
     if (text.length > left) {
       // A long one that no longer fits is worth more cut off than left out.
       if (left > 500) kept.unshift({ by, text: text.slice(0, left) + CUT });
       left = 0;
       break;
     }
-    kept.unshift({ by, text });
     left -= text.length;
+    const along = cards ? JSON.stringify(cards).length : 0;
+    kept.unshift({ by, text, ...(cards && along <= left ? { cards } : {}) });
+    left -= along <= left ? along : 0;
   }
   return [{ by: first.by, text: first.text.length > room + left ? first.text.slice(0, room + left) + CUT : first.text }, ...kept];
 }
 
-// What goes to the server. The last message is the question.
-export function toAsk(conversation, background = null) {
-  const messages = messagesOf(conversation).map(({ by, text }) => ({ by, text }));
+// What goes to the server. The last message is the question. `tools` is what Hemi can use here:
+// { memory, sessions, now, found }, with the other sessions of the person, and what was found in those
+// when this is asked for the second time. Without it the answer is words only.
+export function toAsk(conversation, background = null, tools = null) {
+  const all = messagesOf(conversation);
+  const prepared = tools ? all.filter(({ cards }) => cards?.length).slice(-PREPARED) : [];
+  const messages = all.map((one) => ({ by: one.by, text: one.text, ...(prepared.includes(one) ? { cards: one.cards.map(readCard).filter(Boolean) } : {}) }));
   const message = messages.pop().text;
   const said = earlier(messages);
   const { notes, made, talk } = conversation;
@@ -79,7 +89,19 @@ export function toAsk(conversation, background = null) {
     ...(last ? { undo: Object.keys(last.before) } : {}),
     ...(background ? { background } : {}),
   };
-  return { body, turns };
+  const facts = tools ? forQuestion(tools.memory, about) : [];
+  if (tools) {
+    const { memory, sessions, now, found } = tools;
+    Object.assign(body, {
+      now: { day: today(now), time: timeNow(now) },
+      // "On Thursday" in a recording counts from the day of the recording.
+      ...(turns.length ? { day: today(new Date(conversation.startedAt)) } : {}),
+      ...(memory.on && memory.available ? { facts: facts.map(({ text }) => text) } : {}),
+      ...(sessions.length ? { others: sessions.length } : {}),
+      ...(found ? { found: found.map(({ title, day, lines }) => ({ title, day, lines: lines.map(({ who, text }) => ({ who, text })) })) } : {}),
+    });
+  }
+  return { body, turns, facts };
 }
 
 // When the free share starts again, in the person's own time.
@@ -90,20 +112,47 @@ const PROBLEMS = {
 };
 const FAILED = "Hemi did not answer. Try again in a moment.";
 
-// Answers { say, lines, change, undo, make, by }, with `lines` the ids of the turns the answer rests on
-// and `undo` when the last change is to be put back, or { problem } with words to show the person.
-export async function askHemi(conversation, tellTime, background = null, ask = fetch, now = new Date()) {
-  try {
-    const { body, turns } = toAsk(conversation, background);
+const list = (value) => (Array.isArray(value) ? value : []);
+
+// Answers { say, lines, change, undo, make, by, cards, remember, forget, sources }, or { problem } with
+// words to show the person. `lines` are the ids of the turns the answer rests on, `undo` says that the
+// last change is to be put back, `cards` is what Hemi prepared, `remember` and `forget` what it proposes
+// about the person, and `sources` the lines in other sessions that an answer came from.
+//
+// `tools` is as in toAsk, and `looking` in it is called when Hemi goes through the other sessions.
+export async function askHemi(conversation, tellTime, background = null, ask = fetch, now = new Date(), tools = null) {
+  const send = async (found) => {
+    const { body, turns, facts } = toAsk(conversation, background, tools && { ...tools, now, found });
     const response = await ask("/api/chat", {
       method: "POST",
       headers: { "content-type": "application/json", ...ownerHeaders() },
       body: JSON.stringify(body),
     });
     const got = await response.json().catch(() => ({}));
-    if (!response.ok || typeof got.say !== "string" || !got.say.trim()) return { problem: PROBLEMS[got.problem]?.(tellTime, now) ?? FAILED };
-    const lines = (Array.isArray(got.lines) ? got.lines : []).map((at) => turns[at]?.id).filter(Boolean);
-    return { say: got.say.trim(), lines, change: got.change ?? null, undo: got.undo === true, make: got.make === true, by: got.by };
+    const search = response.ok && !found && got.search;
+    if (!search && (!response.ok || typeof got.say !== "string" || !got.say.trim())) return { problem: PROBLEMS[got.problem]?.(tellTime, now) ?? FAILED };
+    return { got, turns, facts, search };
+  };
+  try {
+    let found = null;
+    let sent = await send(null);
+    // The person typed the question, so their sessions may be looked through, here and once.
+    if (sent.search && authorize("lookBack", "owner_request") === "run") {
+      tools.looking?.();
+      const text = (value) => (typeof value === "string" ? value : "");
+      found = lookBack(tools.sessions, { words: text(sent.search.words), from: text(sent.search.from), to: text(sent.search.to) });
+      sent = await send(found);
+    }
+    if (sent.problem) return sent;
+    const { got, turns, facts } = sent;
+    return {
+      say: got.say.trim(), lines: list(got.lines).map((at) => turns[at]?.id).filter(Boolean),
+      change: got.change ?? null, undo: got.undo === true, make: got.make === true, by: got.by,
+      cards: list(got.cards).map(readCard).filter(Boolean),
+      remember: list(got.remember).filter((one) => typeof one === "string"),
+      forget: list(got.forget).map((at) => facts[at]).filter(Boolean),
+      sources: list(got.sources).map((at) => found?.[at]).filter(Boolean).map((one) => ({ session: one.id, line: sourceOf(one, got.say) })),
+    };
   } catch {
     return { problem: FAILED };
   }

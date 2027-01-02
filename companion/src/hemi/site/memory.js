@@ -50,6 +50,7 @@ function read(raw) {
 }
 
 const NOT_SAVED = "That could not be saved. This browser's storage is full or closed.";
+const NO_SECRETS = "Hemi does not keep passwords, card numbers or ID numbers.";
 
 export class Memory {
   // `storage` is the browser's localStorage, or null where the browser does not allow it.
@@ -93,7 +94,7 @@ export class Memory {
 
   #problem(text, except) {
     if (!text) return "Write something for Hemi to remember.";
-    if (isSecret(text)) return "Hemi does not keep passwords, card numbers or ID numbers.";
+    if (isSecret(text)) return NO_SECRETS;
     return this.knows(text, except) ? "Hemi knows that already." : "";
   }
 
@@ -145,6 +146,25 @@ export function decide(memory, text, typed) {
   const asked = ASKED.test(typed.at(-1) ?? "");
   if (isIn(fact, typed.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
   return asked || isIn(fact, typed.join(" ")) ? "ask" : "no";
+}
+
+// Carries out what an answer proposes: { kept, asks, gone, problem }, being the new facts, the texts
+// that the person is asked about first, what was forgotten, in a form that can be put back, and why
+// something could not be kept. `forget` holds facts, and `from` is the session of the chat.
+export function learn(memory, { remember, forget }, typed, from) {
+  const stays = new Set(remember.map((text) => alike(tidy(text))));
+  const gone = memory.on ? forget.filter(({ text }) => !stays.has(alike(text))).map(({ id }) => memory.remove(id)).filter(Boolean) : [];
+  const done = { kept: [], asks: [], gone, problem: "" };
+  for (const text of remember) {
+    const what = decide(memory, text, typed);
+    if (what === "ask") done.asks.push(tidy(text));
+    if (what === "no" && memory.on && isSecret(text)) done.problem = NO_SECRETS;
+    if (what !== "keep") continue;
+    const { fact, problem } = memory.add(text, { from });
+    if (fact) done.kept.push(fact);
+    else done.problem = problem;
+  }
+  return done;
 }
 
 // The facts that go along with a question: all of them while they fit, and otherwise the ones that
