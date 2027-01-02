@@ -243,9 +243,12 @@ function reminderTime(day, now) {
   return day === now.day && hour > 9 && hour < 24 ? `${hour}:00` : "09:00";
 }
 
+// A title or a subject, with a capital letter in front, except for a word such as "iPhone".
+const titled = (text) => flat(text, 120).replace(/^\p{Ll}+(?=\s|$)/u, (word) => word[0].toUpperCase() + word.slice(1));
+
 // An event or a reminder: { card }, { over } when its time has gone by, or nothing.
 function eventFrom(parts, kind, now, lines, message) {
-  const title = flat(parts.what ?? "", 120).replace(/^\p{Ll}+(?=\s|$)/u, (word) => word[0].toUpperCase() + word.slice(1));
+  const title = titled(parts.what ?? "");
   const { every, step, on } = comesBack(parts.every ?? "");
   const given = dateIn(parts.day ?? "", now) || (on ? now.day : "");
   if (!title || !given || given > later(now.day, 5 * 366)) return {};
@@ -291,7 +294,7 @@ function messageFrom({ as = "", to: whom = "", about = "", inner }, { now }, typ
   const address = wanted ? (given.includes(wanted) ? wanted : "") : lately.length === 1 ? lately[0] : "";
   return {
     kind: "message", way, to: flat(wanted && !address ? whom.replace(kind, " ") : whom, 60), address,
-    subject: way === "email" ? flat(about || title, 120) : "", text, ...(oddNumber(text, now, known) ? { check: true } : {}),
+    subject: way === "email" ? titled(about || title) : "", text, ...(oddNumber(text, now, known) ? { check: true } : {}),
   };
 }
 

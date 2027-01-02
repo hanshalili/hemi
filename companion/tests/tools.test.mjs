@@ -114,6 +114,12 @@ test("a reminder has a time, and nine in the morning when nobody said one", () =
   assert.match(answer('<reminder what="Call mom" day="2027-01-02"/>', { now: { day: "2027-01-02", time: "23:45" } }).say, /already over/);
 });
 
+test("an email's subject begins with a capital letter, as a title does", () => {
+  const subject = (about) => answer(`<message as="email" to="Ana" about="${about}">The shop is closed on Monday.</message>`).cards[0].subject;
+  assert.equal(subject("shop closure"), "Shop closure");
+  assert.equal(subject("iPhone repair"), "iPhone repair");
+});
+
 test("a message is whole, plain and has an address only when the person typed one", () => {
   const read = (text, body) => answer(text, body).cards?.[0];
   assert.deepEqual(read('<say>Here it is.</say><message as="email" to="Ana" about="Moving our call">\nHi Ana,\n\ncan we talk on **Tuesday**?\n\nSam\n</message>'),
