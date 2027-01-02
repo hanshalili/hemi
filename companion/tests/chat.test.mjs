@@ -227,14 +227,14 @@ const recorded = (more = {}) => ({
 test("the page sends the session with a question, and turns line numbers back into lines", async () => {
   let sent;
   const reply = async (url, { body }) => { sent = JSON.parse(body); return Response.json({ say: "40 dollars.", lines: [2], change: null, make: false, by: "gemma" }); };
-  const got = await askHemi(recorded(), String, null, reply);
+  const got = await askHemi(recorded(), null, reply);
   assert.equal(sent.message, "How much is the paint?");
   assert.equal(sent.turns.length, 3);
   assert.equal(sent.notes.prompt, "Help me paint a hall blue.", "the words under the prompt are not sent twice");
   assert.deepEqual(got.lines, ["t2"]);
-  const full = await askHemi(recorded(), (when) => when.toISOString(), null, async () => Response.json({ problem: "used-up" }, { status: 429 }), new Date(at));
-  assert.match(full.problem, /used up. It starts again at 2027-01-01T00:00:00.000Z/);
-  assert.match((await askHemi(recorded(), String, null, async () => { throw new Error("offline"); })).problem, /did not answer/);
+  const full = await askHemi(recorded(), null, async () => Response.json({ problem: "used-up" }, { status: 429 }), new Date(at));
+  assert.match(full.problem, /used up\. It starts again (?:tomorrow )?at \d/);
+  assert.match((await askHemi(recorded(), null, async () => { throw new Error("offline"); })).problem, /did not answer/);
 });
 
 const typedChat = (texts) => ({ talk: true, notes: null, made: { prompt: "" }, turns: texts.map((text, place) => ({ text, ...(place % 2 ? { by: "hemi" } : {}) })) });
@@ -298,7 +298,7 @@ test("the server hears which change can be undone, and the page whether it shoul
   one.chat.push({ id: "a", at, by: "hemi", text: "ok", before: applyChange(one, { summary: "Short.", prompt: "Paint it." }), undone: false }, { id: "b", at, by: "you", text: "Undo that" });
   assert.deepEqual(toAsk(one).body.undo, ["summary", "prompt"]);
   const reply = async () => Response.json({ say: "It is back.", lines: [], change: null, undo: true, make: false, by: "gemma" });
-  assert.equal((await askHemi(one, String, null, reply)).undo, true);
+  assert.equal((await askHemi(one, null, reply)).undo, true);
   undo(one);
   assert.equal("undo" in toAsk(one).body, false);
 });
@@ -364,13 +364,13 @@ const noon = new Date(2027, 0, 2, 12, 5);
 
 test("with a question goes the person's own day and time, and what Hemi knows that fits", async () => {
   const { sent, ask: reply } = answers({});
-  await askHemi(typedChat(["A quiz night"]), String, null, reply, noon, { memory: knowing("Runs a bike shop"), sessions: [recorded(), recorded()] });
+  await askHemi(typedChat(["A quiz night"]), null, reply, noon, { memory: knowing("Runs a bike shop"), sessions: [recorded(), recorded()] });
   assert.deepEqual(sent[0], { message: "A quiz night", said: [], now: { day: "2027-01-02", time: "12:05" }, facts: ["Runs a bike shop"], others: 2 });
   // What the server makes of it is what was sent.
   assert.deepEqual(readAsk(sent[0]).facts, ["Runs a bike shop"]);
   // A recording says from which day it is, because "on Thursday" counts from there.
   const about = answers({});
-  await askHemi(recorded({ startedAt: new Date(2026, 11, 28, 9).toISOString() }), String, null, about.ask, noon, { memory: knowing(), sessions: [] });
+  await askHemi(recorded({ startedAt: new Date(2026, 11, 28, 9).toISOString() }), null, about.ask, noon, { memory: knowing(), sessions: [] });
   assert.equal(about.sent[0].day, "2026-12-28");
   assert.equal("others" in about.sent[0], false);
 });
@@ -379,7 +379,7 @@ test("with memory switched off nothing that Hemi knows leaves the device", async
   const memory = knowing("Runs a bike shop");
   memory.turn(false);
   const { sent, ask: reply } = answers({});
-  await askHemi(typedChat(["Hello"]), String, null, reply, noon, { memory, sessions: [] });
+  await askHemi(typedChat(["Hello"]), null, reply, noon, { memory, sessions: [] });
   assert.equal("facts" in sent[0], false);
   assert.doesNotMatch(JSON.stringify(sent[0]), /bike/);
 });
@@ -387,7 +387,7 @@ test("with memory switched off nothing that Hemi knows leaves the device", async
 test("an answer hands over its cards as data, and which facts it means", async () => {
   const memory = knowing("Lives in Ghent", "Has a dog");
   const { ask: reply } = answers({ cards: [EVENT, { kind: "purchase", title: "x" }], remember: ["Lives in Lyon", 7], forget: [0, 9] });
-  const got = await askHemi(typedChat(["I moved to Lyon"]), String, null, reply, noon, { memory, sessions: [] });
+  const got = await askHemi(typedChat(["I moved to Lyon"]), null, reply, noon, { memory, sessions: [] });
   assert.deepEqual(got.cards, [EVENT]);
   assert.deepEqual(got.remember, ["Lives in Lyon"]);
   assert.deepEqual(got.forget.map(({ id }) => id), ["f0"]);
@@ -399,7 +399,7 @@ test("asked about another session, the page looks for it here and asks once more
   const hall = recorded({ startedAt: new Date(2026, 11, 20, 9).toISOString() });
   const { sent, ask: reply } = answers({ say: "", search: { words: "paint", from: "", to: "" } }, { say: "40 dollars.", sources: [0] });
   let looked = 0;
-  const got = await askHemi(typedChat(["What did the paint cost?"]), String, null, reply, noon, { memory: knowing(), sessions: [hall], looking: () => { looked += 1; } });
+  const got = await askHemi(typedChat(["What did the paint cost?"]), null, reply, noon, { memory: knowing(), sessions: [hall], looking: () => { looked += 1; } });
   assert.equal(sent.length, 2);
   assert.equal(looked, 1);
   assert.equal("found" in sent[0], false);
@@ -410,7 +410,7 @@ test("asked about another session, the page looks for it here and asks once more
   assert.deepEqual([got.sources, got.searched], [[{ session: "s", line: "t2" }], true]);
   // A server that asks a second time gets no third question.
   const again = answers({ say: "", search: { words: "paint", from: "", to: "" } }, { say: "", search: { words: "more", from: "", to: "" } });
-  assert.match((await askHemi(typedChat(["What?"]), String, null, again.ask, noon, { memory: knowing(), sessions: [hall] })).problem, /did not answer/);
+  assert.match((await askHemi(typedChat(["What?"]), null, again.ask, noon, { memory: knowing(), sessions: [hall] })).problem, /did not answer/);
   assert.equal(again.sent.length, 2);
 });
 

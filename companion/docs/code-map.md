@@ -101,10 +101,10 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 
 | File | What it does |
 | --- | --- |
-| `library.js` | The conversations the page knows, saving one in this browser, and the Hand off prompt. |
+| `library.js` | The conversations the page knows, saving one in this browser, and the prompt that needs no AI. |
 | `projects.js` | What Hemi remembers about each project, read from the saved sessions that belong to it, and how to forget it. |
 | `notes.js` | What Hemi works out on the device where no AI was asked: ideas, who raised them and open questions, found with plain rules. |
-| `choices.js` | What Settings offers as the AI to hand off to, with the link that opens it with the prompt in its box, and the menus for model, effort and mode, hidden until a model is connected. |
+| `choices.js` | What Settings offers as the AI that prompts go to, with the link that opens it with the prompt in its box, and the menus for model, effort and mode, hidden until a model is connected. |
 | `example.js` | The invented talk behind "Try an example", with its finished summary, next steps and prompt. |
 | `chat.js` | The written chat: what goes along with a question, which parts of a long session are close to it, and changing the summary, steps or prompt with a way back. |
 | `memory.js` | What Hemi remembers about the person who uses it, kept in this browser. Decides which fact is kept, which is asked about first, and which is never kept. |
@@ -120,13 +120,14 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `claude.js` | The owner's switch that lets Claude write summaries, prompts and first versions. Shown only at `app?claude`. |
 | `sum.js` | Asks the server for a summary after Stop, cleans up the transcript (no "um", misheard words put right, what was heard kept), and builds the ready prompt for each next step. |
 | `first-version.js` | Asks the server for a first version of what people described, and shows the page it wrote in a closed box that can reach nothing. |
-| `tidy.js` | Asks the server for a clear prompt, after the summary or when "Tidy with Hemi's AI" is pressed in Hand off, and puts the words that were really said under it. |
+| `tidy.js` | Asks the server for a clear prompt, after the summary or when "Tidy with Hemi's AI" is pressed in the prompt's window, says when the free use starts again, and puts the words that were really said under it. |
 
 ### Listening in the browser
 
 | File | What it does |
 | --- | --- |
 | `browser.js` | Opens the microphone, records, and passes sound to the worker below. Used only online. |
+| `microphone.js` | What to tell someone when the microphone does not open, for each reason. |
 | `recording.js` | Keeps the sound of a session on this device until its words are written down, then deletes it. |
 | `cutting.js` | Decides where to cut a finished recording: at the quietest moments and where the voice changes, with long silences left out. |
 | `capture.js` | Runs on the browser's sound thread and hands sound on in small pieces. |
@@ -147,7 +148,7 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
 | `kinds.js` | The eight kinds of talk Hemi tells apart, with how to write a good prompt for each and an example. |
-| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used after the summary, and by "Tidy with Hemi's AI" in Hand off. |
+| `prompt.js` | `/api/prompt`: turns what someone said out loud into a clear prompt for the AI they use. Used after the summary, and by "Tidy with Hemi's AI" in the prompt's window. |
 | `sum.js` | `/api/sum`: reads a session and answers with a summary, next steps, what was decided, what is still open, the project in it, if there is one, and words that were misheard. Used after Stop. |
 | `build.js` | `/api/build`: writes a simple first version of that project as one web page. |
 | `writer.js` | Chooses who writes a summary, a prompt or a first version: Claude for the owner, Gemma for everyone else and whenever Claude cannot. |
@@ -175,6 +176,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
 | `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
+| `microphone.test.mjs`, `test_microphone.py` | That a refused, missing or busy microphone is explained, also inside another app's browser. The Python file runs the JavaScript one. |
 | `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
 | `chat.test.mjs`, `test_chat.py` | The written chat: its share of the day, what an answer may change, putting a change back, and what is sent and saved. |
 | `tools.test.mjs`, `test_tools.py` | What the AI is told about events, messages and memory, and what of its answer gets through to the page. |

@@ -110,12 +110,6 @@ test("the Google link holds the same, and says in which time zone", () => {
   assert.equal(read(event({ every: "week", last: "2027-03-30" })).recur, "RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20270331T065959Z");
 });
 
-test("the browsers that erase a site's storage after a week are known", () => {
-  for (const one of [IPHONE, IPHONE_CHROME, IPHONE_INSIDE, IPAD]) assert.equal(deviceOf(one).forgets, true, one.userAgent);
-  assert.equal(deviceOf({ ...IPAD, maxTouchPoints: 0 }).forgets, true); // Safari on a Mac
-  for (const one of [MAC, ANDROID, WINDOWS, {}]) assert.equal(deviceOf(one).forgets, false);
-});
-
 test("the calendar that works on this device comes first, and the one used last before it", () => {
   const order = (who, used) => calendarsFor(deviceOf(who), used).map(({ id }) => id);
   for (const who of [IPHONE, IPAD, MAC]) assert.deepEqual(order(who), ["file", "google"]);

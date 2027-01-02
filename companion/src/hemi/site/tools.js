@@ -211,14 +211,12 @@ export function googleLink(card, zone = Intl.DateTimeFormat().resolvedOptions().
 
 // Which device and browser this is, as far as it matters here. An iPad says that it is a Mac. On an
 // iPhone only Safari hands a calendar file on (`files`): not Chrome, and not a page that another app
-// opened inside itself. `forgets` is true for Safari and for every browser on an iPhone, which erase
-// what a site has saved after seven days of use without a visit to it.
+// opened inside itself.
 export function deviceOf({ userAgent = "", platform = "", maxTouchPoints = 0 } = {}) {
   const phone = /iPhone|iPad|iPod/.test(userAgent) || (/Mac/.test(platform) && maxTouchPoints > 1);
   const mac = !phone && /Mac/.test(platform);
   const android = /Android/.test(userAgent);
-  const forgets = phone || (mac && !/Chrome|Chromium|Edg|Firefox/.test(userAgent));
-  return { apple: phone || mac, phone: phone || android, android, forgets, files: !phone || (/Safari\//.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo/.test(userAgent)) };
+  return { apple: phone || mac, phone: phone || android, android, files: !phone || (/Safari\//.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo/.test(userAgent)) };
 }
 
 // What works here, the one used last before the others. `after` is what is left for the person to do

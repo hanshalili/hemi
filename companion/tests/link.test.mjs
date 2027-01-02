@@ -68,3 +68,11 @@ test("the calendar and the mail used last are remembered, and nothing else that 
   assert.deepEqual(kept({ calendar: "file", mail: "mail" }), ["file", "mail"]);
   assert.deepEqual(kept({ calendar: "<b>", mail: 7 }), ["", ""]);
 });
+
+test("Hemi remembers that it said where sessions are saved, and nothing else gets in", () => {
+  const read = (value) => readChoices({ getItem: () => value });
+  assert.equal(read("{}").hinted, false);
+  assert.equal(read('{"hinted":true}').hinted, true);
+  assert.equal(read('{"hinted":"yes","words":"what someone said"}').hinted, false);
+  assert.equal("words" in read('{"words":"what someone said"}'), false);
+});

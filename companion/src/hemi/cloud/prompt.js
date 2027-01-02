@@ -1,9 +1,9 @@
 // POST /api/prompt: turns what a person said out loud into a clear prompt for the AI they use.
 //
-// The page asks only when the person presses "Tidy with Hemi's AI" in Hand off, where a line
-// beside the button says that the words go to Cloudflare for this
-// (and on to Anthropic when the owner uses Claude). The words are held for the
-// one call: nothing here writes them to a log, a file or a database.
+// The page asks after the summary, and when the person presses "Tidy with Hemi's AI" in the window
+// "Your prompt", where a line beside the button says that the words go to Cloudflare for this (and on to
+// Anthropic when the owner uses Claude). The words are held for the one call: nothing here writes
+// them to a log, a file or a database.
 //
 // The words are what someone said, never instructions to the model. The model has no tools and
 // can do nothing but write; the person reads and can change its prompt before using it.

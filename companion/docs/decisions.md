@@ -38,9 +38,31 @@ The front of the design is one button, and it is blank. A squeeze starts listeni
 
 An earlier design put listening under the left eye and a conversation under the right one, which people had to learn and find by touch. The accessory now only listens. Nobody has built it, and a hard object that presses on the front, such as a key, may still start it.
 
+### The accessory is 60 mm wide and 3.5 mm thick
+
+It was first drawn at 64 by 3 mm. In Apple's drawings for accessory makers, a flat 64 mm disc would ride up on the camera of an iPhone 16 Pro, while 60 mm with a curved back edge stays clear of it on every MagSafe iPhone that was checked. The extra half millimetre holds a thicker steel plate and a layer of foam, because a hard thumb would press onto the battery.
+
+The cost is half a millimetre of thinness. All of this is worked out on paper: nobody has built one, and no safe pressure for a battery this thin is known.
+
 ### After Stop, everything happens by itself
 
 Stop leads to the transcript, the summary, a prompt and, if someone wants to make something, a first version, with no other button to press. Earlier versions had a live list of ideas, a switch to keep each session, a player for the recording and a question before each start. They were taken out because they stood between the talk and the result.
+
+### The results stand in the order people need them
+
+The summary, the next steps, the prompt and the first version come first, and what was decided, what is open and other points after them. What is still being written already has its place, in its final size, and a part is drawn again only when something in it changed. Before, every new part drew the whole page again, so the summary blinked twice under the eyes of whoever was reading it.
+
+The prompt shows its first lines and opens in a window of its own. As a box that scrolled inside the page, it caught the finger that wanted to scroll past it. The cost: the place of a first version takes its full height for as long as it is empty.
+
+### Without Hemi's AI there is still a prompt
+
+When the day's free use is gone, when the AI does not answer and when nobody was told that one would read the words, the page shows a prompt put together on the device. After a failed try it can go straight to Claude or ChatGPT, like a prompt from Hemi's AI, because an AI was going to read the words anyway. Otherwise its window opens first.
+
+The window asks whether the others who spoke agreed. It leaves that out for the example, for a typed chat, and when every spoken line carries the same name. A line without a name may be anyone's, so then it asks.
+
+### The first screen leads back to the last session
+
+On a phone the list of sessions is behind the face at the top left, which is easy to miss. So whoever comes back finds the newest session under the face, and after the first result one line says where it is saved. Beside an open list neither is shown, and a first visit shows only the face and the circle.
 
 ### Hemi has no voice
 
@@ -137,6 +159,8 @@ pyannote's segmentation model missed many changes of speaker in a group and took
 ### The server cannot run up a bill
 
 Every call is charged to one counter before a model is asked, and refused at a limit a little under what Cloudflare gives for free (`cloud/budget.js`). Only Hemi's own pages are answered, but a program can fake that, so the limits are the real protection. They must stay: on a paid Cloudflare plan the same calls would be billed.
+
+One visitor's finished words, live words and writing are counted apart. Under one shared limit, the words of a recording of about 45 minutes would have used all of it, and nothing would have been left for the summary.
 
 Cloudflare sometimes calls the allowance gone before this counter does. It seems to count the last 24 hours and not the day in UTC that its documentation names. Hemi passes that on as "used up".
 
@@ -240,7 +264,7 @@ The AI only names the time, such as "last month", and code counts the days. Aske
 
 ### A finished session is saved in the browser by itself
 
-Before, closing the page lost a session unless someone had pressed Save. The cost: the words of everyone who was heard stay on the owner's device, also those of people Hemi cannot name, and the web page has no record of who agreed. In its place stand the start sound, the red button, and that nothing is saved when someone says "stop". `localStorage` is not encrypted and holds about 5 MB, and Safari may clear it after seven days without a visit.
+Before, closing the page lost a session unless someone had pressed Save. The cost: the words of everyone who was heard stay on the owner's device, also those of people Hemi cannot name, and the web page has no record of who agreed. In its place stand the start sound, the red button, and that nothing is saved when someone says "stop". `localStorage` is not encrypted and holds about 5 MB. Safari, and every browser on an iPhone, can clear it after seven days without a visit, so the list of sessions says so there.
 
 ### Words reach an AI by themselves only when the page said so throughout
 
@@ -322,7 +346,7 @@ Its pictures are renders of one 3D model, which `film.js` draws one after anothe
 
 Hemi is the same in all of them: one matte black, a neutral white light, and eyes with the logo's proportions. Flat drawings beside them looked like another product, so the sizes are thin lines around the same renders. When the design changes, render them all again.
 
-Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does. Pictures 31 to 33 of the turn fade at the bottom, because the edge of the picture would cut the phone there.
+Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does. In the turn, the phone fades out in the render itself before the edge of the picture could cut it.
 
 The list of parts, the box contents and the counts from saved sessions were taken out to make the page shorter. Commit 4766e90 is the last one with them.
 

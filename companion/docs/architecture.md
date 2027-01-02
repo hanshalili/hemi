@@ -41,7 +41,7 @@ One press starts a session and the next one ends it, however long the pauses are
 | Write a prompt | One of eight sets of instructions is used, depending on the kind of talk. | `cloud/kinds.js`, `cloud/prompt.js`, `site/tidy.js` |
 | First version | Only when someone wants to make something. One HTML page, shown in a sealed frame. | `cloud/build.js`, `site/first-version.js` |
 | Save | The session goes into this browser's storage, without its sound. Not when someone said "stop". | `site/library.js` |
-| Hand off | Opens Claude or ChatGPT with the prompt in its box, or copies it for another AI. The person presses send. | `site/choices.js` |
+| Take it to an AI | Opens Claude or ChatGPT with the prompt in its box, or copies it for another AI. The person presses send. | `site/choices.js` |
 | Chat | Written answers about a new idea or about a session, with changes the person can undo. | `site/chat.js`, `cloud/chat.js` |
 | Remember projects | What Hemi knows about a project is read from the saved sessions that belong to it. | `site/projects.js` |
 | Remember the person | Short facts, such as "Runs a bike shop", from what someone types about themselves or says yes to after a recording. What fits goes along with a chat message and a prompt. | `site/memory.js`, `cloud/about.js` |
@@ -67,7 +67,8 @@ The buttons beside the next steps stand there after every recording, because pre
 ### When something goes wrong
 
 - **The cloud does not answer.** After three tries the recording stays and the page offers to try again.
-- **The day's free use is gone.** The page says so, and the device writes the words with its own speech model, which it has to download the first time.
+- **The microphone does not open.** The page says what to do about it: allow it, close the other app that uses it, or open Hemi in a browser of its own (`site/microphone.js`).
+- **The day's free use is gone.** The device writes the words with its own speech model, which it has to download the first time. In place of the summary the page says when the free use starts again, and it puts a prompt together on the device.
 - **The page reloads or crashes.** The next visit offers the recording that was left behind. A phone that restarted the page starts with lighter work and says what changed.
 - **The microphone goes silent.** It is opened again. After eight seconds of almost no sound the page says so.
 
@@ -89,9 +90,10 @@ Every call is charged to one counter (`cloud/budget.js`) before a model is asked
 
 | What | For everyone, a day | For one visitor, a day |
 | --- | --- | --- |
-| All AI work | 9,000 neurons | 3,000, about an hour of talk |
+| All AI work | 9,000 neurons | |
+| Finished words | | 3,000, about an hour of talk |
 | Live words | 3,000 | 1,000, about 20 minutes |
-| Writing and chat together | 3,000 | |
+| Writing and chat together | 3,000 | 1,000 |
 | Chat | 1,200 | 400: about 33 answers in a new chat, 20 about a short session, 5 about a very long one |
 | Claude, for the owner only | 50 cents, of which 20 for chat | |
 
@@ -153,6 +155,7 @@ Every memory records where it came from, so deleting a person's words also delet
 | What Hemi remembers about the person: up to 300 facts | Until the person deletes them under "Memory" | This browser (`localStorage`), not encrypted |
 | Voiceprints | Until the person deletes them | This browser, encrypted, never sent |
 | Voices nobody named | 15 minutes, or until the next recording or the page closes | Memory only |
+| The AI that prompts open in, and which hints were shown | Until the person deletes the site's data | This browser |
 | How much a visitor used | Until midnight UTC, under a scrambled address that changes daily | Cloudflare |
 
 Words go to an AI by themselves only if the page said so for the whole recording. Gemma on Cloudflare keeps nothing. Anthropic keeps what Claude Opus 5.6 reads and writes for 30 days, and only the owner's words go there. Opening Claude or ChatGPT from a prompt gives them that prompt as soon as their page opens, before the person presses send.

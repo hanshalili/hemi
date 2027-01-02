@@ -31,7 +31,7 @@ export const MODES = [
 
 // The AI Hemi works with. Hemi is the one in the middle: it listens, gets the words right,
 // writes the prompt and hands it to an AI the person already uses. Nothing is signed in:
-// the choice only sets where Hand off opens, and the person pastes the prompt there.
+// the choice only sets where a prompt opens, and the person sends it there.
 export const PARTNERS = [
   { id: "claude", name: "Claude", about: "Anthropic", href: "https://claude.ai/new", fill: "https://claude.ai/new?q=" },
   { id: "claude-code", name: "Claude Code", about: "Anthropic, for building software", href: "https://claude.ai/code", fill: "https://claude.ai/code?prompt=" },
@@ -69,7 +69,7 @@ export function openedWith(partner, filled) {
 }
 
 const KEY = "hemi.choices";
-const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude", told: false };
+const FIRST = { model: "apollo", effort: "medium", mode: "manual", partner: "claude" };
 const known = (list, id, otherwise) => (list.some((one) => one.id === id) ? id : otherwise);
 // The ways in which tools.js can open an event and an email.
 const CALENDARS = [{ id: "file" }, { id: "google" }];
@@ -91,6 +91,8 @@ export function readChoices(storage) {
     used: known(PARTNERS, kept.used ?? kept.partner, FIRST.partner),
     calendar: known(CALENDARS, kept.calendar, ""),
     mail: known(MAILS, kept.mail, ""),
+    // Whether Hemi has said once where sessions are saved.
+    hinted: kept.hinted === true,
   };
 }
 

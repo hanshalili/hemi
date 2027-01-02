@@ -226,6 +226,18 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   .welcome { padding-top: calc(max(16svh, 5rem) - var(--topbar)); gap: 1.1rem; }
 }
 .welcome-line { min-height: 2.2rem; font-size: clamp(1.1rem, 3vw, 1.4rem); letter-spacing: -0.01em; text-wrap: balance; color: var(--soft); font-weight: 600; }
+/* The way back to the newest session, for whoever does not see the list of them. It stands where the
+   line above it would, and makes room for that line when it says something. */
+.last-session {
+  flex: none; max-width: min(21rem, 100%); min-height: 2.75rem; margin-top: -2.2rem; padding: 0 1.1rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: none; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--soft); font-size: 0.92rem;
+}
+.last-session:hover { color: var(--ink); }
+.welcome-line:not(:empty) + .last-session { visibility: hidden; }
+.is-tour .last-session, .app:not(.is-orb) .last-session { display: none; }
+@media (min-width: 901px) { .app[data-side="open"] .last-session { display: none; } }
 /* The first time a device opens Hemi, a few short steps stand under a smaller face. The circle keeps
    its place, and the button a step is about lights up while the others go dim. */
 .tour { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; max-width: 25rem; }
@@ -283,7 +295,8 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
 /* The microphone's body is solid, so the symbol reads at a glance at any size. */
 .mic-body { fill: currentColor; }
 .is-home .composer, .is-home .dock-note { display: none; }
-.cloud-line { text-align: center; font-size: 0.8rem; color: var(--soft); }
+.cloud-line { display: block; margin-inline: auto; text-align: center; }
+.cloud-line.link { font-size: 0.8rem; color: var(--soft); text-decoration-color: var(--line); text-underline-offset: 0.25em; }
 /* The circle and the typing box stand in the same place, and share a view-transition name so
    that one turns into the other. */
 .orb, .composer { view-transition-name: chat-box; }
@@ -318,7 +331,7 @@ svg path, .mic-start rect { fill: none; stroke: currentColor; stroke-width: 1.8;
   }
   .orb-button svg { transition: opacity 0.2s ease, scale 0.35s ease, filter 0.2s ease; }
 }
-/* Saving and handing off come after Stop. */
+/* Saving and the prompt come after Stop. */
 .is-hearing #save, .is-hearing #hand-off { display: none; }
 .hearing-state { text-align: center; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .has-turns .welcome { display: none; }
@@ -550,7 +563,13 @@ button.turn-name:hover { background: var(--hover); }
   font-weight: 600;
 }
 .hand-ais { display: contents; }
-@media (max-width: 760px) { #hand-text { height: 9rem; } }
+/* On a phone the two ways into an AI come first, side by side, and the text takes the room that is left. */
+@media (max-width: 760px) {
+  #hand-text { min-height: 8rem; height: calc(100dvh - 24.5rem); }
+  #hand .button:not(.button-small) { flex: 1 0 auto; min-width: calc(50% - 0.25rem); padding-inline: 0.4rem; font-size: 0.9rem; text-align: center; white-space: nowrap; }
+  #hand-copy { order: 1; }
+  #hand [value="no"] { order: 2; }
+}
 .button-main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 /* Phones and upright tablets: the sidebar becomes a drawer, or the two windows get too narrow */
@@ -678,6 +697,15 @@ a.button { color: inherit; text-decoration: none; }
 @keyframes hop { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-0.25rem); } }
 @media (max-width: 760px) { .speech { padding-left: 0; } }
 .work { display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 1rem; }
+.work:empty { display: none; }
+/* The results come in parts (hemi.js), and a part that has nothing to show takes no room. */
+.part { display: flex; flex-direction: column; gap: 0.6rem; }
+.part:empty { display: none; }
+#rest .part > .work-note:first-child { margin-top: 0.8rem; }
+.part-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.part-top .link { color: var(--soft); font-size: 0.85rem; }
+/* It keeps its room while the prompt is being written, so that nothing below it moves. */
+.part-top .link[inert] { visibility: hidden; }
 .work h2 { font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-top: 0.6rem; }
 .work-note { font-size: 0.82rem; color: var(--soft); }
 .work-about { font-size: 1.1rem; }
@@ -718,17 +746,25 @@ button.idea-text:hover { text-decoration: underline; }
   mask-image: linear-gradient(#000 60%, transparent);
 }
 
+/* The first lines, which fade out because there is more. */
 .prompt-full {
-  max-height: 17rem; overflow: auto; margin: 0; padding: 0.9rem 1rem;
+  height: 7.5rem; overflow: hidden; margin: 0; padding: 0.9rem 1rem;
   background: var(--side); border: 1px solid var(--line); border-radius: 0.9rem;
   font: inherit; font-size: 0.92rem; white-space: pre-wrap; overflow-wrap: anywhere;
+  mask-image: linear-gradient(#000 45%, rgb(0 0 0 / 0.15));
+  cursor: pointer;
 }
 .work-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* What they are for is still being made. */
+.work-actions[inert] { opacity: 0.35; }
 .points { display: grid; gap: 0.35rem; padding-left: 1.1rem; list-style: disc; }
 .points li::marker { color: var(--soft); }
 /* The two AIs and Copy fit on one line of a phone, and of half a tablet. */
 @media (max-width: 1100px) { .work-actions .button { flex: 1 1 auto; padding-inline: 0.7rem; font-size: 0.9rem; text-align: center; white-space: nowrap; } }
-.work-wait { display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; padding: 0.8rem 0.9rem; border: 1px dashed var(--line); border-radius: 0.9rem; }
+.work-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; padding: 0.9rem 1.4rem; border: 1px dashed var(--line); border-radius: 0.9rem; text-align: center; text-wrap: balance; }
+.work-wait.is-prompt { height: 7.5rem; }
+.work-wait.is-page { height: 27rem; border-radius: 1.1rem; }
+#sketch .work-wait .button { align-self: center; margin-top: 0.6rem; }
 .work-wait span { color: var(--soft); }
 /* The first version, small beside the prompt and big in its own window. */
 .made-frame { display: block; width: 100%; height: 27rem; border: 1px solid var(--line); border-radius: 1.1rem; background: #000; }
@@ -739,7 +775,7 @@ button.idea-text:hover { text-decoration: underline; }
 #made-page { flex: 1; min-height: 0; }
 #made-page .made-frame { height: 100%; }
 
-/* Hand off: the one button that sends words, with what it does beside it. */
+/* In the prompt's window: the one button that sends words, with what it does beside it. */
 .hand-tidy { display: flex; align-items: flex-start; gap: 0.7rem; margin-top: 0.8rem; }
 .hand-tidy[hidden] { display: none; }
 .hand-tidy .button { flex: none; }
@@ -750,6 +786,7 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 /* The summary: what mattered, what to do, and a prompt for each. */
 .step { grid-template-columns: 1fr auto; column-gap: 0.8rem; align-items: center; }
 .step .card-actions { grid-column: 2; grid-row: 1 / span 2; }
+.step:not(:has(.idea-who)) .card-actions { grid-row: 1; }
 .step .idea-who { grid-column: 1; }
 /* With a second button, both stand under the words. */
 .step.has-tool .card-actions { grid-column: 1 / -1; grid-row: auto; margin-top: 0.45rem; }
@@ -880,9 +917,12 @@ button, a.button, label, select { touch-action: manipulation; }
   .side-title { align-self: stretch; padding-right: 1rem; }
   .icon-button.mini { width: 2.75rem; height: 2.75rem; margin-right: -0.5rem; }
   select.project-pick { min-height: 2.75rem; }
+  .check { margin-block: 0.1rem -0.7rem; padding-block: 0.7rem; }
   .button-small, .views button, .link, button.turn-name, .chip { position: relative; }
-  :is(.button-small, .views button, .link, .turn-name, .chip)::before { content: ""; position: absolute; inset: -0.45rem -0.15rem; }
-  .link::before { inset: -0.7rem -0.5rem; }
+  /* With :where, so that a line below can say otherwise for one of them. */
+  :where(.button-small, .views button, .link, .turn-name, .chip)::before { content: ""; position: absolute; inset: -0.45rem -0.15rem; }
+  .link::before { inset: -0.85rem -0.5rem; }
+  .cloud-line::before { inset: -0.9rem -1rem; }
   .turn-name::before { inset: -0.7rem -0.5rem -0.55rem; }
   .add-note { min-height: 2.75rem; margin-block: -0.7rem; }
   .prepared .card-actions { row-gap: 0.9rem; }

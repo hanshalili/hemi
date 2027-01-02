@@ -7,8 +7,8 @@ import { DAY_CAP, THINK_CAP, spend, used } from "../src/hemi/cloud/budget.js";
 import { MODEL, worstCase } from "../src/hemi/cloud/gemma.js";
 import { KINDS } from "../src/hemi/cloud/kinds.js";
 import { ask, linesOf, personOf, prompt, promptFrom } from "../src/hemi/cloud/prompt.js";
-import { Library, alone, handOff, summary } from "../src/hemi/site/library.js";
-import { tidied, tidy } from "../src/hemi/site/tidy.js";
+import { Library, alone, handOff, mayForget, nobodyElse, summary } from "../src/hemi/site/library.js";
+import { startsAgain, tidied, tidy } from "../src/hemi/site/tidy.js";
 
 function store() {
   const kept = new Map();
@@ -36,9 +36,9 @@ function pretend({ allow = true, text = "I want an app that tracks snack turns."
 test("thinking and writing share one cap, and the transcript keeps the rest of the day", async () => {
   const counts = store();
   assert.equal(await spend(counts, NOON, "think-live", 1000, "a"), true);
-  assert.equal(await spend(counts, NOON, "prompt", THINK_CAP - 1000, "b"), true);
-  assert.equal(await spend(counts, NOON, "prompt", 1, "c"), false);
-  assert.equal(await spend(counts, NOON, "think-plan", 1, "c"), false);
+  for (const visitor of ["b", "c"]) assert.equal(await spend(counts, NOON, "prompt", (THINK_CAP - 1000) / 2, visitor), true);
+  assert.equal(await spend(counts, NOON, "prompt", 1, "d"), false);
+  assert.equal(await spend(counts, NOON, "think-plan", 1, "d"), false);
   // With both full, the words can still spend all of what is left: 6,000.
   assert.equal(DAY_CAP - THINK_CAP, 6000);
   for (const visitor of ["d", "e"]) assert.equal(await spend(counts, NOON, "words", 3000, visitor), true);
@@ -122,8 +122,29 @@ test("the page sends only the words and who said them, and falls back in plain w
   assert.equal(sent.kind, "plan");
   const full = await tidy(conversation([""]), async () => Response.json({ problem: "used-up" }, { status: 429 }));
   assert.match(full.problem, /used up for today/);
+  assert.match(full.problem, /starts again (tomorrow )?at \d/);
+  assert.doesNotMatch(full.problem, /UTC/);
   const down = await tidy(conversation([""]), async () => { throw new Error("offline"); });
   assert.match(down.problem, /did not answer/);
+});
+
+test("the free AI starts again at midnight UTC, told in the person's own time", () => {
+  const was = process.env.TZ;
+  // Newer versions of Node put a narrow space in front of AM and PM.
+  const said = (zone, now) => {
+    process.env.TZ = zone;
+    return startsAgain(new Date(now), "en-US").replace(/\s/g, " ");
+  };
+  try {
+    assert.equal(said("America/Los_Angeles", "2027-01-02T20:00:00Z"), "at 4:00 PM");
+    // After four in the afternoon there, that is only the next day.
+    assert.equal(said("America/Los_Angeles", "2027-01-03T02:00:00Z"), "tomorrow at 4:00 PM");
+    assert.equal(said("Europe/Berlin", "2027-01-02T20:00:00Z"), "tomorrow at 1:00 AM");
+    assert.equal(said("Europe/Berlin", "2027-01-02T23:30:00Z"), "at 1:00 AM");
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
 });
 
 test("the tidy prompt carries the words themselves, marked as not instructions", () => {
@@ -240,10 +261,38 @@ test("one voice gets a prompt in its own words, a group gets the group prompt", 
   assert.match(handOff(conversation(["Ana", "Ben"]), time, time), /^You are helping a group/);
 });
 
+test("nobody else has to agree only when Hemi is sure that nobody else spoke", () => {
+  assert.equal(nobodyElse(conversation(["Person 1", "Person 1"])), true);
+  assert.equal(nobodyElse(conversation(["Person 1", "Person 2"])), false);
+  // A line without a name may be anyone's.
+  assert.equal(nobodyElse(conversation(["Person 1", ""])), false);
+  assert.equal(nobodyElse(conversation(["", ""])), false);
+  // What the person typed themselves is not someone else speaking.
+  const typed = conversation(["Person 1", ""]);
+  typed.turns[1].note = true;
+  assert.equal(nobodyElse(typed), true);
+  assert.equal(nobodyElse({ ...conversation(["You", "Hemi"]), talk: true }), true);
+});
+
 function storage() {
   const kept = new Map();
   return { kept, getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value), removeItem: (key) => void kept.delete(key) };
 }
+
+test("Apple's browsers delete what a page saved after a week, and Hemi knows which those are", () => {
+  const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+  const safari = `${mac} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15`;
+  assert.equal(mayForget(`${phone} Version/18.5 Mobile/15E148 Safari/604.1`), true);
+  // Every browser on an iPhone is built on Apple's.
+  assert.equal(mayForget(`${phone} CriOS/137.0 Mobile/15E148 Safari/604.1`), true);
+  assert.equal(mayForget(safari), true);
+  // Hemi on the home screen is not cleared.
+  assert.equal(mayForget(`${phone} Mobile/15E148`, true), false);
+  assert.equal(mayForget(`${mac} AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36`), false);
+  assert.equal(mayForget(`${mac.replace("10_15_7", "10.15; rv:139.0")} Gecko/20100101 Firefox/139.0`), false);
+  assert.equal(mayForget("Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36"), false);
+});
 
 test("a session can be saved afterwards without keeping every session", () => {
   const disk = storage();

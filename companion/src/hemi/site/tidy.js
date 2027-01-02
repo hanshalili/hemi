@@ -1,14 +1,21 @@
-// Asks Hemi's AI to turn what was said into a clear prompt, when the person presses "Tidy
-// with Hemi's AI" in Hand off. This is the only thing in Hand off that sends words anywhere:
-// they go to Hemi's server on Cloudflare, where Gemma, an open model from Google, rewrites
-// them. Cloudflare keeps nothing. For the owner Claude does it, and Anthropic keeps the words
-// for 30 days. The page says so beside the button, and never asks by itself.
+// Asks Hemi's AI to turn what was said into a clear prompt: after the summary, and when the person
+// presses "Tidy with Hemi's AI" in the prompt's window. The words go to Hemi's server on Cloudflare,
+// where Gemma, an open model from Google, rewrites them. Cloudflare keeps nothing. For the owner
+// Claude does it, and Anthropic keeps the words for 30 days. The page says so beside the button.
 import { ownerHeaders } from "./claude.js";
 import { inPieces, nameOf } from "./library.js";
 
+// When the free share of Hemi's AI starts again. That is at midnight UTC, which tells nobody anything, so
+// it is said in the person's own time.
+export function startsAgain(now = new Date(), language = undefined) {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const at = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" }).format(next);
+  return `${next.toDateString() === now.toDateString() ? "" : "tomorrow "}at ${at}`;
+}
+
 const PROBLEMS = {
-  "used-up": "Hemi's free AI is used up for today, so this is the prompt as Hemi wrote it on this device. It starts again at midnight UTC.",
-  "too-long": "This session is too long for Hemi's AI to tidy in one go, so this is the prompt as Hemi wrote it on this device.",
+  "used-up": () => `Hemi's free AI is used up for today, so this is the prompt as Hemi wrote it on this device. It starts again ${startsAgain()}.`,
+  "too-long": () => "This session is too long for Hemi's AI to tidy in one go, so this is the prompt as Hemi wrote it on this device.",
 };
 const FAILED = "Hemi's AI did not answer, so this is the prompt as Hemi wrote it on this device. Try again in a moment.";
 
@@ -24,7 +31,7 @@ export async function tidy(conversation, ask = fetch, background = null, person 
     });
     const body = await response.json().catch(() => ({}));
     if (response.ok && typeof body.prompt === "string" && body.prompt.trim()) return { prompt: body.prompt.trim(), by: body.by, knew: body.knew === true };
-    return { problem: PROBLEMS[body.problem] ?? FAILED };
+    return { problem: PROBLEMS[body.problem]?.() ?? FAILED };
   } catch {
     return { problem: FAILED };
   }

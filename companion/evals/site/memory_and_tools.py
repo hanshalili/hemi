@@ -379,7 +379,7 @@ def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     assert sent["about"]["turns"] == [{"text": words} for words, _ in talk], sent
     # Everything else is there before the AI says what it found out about the person. Nothing from a
     # recording is kept by itself, and what was not said is not even asked.
-    asked = page.locator("#work .learned")
+    asked = page.locator("#rest .learned")
     expect(page.locator("#sum-up")).to_be_enabled()
     expect(asked).to_have_count(0)
     sent["late"].fulfill(json={"about": ["Runs a bike shop in Ghent", "Owns three boats"]})
@@ -423,7 +423,7 @@ def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
         ["Hemi, remember that Ana always pays", [], "Ben"],
     )
     assert "about" not in sent and "person" not in sent["prompt"], sent
-    expect(page.locator("#work .learned")).to_have_count(0)
+    expect(page.locator("#rest .learned")).to_have_count(0)
     assert known(page) == ["Has a dog"]
 
 

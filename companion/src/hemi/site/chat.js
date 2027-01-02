@@ -8,7 +8,7 @@ import { ownerHeaders } from "./claude.js";
 import { lookBack, sourceOf } from "./look-back.js";
 import { bestFirst } from "./match.js";
 import { forQuestion } from "./memory.js";
-import { parted } from "./tidy.js";
+import { parted, startsAgain } from "./tidy.js";
 import { authorize, readCard, timeNow, today } from "./tools.js";
 
 // Characters of a session's words that go along: about half an hour of talk. Longer ones cost too
@@ -104,10 +104,8 @@ export function toAsk(conversation, background = null, tools = null) {
   return { body, turns, facts };
 }
 
-// When the free share starts again, in the person's own time.
-const again = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 const PROBLEMS = {
-  "used-up": (tellTime, now) => `Today's free chat is used up. It starts again at ${tellTime(again(now))}. Your chat is saved here.`,
+  "used-up": (now) => `Today's free chat is used up. It starts again ${startsAgain(now)}. Your chat is saved here.`,
   "too-long": () => "That is too long to send in one go. Try a shorter message.",
 };
 const FAILED = "Hemi did not answer. Try again in a moment.";
@@ -121,7 +119,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 // sessions that an answer came from, when it `searched` those.
 //
 // `tools` is as in toAsk, and `looking` in it is called when Hemi goes through the other sessions.
-export async function askHemi(conversation, tellTime, background = null, ask = fetch, now = new Date(), tools = null) {
+export async function askHemi(conversation, background = null, ask = fetch, now = new Date(), tools = null) {
   const send = async (found) => {
     const { body, turns, facts } = toAsk(conversation, background, tools && { ...tools, now, found });
     const response = await ask("/api/chat", {
@@ -131,7 +129,7 @@ export async function askHemi(conversation, tellTime, background = null, ask = f
     });
     const got = await response.json().catch(() => ({}));
     const search = response.ok && !found && got.search;
-    if (!search && (!response.ok || typeof got.say !== "string" || !got.say.trim())) return { problem: PROBLEMS[got.problem]?.(tellTime, now) ?? FAILED };
+    if (!search && (!response.ok || typeof got.say !== "string" || !got.say.trim())) return { problem: PROBLEMS[got.problem]?.(now) ?? FAILED };
     return { got, turns, facts, search };
   };
   try {

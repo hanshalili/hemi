@@ -7,6 +7,7 @@
 // while people talk and the whole recording after Stop. The server keeps nothing. The page says so beside the microphone. With "Keep sound on this device"
 // (`setCloud(false)`) nothing is uploaded, and a speech model is downloaded instead.
 import { Recording, forget, unfinished } from "./recording.js";
+import { microphoneHelp } from "./microphone.js";
 
 let receive = () => {};
 let worker = null;
@@ -80,13 +81,13 @@ function afterRestart(was) {
   if (now.better) {
     now.better = false;
     betterChosen = false;
-    next = "Hemi has switched its better ears off on this device, because they need the most memory. Press Listen to try again.";
+    next = "Hemi has switched its better ears off on this device, because they need the most memory. Press Record to try again.";
   } else if (was.includes("voices") && now.voices) {
     now.voices = false;
-    next = "Hemi will now write down the words without telling voices apart on this device, which needs less memory. Press Listen to try again.";
+    next = "Hemi will now write down the words without telling voices apart on this device, which needs less memory. Press Record to try again.";
   } else if (!now.small && !cloud()) {
     now.small = true;
-    next = "Hemi will now use its smallest ears on this device. They make more mistakes and need much less memory. Press Listen to try again.";
+    next = "Hemi will now use its smallest ears on this device. They make more mistakes and need much less memory. Press Record to try again.";
   }
   try { localStorage.setItem(EARS, JSON.stringify(now)); } catch { /* private browsing */ }
   // What was recorded is still here, and the page offers it by itself.
@@ -340,7 +341,7 @@ export const transport = {
     try {
       microphone = opened ?? await openMicrophone();
     } catch (error) {
-      return fail(`Hemi could not use the microphone. Allow it for this site in your browser, then press Start again. To report this, send: "microphone: ${error?.name ?? error}".`);
+      return fail(microphoneHelp(error));
     }
     if (!wanted) return stopMicrophone();
     try {
