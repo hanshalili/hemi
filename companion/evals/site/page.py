@@ -163,6 +163,27 @@ def check_tour(page: Page, shot: Callable[[str], None]) -> None:
     page.evaluate("sessionStorage.removeItem('first-visit')")
 
 
+def light_in_film(page: Page, section: str, along: float, glows: bool) -> None:
+    """Scrolls a pinned section and waits until the middle of its picture glows, or does not."""
+    page.evaluate(
+        "([name, along]) => { const it = document.getElementById(name);"
+        " scrollTo(0, it.offsetTop + along * (it.offsetHeight - innerHeight)); }",
+        [section, along],
+    )
+    page.wait_for_function(
+        """([name, glows]) => {
+          const film = document.querySelector(`#${name} .film canvas`);
+          const [wide, tall] = [film.width * 0.4, film.height * 0.2];
+          const { data } = film.getContext("2d")
+            .getImageData((film.width - wide) / 2, (film.height - tall) / 2, wide, tall);
+          let brightest = 0;
+          for (let at = 0; at < data.length; at += 4) brightest = Math.max(brightest, data[at]);
+          return glows ? brightest > 200 : brightest < 120;
+        }""",
+        arg=[section, glows],
+    )
+
+
 def check_building(page: Page, address: str) -> None:
     """On the Mac the page can build, and keeping in the browser is not offered."""
     page.goto(address + "app.html")
@@ -464,6 +485,9 @@ def check(page: Page, address: str, shots: Path | None) -> None:
             expect(to_app).to_contain_class("is-calling")
     # The pictures that move with the scroll have loaded and are drawn over the still one.
     expect(page.locator("#features .film canvas")).to_be_visible()
+    # Hemi's front is blank until it is squeezed. Then two eyes glow, and they stay lit.
+    for along, glows in ((0.68, False), (0.78, True), (0.99, True), (0.68, False)):
+        light_in_film(page, "features", along, glows)
     # Hemi is closed at the start of the exploded view, apart in the middle and closed at the end.
     for along, step, apart in ((0, "0", 0), (0.5, "3", 1), (1, "6", 0)):
         page.evaluate(
@@ -478,6 +502,27 @@ def check(page: Page, address: str, shots: Path | None) -> None:
         )
         assert abs(open_by - apart) < 0.02, (along, open_by)
     expect(page.locator("#inside .film canvas")).to_be_visible()
+    light_in_film(page, "inside", 0, False)
+    light_in_film(page, "inside", 1, True)
+    # The picture of the front is a button, like the front: a squeeze lights it, the next one
+    # turns it off. Keys work too.
+    squeeze = page.locator("#close").get_by_role("button", name="Squeeze")
+    eyes = squeeze.locator("img >> nth=1")
+    expect(eyes).to_have_css("opacity", "0")
+    squeeze.click()
+    expect(squeeze).to_have_attribute("aria-pressed", "true")
+    expect(squeeze).to_contain_text("Squeeze again")
+    expect(eyes).to_have_css("opacity", "1")
+    page.keyboard.press("Enter")
+    expect(squeeze).to_have_attribute("aria-pressed", "false")
+    expect(eyes).to_have_css("opacity", "0")
+    # In the places where it is used, it lights up by itself once the picture has been seen.
+    places = page.locator(".places .lights")
+    places.first.scroll_into_view_if_needed()
+    for place in places.all():
+        expect(place.locator("img >> nth=1")).to_have_css("opacity", "1", timeout=6000)
+    # There is one button and one thing it does, so no side of the front means anything.
+    expect(page.locator("main")).not_to_contain_text(re.compile("(left|right) eye", re.I))
     page.click("#features .step-tabs >> text=Thin")
     expect(page.locator("#features .step.is-on h2")).to_have_text("3 mm thin is the goal")
     page.evaluate("scrollTo(0, 0)")

@@ -2398,7 +2398,7 @@ makeMenu($("mode-button"), $("mode-menu"), drawModeMenu);
 drawChoices();
 
 // The opening screen is one circle with three round buttons in it. Record and Talk with Hemi sit
-// where the face's eyes are, as on the accessory, and Type sits under them.
+// where the face's eyes are, and Type sits under them.
 $("listen-big").addEventListener("click", () => mic.click());
 // The line under the face is empty until there is something to say. Talking with Hemi is not
 // connected, so pressing its button says so for a moment, without a message box.

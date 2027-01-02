@@ -52,9 +52,11 @@ export function film(view, folder, count, extras = []) {
       paint.fillRect(0, 0, canvas.width, canvas.height);
       paint.globalCompositeOperation = "source-over";
     }
+    // What is drawn over the film belongs to the place it is moving to, so it waits until it is there.
+    const there = Math.max(0, 1 - Math.abs(wanted - shown) / 2);
     for (const [source, seen] of over) {
       if (!loaded.has(source)) continue;
-      paint.globalAlpha = seen;
+      paint.globalAlpha = seen * there;
       paint.drawImage(loaded.get(source), 0, 0);
     }
     if (shown !== wanted) ask();

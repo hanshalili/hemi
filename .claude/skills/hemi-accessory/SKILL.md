@@ -1,15 +1,15 @@
 ---
 name: hemi-accessory
-description: Design Hemi's body, face and electronics, including the accessory's shell, logo proportions, eyes and eye buttons, microphones, Bluetooth, battery, firmware and prototype boards. Use for any physical, character or on-device interface work.
+description: Design Hemi's body, face and electronics, including the accessory's shell, logo proportions, squeeze button, glowing eyes, microphones, Bluetooth, battery, firmware and prototype boards. Use for any physical, character or on-device interface work.
 ---
 
 # The Hemi accessory
 
-Hemi is a concept: a round disc for the back of a phone, 64 mm across and 3.0 mm thin, about 24 g. Nothing has been built or measured. In public, call every number a design goal and keep "Coming soon". Never say tested, waterproof, certified, safe or a release date.
+Hemi is a concept: a round disc for the back of a phone, 64 mm across and 3.0 mm thin, under 30 g. Nothing has been built or measured. In public, call every number a design goal and keep "Coming soon". Never say tested, waterproof, certified, safe or a release date.
 
 ## Character
 
-Hemi is one black circle with two white eyes. Do not add colours, limbs, a mouth or robot parts. The face is `companion/docs/hemi.svg`.
+Hemi is one black circle with two white eyes. Do not add colours, limbs, a mouth or robot parts. The face is `companion/docs/hemi.svg`. The logo and the app always show the eyes. The device shows them only while it is on.
 
 The logo and the device share one face, as a share of the body's diameter:
 
@@ -21,11 +21,15 @@ The logo and the device share one face, as a share of the body's diameter:
 
 The eyes have fully rounded ends and sit level, centred on the body. When one changes, change the other: the logo is drawn in `companion/docs/hemi.svg`, in the pages and icons in `companion/src/hemi/site/`, and in the pictures there. The small tab and home-screen icons have slightly thicker, taller eyes so they can be made out.
 
-## The eyes are the buttons and the light
+## The front is the button, the eyes are the light
 
-- The eyes sense a firm press and nothing moves. The left eye is for listening, the right for conversation. A soft sound answers a press.
-- There is no other button and no mute switch. A press switches the power to the microphones, and the glow around the eyes comes from that same power. Software cannot override it.
-- So a glow means the microphones are on, and dark means off. Never add a mode that listens with the eyes dark.
+- Off, the front is a blank black disc. On, two eyes glow through it. Left and right mean nothing.
+- The front is one button. A firm pinch of about half a second starts Hemi, and the next one stops it. Nothing moves, and the click you hear is a sound.
+- Five thin pressure sensors sit under the front, one in the middle and four around it. They feel best in the middle and barely in the outer centimetre, so write "squeeze the front", never "anywhere". An even press, as in a pocket, should not count. A key pressing on the front might still start it, so never say that it cannot turn on by accident.
+- It only listens. It has no conversation mode and no voice, and the small speaker is for the click and the start sound.
+- There is no other button and no mute switch. A squeeze switches the power to the microphones, and the light comes from that same power, so software cannot override it.
+- So a glow means the microphones are on, and a blank front means off. Never add a mode that listens with the front blank.
+- The light is bright for a few seconds, then dim for as long as the microphones have power. Dim light is hard to see in daylight, so never promise that everyone nearby will notice it.
 
 ## Electronics
 

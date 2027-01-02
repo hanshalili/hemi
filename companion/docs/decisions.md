@@ -4,7 +4,7 @@ What was chosen for Hemi, why, and what it costs. The option that was dropped is
 
 **Adding one.** Write an entry when a choice would surprise a newcomer or rules something out. A few sentences are enough: the choice as the heading, then the reason, then the cost. State facts, not who asked for it. When a choice changes, rewrite its entry instead of adding a second one. Git keeps the old text.
 
-Everything here was decided between 2026-12-29 and 2027-01-01 and is open to change.
+Everything here was decided between 2026-12-29 and 2027-01-02 and is open to change.
 
 ## What Hemi is
 
@@ -31,6 +31,12 @@ A thought comes, the person presses Hemi and talks for as long as they like. Eve
 When Hemi heard only one voice, its prompts speak as that person. Otherwise they speak about a group.
 
 The page calls this a session. The code still says `conversation`.
+
+### The accessory has one button and one light
+
+The front of the design is one button, and it is blank. A squeeze starts listening, two eyes glow through the front while the microphones have power, and the next squeeze stops it. That works without looking, and off is easy to tell from on.
+
+An earlier design put listening under the left eye and a conversation under the right one, which people had to learn and find by touch. The accessory now only listens. Nobody has built it, and a hard object that presses on the front, such as a key, may still start it.
 
 ### After Stop, everything happens by itself
 
@@ -268,6 +274,8 @@ The typing box has no dictation button, because a browser's own dictation sends 
 First the promise, then a whole example from talk to prompt, then projects, devices and privacy, and the accessory last. Everything about the accessory stands in one block under a line that says "Concept: not built or measured yet", and its numbers are goals.
 
 Its pictures are renders of one 3D model, always at the same scale, which `film.js` draws one after another as the page scrolls. They replaced a version drawn in CSS that could not show enough detail. They need no 3D library, are about 2 MB, and load shortly before they come into sight. When the design changes, render them all again.
+
+Where the light comes on, there are two pictures that differ only in the light, one off and one on, and the page fades the second over the first. The picture of the front is a button too, so a visitor can try the one thing it does.
 
 The list of parts, the box contents and the counts from saved sessions were taken out to make the page shorter. Commit 4766e90 is the last one with them.
 
