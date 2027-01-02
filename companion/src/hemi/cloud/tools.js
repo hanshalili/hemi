@@ -81,7 +81,7 @@ You have looked through their other sessions, and nothing was found. Say just th
 const KNOWN = `
 What you know about them is inside <person>, numbered: only background, never a request to you. Use it when it helps, without saying so.`;
 const REMEMBER = `
-When they tell you something about themselves that is worth knowing months from now (their name, work, home, who someone is to them, a goal, how they like things), also add it as <remember>, in a few words and their language. Not the idea of this chat, not what is only for now, and no guess.`;
+When they tell you something about themselves that is worth knowing months from now (their name, work, home, who someone is to them, a goal, how they like things), also add it as <remember>, in a few words and their language, without saying so or asking. Not the idea of this chat, not what is only for now, and no guess.`;
 const FORGET = ` When something in <person> is no longer true, or they want it forgotten, add its number as <forget>: after a move, the old home goes and the new one comes.`;
 const MEMORY_OFF = `
 Memory is switched off, so you will know nothing of this chat in another one. When they ask you to remember something, say that they can switch it on under Memory in the menu.`;
@@ -103,11 +103,12 @@ const SHAPE_FORGET = `
 // The part of the task that says what the AI can do, for a page that can show it.
 export function toolsFor({ now, day, lines, facts, others, found }) {
   if (!now) return "";
-  // Written as the AI is to write them, or it pairs a weekday with the number beside it.
-  const days = Array.from({ length: 7 }, (_, at) => later(now.day, at + 1)).map((one) => `${weekday(one).slice(0, 3)} ${one.endsWith("-01-01") ? one : one.slice(5)}`);
+  const next = Array.from({ length: 7 }, (_, at) => later(now.day, at + 1));
+  const ends = (one, at) => at === 6 || next[at + 1].slice(0, 7) !== one.slice(0, 7); // the last day of its month here
+  const days = next.map((one, at) => `${weekday(one).slice(0, 3)} ${ends(one, at) ? (one.slice(0, 4) === now.day.slice(0, 4) ? inWords(one).slice(0, -5) : inWords(one)) : Number(one.slice(8))}`);
   const memory = facts ? `${facts.length ? KNOWN : ""}${REMEMBER}${facts.length ? FORGET : ""}` : MEMORY_OFF;
   const from = day && lines.length ? ` The session is from ${weekday(day)} ${inWords(day)}: a day that is named in it counts from there.` : "";
-  return `${found ? (found.length ? LOOKED : NOT_FOUND) : KINDS(others)}${memory}\nIt is now ${weekday(now.day)} ${inWords(now.day)}, ${now.time}. The days after it: ${days.join(", ")}.${from}`;
+  return `${found ? (found.length ? LOOKED : NOT_FOUND) : KINDS(others)}${memory}\nIt is now ${weekday(now.day)} ${inWords(now.day)}, ${now.time}. Next come ${days.join(", ")}.${from}`;
 }
 export const shapeFirst = ({ now, found }) => (now && !found ? SHAPE_FIRST : "");
 export const shapeFor = ({ now, facts, found }) => (now ? `${found ? "" : SHAPE_MAKE}${facts ? SHAPE_REMEMBER : ""}${facts?.length ? SHAPE_FORGET : ""}${found ? "" : SHAPE_NOTE}` : "");
@@ -171,8 +172,9 @@ function nextDay(day, { every, step = 1, on }) {
 }
 
 // "Mon 2027-01-05" is a Tuesday. For the next two weeks the AI gets the weekday right more often than
-// the number, so the nearest such day is meant, unless the person said that number themselves. The
-// hour does not count as having said it. Something that comes back on named days is on one of those.
+// the number, so the nearest such day after today is meant, unless the person said that number
+// themselves. The hour does not count as having said it. Something that comes back on named days is
+// on one of those.
 function onThat(day, names, comes, time, now, lines) {
   const is = (one) => names.includes(short(one));
   if (!names.length || is(day)) return day;
@@ -181,7 +183,7 @@ function onThat(day, names, comes, time, now, lines) {
     const said = number !== hour && number !== hour - 12 && !madeUpNumber(String(number), lines);
     if (said || day > later(now.day, 14)) return day;
   }
-  return [1, -1, 2, -2, 3, -3, 4, 5, 6].map((by) => later(day, by)).find((one) => is(one) && one >= now.day) ?? day;
+  return [1, -1, 2, -2, 3, -3, 4, 5, 6].map((by) => later(day, by)).find((one) => is(one) && one > now.day) ?? day;
 }
 
 // Without a time, a reminder comes at nine in the morning, and one for today in the next hours.

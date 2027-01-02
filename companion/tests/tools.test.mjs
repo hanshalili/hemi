@@ -13,8 +13,8 @@ const answer = (text, body) => answerFrom(text, asked(body));
 const event = (attributes, body) => answer(`<for>event</for><say>Here it is.</say><event ${attributes}/>`, body);
 
 test("the AI knows the person's own day, and the week after it, also over a new year", () => {
-  assert.match(system(), /now Saturday 2 January 2027, 14:07\. The days after it: Sun 01-03, Mon 01-04, .*, Fri 01-08, Sat 01-09\./);
-  assert.match(system({ now: { day: "2027-12-30", time: "09:00" } }), /Thursday 30 December 2027, 09:00\. The days after it: Fri 12-31, Sat 2028-01-01, Sun 01-02,/);
+  assert.match(system(), /now Saturday 2 January 2027, 14:07\. Next come Sun 3, Mon 4, Tue 5, Wed 6, Thu 7, Fri 8, Sat 9 January\./);
+  assert.match(system({ now: { day: "2027-12-30", time: "09:00" } }), /Thursday 30 December 2027, 09:00\. Next come Fri 31 December, Sat 1, Sun 2, Mon 3, Tue 4, Wed 5, Thu 6 January 2028\./);
 });
 
 test("a page that cannot show cards is offered nothing, and a wrong day is no day", () => {
@@ -84,7 +84,8 @@ test("a weekday that does not fit its date wins, unless the date is what the per
   const day = (text, message = "every Monday at 8") => event(`what="Bins" day="${text}" time="08:00"`, { message }).cards[0].day;
   assert.equal(day("Mon 2027-01-05"), "2027-01-04");
   assert.equal(day("Tue 2027-01-05"), "2027-01-05");
-  assert.equal(day("Saturday 2027-01-03"), "2027-01-02");
+  assert.equal(day("Saturday 2027-01-03"), "2027-01-09", "who means today does not name the weekday");
+  assert.equal(day("Saturday 2027-01-02"), "2027-01-02");
   assert.equal(day("Fri 2027-01-02"), "2027-01-08", "never a day that is over");
   assert.equal(day("Mon 2027-03-03"), "2027-03-03", "that far ahead the AI gets weekdays wrong");
   assert.equal(day("Mon 2027-01-05", "on the 5th at 8"), "2027-01-05");
