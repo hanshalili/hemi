@@ -95,10 +95,12 @@ Gemma 4 26B on invented messages and talks, on 2027-01-02, with the checks that 
 | Chat messages that ask for an event, a reminder, an email, a text, an earlier session or just an answer | 20 of 20 |
 | Facts about the person in a recording, including recordings that hold none | 9 of 9 talks, and no wrong fact |
 | Which of several facts a prompt should use | 13 of 13 prompts |
-| Something lasting that someone tells about themselves in a chat, or asks Hemi to remember | 5 of 5 remembered |
+| The words and the time to look for when someone asks about an earlier session, in English and German | 8 of 8 questions |
+| Something lasting that someone tells about themselves in a chat, or asks Hemi to remember | 5 of 5 remembered, and all 12 things out of three messages that held several |
 | Something private that someone mentions in a chat and did not ask Hemi to remember | 3 of 5 left alone. The page asks before it keeps the other two. |
 
 - In three of the chat messages the date that Gemma wrote was a day off, each time beside the right weekday, and the code put it right.
+- Asked for the days of "on Monday" or "last week", Gemma wrote days that were still to come. Told to remind half an hour before a deadline, it once took the half hour off a plain "at 6" too. Code counts both now.
 - When the summary had to look for facts as well, Gemma missed a misheard word every time that it had found before.
 
 ## What it costs
