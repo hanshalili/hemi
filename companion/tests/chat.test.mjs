@@ -451,3 +451,15 @@ test("cards, what was remembered and where an answer came from are saved with th
   const broken = new Library(storage).conversations[0].turns[1];
   assert.deepEqual([broken.cards, broken.sources], [undefined, undefined]);
 });
+
+test("an answer keeps the question that the AI wrote behind its tag", () => {
+  const talk = (text, body = {}) => answerFrom(text, readAsk({ message: "I want to share tools with neighbors", now: { day: "2027-01-02", time: "14:07" }, facts: [], web: true, ...body })).say;
+  const question = "Who would use it first: one street, or a whole town?";
+  assert.equal(talk(`<for>talk</for>\n<say>That could save people money.</say>\n<remember>Shares tools</remember>\n\n${question}`), `That could save people money.\n\n${question}`);
+  assert.equal(talk(`<say>That could save people money.</say>\nStart with one street.\n\n${question}`), `That could save people money.\n\nStart with one street.\n\n${question}`);
+  // Said twice, or beside something that was made or is on its way, it is left out.
+  assert.equal(talk("<say>Hello there.</say>\nHello there."), "Hello there.");
+  for (const made of ['<event what="Call" day="Tue 2027-01-05" time="15:00"/>', '<web words="tool sharing apps"/>', "<make/>"]) assert.equal(talk(`<say>All right.</say>${made}\nDo you want more?`), "All right.", made);
+  // About a session, what stands there is mostly a copy of the notes.
+  assert.equal(talk("<say>Ana said blue.</say>\nSummary: You want to paint the hall.", { turns: TURNS, notes: NOTES }), "Ana said blue.");
+});

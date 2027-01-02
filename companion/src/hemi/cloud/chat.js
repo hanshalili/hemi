@@ -9,7 +9,7 @@
 // new words for the summary, the next steps and the prompt of this one session; this file checks
 // them, the page shows what changed, and one press puts it back. It can also propose an event, a
 // message or something to remember, which tools.js checks.
-import { backgroundOf, flat, linesOf, madeUpNumber } from "./prompt.js";
+import { backgroundOf, capital, flat, linesOf, madeUpNumber } from "./prompt.js";
 import { TAGS, actionsFrom, asTags, cannot, foundBlock, personBlock, readTools, shapeFirst, shapeFor, sizeOf, toolsFor, withoutFirst, withoutTools, writes } from "./tools.js";
 import { PRICE, answerFromPages, pagesBlock, pagesTask, searchWeb, shown } from "./web.js";
 import { write } from "./writer.js";
@@ -207,7 +207,7 @@ export function answerFrom(written, asked) {
       const [, words, by] = /^(.*?)(?:\s*\|\s*([^|]*))?$/.exec(row);
       // A name on a step has to be one that is in the session, or that the person typed.
       const real = by && (names.has(by.toLowerCase()) || asked.message.toLowerCase().includes(by.toLowerCase()));
-      return { text: words.trim().slice(0, 200), by: real ? by.slice(0, 40) : "" };
+      return { text: capital(words.trim().slice(0, 200)), by: real ? by.slice(0, 40) : "" };
     }).filter((step) => step.text);
     const listed = (all, names) => JSON.stringify(all.map(({ text: words, by }) => (names ? [words, by] : [words])));
     // A name that turns up when someone only wanted to see the steps is a guess.
@@ -235,8 +235,15 @@ export function answerFrom(written, asked) {
   if (!say && undo) say = "It is back the way it was.";
   if (undone && !undo) say = "There is no change left that could be undone.";
   const made = actionsFrom(text, asked, say, changed || undo, known);
+  const fresh = !asked.notes && !asked.lines.length && !asked.found;
+  const make = fresh && /<make\s*\/?>/i.test(text);
+  // In a talk about something new, they often write the question that they end with behind the tag.
+  // About a session, what stands there is mostly a copy of the notes.
+  if (fresh && !make && made.say === say && !made.cards && !made.web && !made.search) {
+    const behind = spoken((/<\/say>([\s\S]*)/i.exec(text)?.[1] ?? "").replace(/<(summary|steps|prompt)>[\s\S]*?(?:<\/\1>|$)/gi, " "));
+    if (!say.includes(behind)) made.say = `${say}\n\n${behind}`;
+  }
   say = made.say;
-  const make = !asked.notes && !asked.lines.length && !asked.found && /<make\s*\/?>/i.test(text);
   // The summary and the prompt are on their way, so a question would come too late.
   if (make && (!say || say.includes("?"))) say = "On it.";
   if (!say && !made.search) return null;

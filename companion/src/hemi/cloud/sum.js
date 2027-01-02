@@ -11,7 +11,7 @@
 // carries one out.
 import { KINDS, kindOf } from "./kinds.js";
 import { write } from "./writer.js";
-import { TYPED, linesOf, madeUpNumber } from "./prompt.js";
+import { TYPED, capital, linesOf, madeUpNumber } from "./prompt.js";
 
 const MAX_BODY = 120_000; // characters in the whole request: about two hours of talk
 const MAX_OUT = 1800;
@@ -145,7 +145,7 @@ export function notesFrom(text, lines, projects = []) {
     const who = one(step?.who, 40);
     const known = who && !/^(you|someone|me|i)$/i.test(who) && everything.includes(who.toLowerCase());
     // The model sometimes writes a step as plain words instead of { text, who }.
-    return { text: one(typeof step === "string" ? step : step?.text, 200), by: known ? who : "" };
+    return { text: capital(one(typeof step === "string" ? step : step?.text, 200)), by: known ? who : "" };
   }).filter((step) => step.text).slice(0, 10);
   const shown = [...summary.split(/(?<=[.!?])\s+/), ...steps.map((step) => step.text)];
   const fresh = (value, most) => {

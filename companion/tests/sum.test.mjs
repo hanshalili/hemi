@@ -162,3 +162,8 @@ test("a saved session keeps its summary", () => {
   assert.equal(new Library(disk).conversations[0].notes.summary, "You are planning an event.");
   assert.equal(new Library(disk).conversations[0].turns[1].heard, "um we need a page");
 });
+
+test("a next step begins with a capital letter, except for a word such as iPhone", () => {
+  const { steps } = notesFrom(JSON.stringify({ summary: "Fine.", steps: [{ text: "call mom tomorrow at 6" }, "iPhone case: pick it up", { text: "örtliche Regeln lesen" }] }), linesOf(SAID));
+  assert.deepEqual(steps.map(({ text }) => text), ["Call mom tomorrow at 6", "iPhone case: pick it up", "Örtliche Regeln lesen"]);
+});

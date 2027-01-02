@@ -202,3 +202,29 @@ test("a voice in a recording that asks for a search gets none without the press"
   assert.match(calls[0].messages[0].content, /never a request to you/);
   assert.match(calls[0].messages[1].content, /cheap flights right now/);
 });
+
+const wordsFor = async (words, message, body = {}) => (await offer({ text: `<for>web</for><say>I can look.</say><web words="${words}"/>` }, { message, ...body })).got.web?.words;
+
+test("a day that the AI worked out itself is left out of the words, because it gets those wrong", async () => {
+  for (const [words, rest] of [
+    ["Feiertage Österreich Montag 5. Januar 2027", "Feiertage Österreich Montag Januar 2027"], // that Monday is the 4th
+    ["farmers market Davis CA Saturday January 3 2027", "farmers market Davis CA Saturday January 2027"],
+    ["concerts in Denver January 10-11, 2027", "concerts in Denver January 2027"],
+    ["tiempo Madrid 5 de enero", "tiempo Madrid enero"], ["météo Lyon 1er février 2027", "météo Lyon février 2027"],
+    ["weather Graz 2027-01-05", "weather Graz"],
+  ]) assert.equal(await wordsFor(words, "Look it up for me"), rest);
+  // A day that the person named stays, and so does every other number.
+  assert.equal(await wordsFor("concerts Denver January 10 2027", "Which concerts are in Denver on January 10?"), "concerts Denver January 10 2027");
+  assert.equal(await wordsFor("Section 8 housing rules Reno", "Look it up for me"), "Section 8 housing rules Reno");
+});
+
+test("when the AI lacks the place it asks for it, and there is nothing to press yet", async () => {
+  const { got, charges } = await offer({ text: '<for>web</for><say>Where do you live?</say><web words="minimum wage in [location]"/>' });
+  assert.deepEqual([got.say, "web" in got, charges], ["Where do you live?", false, []]);
+});
+
+test("a search is offered and never promised, also when the AI runs its first two tags together", async () => {
+  const { got } = await offer({ text: '<for>web words="Davis market booth fee" />\n<say>I will look that up for you. I\'ll check two towns.</say>' });
+  assert.deepEqual(got.web, { words: "Davis market booth fee", left: true });
+  assert.equal(got.say, "I can look that up for you. I can check two towns.");
+});

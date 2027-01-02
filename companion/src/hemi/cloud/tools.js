@@ -6,7 +6,7 @@
 // the page only when the person presses its button and then saves or sends it in their own app.
 // What is remembered is decided and kept on the person's device (site/memory.js), and their
 // sessions are searched there too (site/look-back.js).
-import { flat, madeUpNumber } from "./prompt.js";
+import { capital, flat, madeUpNumber } from "./prompt.js";
 
 const MOST_KNOWN = 60; // facts about the person in one question
 const LONGEST_FACT = 200; // characters
@@ -101,7 +101,7 @@ const KINDS = (others, facts, online) => `
 Begin every answer with <for>, the one word for what their last message asks for:
 - event, reminder or message: they want something in their calendar, to be reminded, or an email or a text to send. You do this yourself, at once, in its tag, also when something small is missing. In <say> write only "Here it is.", in their language: no advice, no question, and never that you added, set or sent it, because only they can, with the button that the page shows. Write a message as them, whole, with [name] or [time] where you lack something. Only when you cannot tell the day, ask for it.${others ? `
 - earlier: they ask about another chat or recording with you. Write only <search words="roof Tom"/>, or, when they name a time, <search words="roof Tom" when="last month"/>, with that time in English, such as yesterday, Monday, this week, 2 weeks ago, December or 2026-12-20. What is found then comes back to you.` : ""}${online ? `
-- web: they ask you to look something up online, or a good answer needs what you cannot know: what is new or changes (news, prices, fees, rules, dates, weather), something local, or what others already offer. Write <web words="the words to search for"/>, with the place and the year when they matter and nothing private, and in <say> one short sentence: what you do know, and that you can look it up. The page searches only when they press, so never say that you did.` : ""}
+- web: they ask you to look something up online, or a good answer needs what you cannot know: what is new or changes (news, prices, fees, rules, weather), something local, or what exists already, such as competitors. Write <web words="the words to search for"/>, with the place when it matters and nothing private, and in <say> one short sentence: what you do know, and that you can look it up. The page searches only when they press, so never say that you did. When it depends on where they are and you do not know that, only ask for it.` : ""}
 - talk: everything else. Then answer as said above. Only when they ask what you can do, name all of this${facts ? ", and that you remember what they tell you about themselves" : ""}.`;
 const LOOKED = `
 
@@ -171,9 +171,11 @@ export function asTags(cards) {
 }
 const ASIDE = new RegExp(`<(?:${ALONE})\\b[^<>]*>|<(${AROUND})\\b[^<>]*>[\\s\\S]*?(?:</\\1>|$)`, "gi");
 // What the AI says, without these tags and what stands in them, and without the word that it began
-// with: that one has done its work once the answer is written.
+// with: that one has done its work once the answer is written. Now and then it runs that word and the
+// tag together, as in <for>web words="…"/>.
 export const withoutTools = (text) => text.replace(ASIDE, " ");
-export const withoutFirst = (text) => text.replace(/<for>(?:[^<\n]{0,40}<\/for>|\s*\p{L}+)?/iu, "");
+const TOGETHER = new RegExp(`<for>\\s*(${ALONE}|message)(?=\\s+[a-z]+\\s*=)`, "i");
+export const withoutFirst = (text) => text.replace(TOGETHER, "<$1").replace(/<for>(?:[^<\n]{0,40}<\/for>|\s*\p{L}+)?/iu, "");
 
 export const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+ /gm, "").replace(/[^\S\n]+/g, " ").trim();
 // The parts of one tag by their names, as in day="2027-01-05".
@@ -249,8 +251,8 @@ function reminderTime(day, now) {
   return day === now.day && hour > 9 && hour < 24 ? `${hour}:00` : "09:00";
 }
 
-// A title or a subject, with a capital letter in front, except for a word such as "iPhone".
-const titled = (text) => flat(text, 120).replace(/^\p{Ll}+(?=\s|$)/u, (word) => word[0].toUpperCase() + word.slice(1));
+// A title or a subject.
+const titled = (text) => capital(flat(text, 120));
 
 // An event or a reminder: { card }, { over } when its time has gone by, or nothing.
 function eventFrom(parts, kind, now, lines, message) {
@@ -284,13 +286,17 @@ function oddNumber(text, now, known) {
   const year = Number(now.day.slice(0, 4));
   return madeUpNumber(text.replace(/\d+(?:[.,]\d+)*/g, (number) => (/^\d+$/.test(number) && (Number(number) <= 31 || Math.abs(Number(number) - year) < 2) ? " " : number)), known);
 }
+// "Hi [name]," to someone whose name the person wrote with a capital letter. In any other place the
+// AI can mean the person's own name.
+const HELLO = /^((?:hi|hey|hello|dear|good (?:morning|afternoon|evening)|hallo|liebe[rs]?|guten (?:morgen|tag|abend)|hola|querid[oa]|estimad[oa]|bonjour|salut|ch[eè]re?|ciao|car[oa]|olá|beste) )\[[^\]\n]{1,40}\]/iu;
+const greeting = (text, name, written) => (/^\p{Lu}[\p{L} .'’-]*$/u.test(name) && written.some((one) => one.includes(name)) ? text.replace(HELLO, (_, hello) => hello + name) : text);
 // A message to send. Whom it goes to is filled in only when the person typed that address or number:
 // one that was said in a recording, or that stands in a pasted text, is left for them to enter.
-function messageFrom({ as = "", to: whom = "", about = "", inner }, { now }, typed, known) {
+function messageFrom({ as = "", to: whom = "", about = "", inner }, { now, facts }, typed, known) {
   const way = /mail/i.test(as) || (!as && about) ? "email" : "text";
   const whole = plain(inner);
   const [, title = ""] = /^subject:[^\S\n]*(.+)\n+/i.exec(whole) ?? [];
-  const text = whole.replace(/^subject:.*\n+/i, "").trim().slice(0, LONGEST_MESSAGE);
+  const text = greeting(whole.replace(/^subject:.*\n+/i, "").trim(), whom.trim(), [...typed, ...(facts ?? [])]).slice(0, LONGEST_MESSAGE);
   if (!text) return null;
   const kind = way === "email" ? MAIL : PHONE;
   const same = (one) => one.toLowerCase().replace(way === "email" ? /$^/ : /[^\d+]/g, "");
@@ -302,6 +308,20 @@ function messageFrom({ as = "", to: whom = "", about = "", inner }, { now }, typ
     kind: "message", way, to: flat(wanted && !address ? whom.replace(kind, " ") : whom, 60), address,
     subject: way === "email" ? titled(about || title) : "", text, ...(oddNumber(text, now, known) ? { check: true } : {}),
   };
+}
+
+// The words to search the web for, as the AI proposes them, or "" when it still lacks something, such
+// as the place, and wrote "[city]". It works out days wrong ("Monday 5 January" when that is the
+// 4th), so one in this month or the next goes unless the person named it, and the month stays.
+const LANGUAGES = ["en", "de", "es", "fr", "it", "nl", "pt"];
+function searchFrom(raw, now, lines) {
+  const words = flat(raw, LONGEST_SEARCH);
+  if (/\[[^\]]*\]/.test(words)) return "";
+  const [year, month] = now.day.split("-").map(Number);
+  const months = LANGUAGES.flatMap((language) => [month - 1, month].map((at) => new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC" }).format(Date.UTC(year, at)))).join("|");
+  const days = "\\d{1,2}(?:\\s?[-–]\\s?\\d{1,2})?(?:st|nd|rd|th|er|[.º])?";
+  const worked = new RegExp(`(?<![\\p{L}\\d])${days} (?:de |of )?(?=(?:${months})(?!\\p{L}))|(?<=(?<!\\p{L})(?:${months}) )${days}(?![\\p{L}\\d]),? ?|\\b20\\d\\d-\\d\\d-\\d\\d\\b`, "giu");
+  return flat(words.replace(worked, (day) => (madeUpNumber(day, lines) ? "" : day)), LONGEST_SEARCH);
 }
 
 const READY = "Here it is.";
@@ -353,7 +373,9 @@ export function actionsFrom(text, asked, say, changed, known) {
   const numbers = (tag, most) => [...new Set(inside(text, tag).flatMap(({ inner }) => inner.match(/\d+/g) ?? []).map(Number))].filter((at) => at >= 1 && at <= most).map((at) => at - 1);
   const forget = numbers("forget", facts?.length ?? 0);
   const sources = numbers("sources", found?.length ?? 0).slice(0, 3);
-  const look = online && !found ? flat(alone(text, "web")[0]?.words ?? "", LONGEST_SEARCH) : "";
+  const look = online && !found ? searchFrom(alone(text, "web")[0]?.words ?? "", now, known) : "";
+  // It can only offer to look, because the person has to press for it.
+  if (look) say = say.replace(/\bI(?:['’]ll| will) (?=look|search|check|find|see)/g, "I can ");
 
   if (!cards.length && over) say = OVER;
   else if (!cards.length && brokeOff) say = MESSAGE_BROKE_OFF;

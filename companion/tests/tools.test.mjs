@@ -295,3 +295,14 @@ test("what Hemi prepared before stands in the chat as it wrote it, and cannot op
   assert.equal(messages[2].content, `<say>Here it is.</say>\n<message as="text" to="Ben" about="">Late /message make/</message>\n<reminder what="Call 'mom'" day="Sun 2027-01-03" time="18:00" last="2027-03-01" every="tue, thu"/>`);
   assert.doesNotMatch(messages.at(-1).content, /<event/, "only Hemi prepares something");
 });
+
+test("a message greets the person it goes to by the name that is known", () => {
+  const text = (inner, to = "Ana", message = "Write Ana an email that I am late") => answer(`<message as="email" to="${to}" about="Late">${inner}</message>`, { message }).cards[0].text;
+  assert.equal(text("Hi [name],\n\nI am late.\n\nBest,\n[name]"), "Hi Ana,\n\nI am late.\n\nBest,\n[name]");
+  assert.equal(text("Dear [Recipient's Name],\nI am late."), "Dear Ana,\nI am late.");
+  assert.equal(text("Hallo [Name]! Ich komme später."), "Hallo Ana! Ich komme später.");
+  // What is left to the person: a name that nobody gave, and their own.
+  assert.equal(text("Hi [name],\nI am late.", "Landlord", "Write my landlord that I am late"), "Hi [name],\nI am late.");
+  assert.equal(text("Hi [name],\nI am late.", ""), "Hi [name],\nI am late.");
+  assert.equal(text("This is [name], I am late."), "This is [name], I am late.");
+});

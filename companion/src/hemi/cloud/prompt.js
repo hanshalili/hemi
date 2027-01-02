@@ -165,6 +165,9 @@ function numbersIn(text) {
   return found;
 }
 
+// With a capital letter in front, except for a word such as "iPhone".
+export const capital = (text) => text.replace(/^\p{Ll}+(?![\p{L}\p{N}])/u, (word) => word[0].toUpperCase() + word.slice(1));
+
 // Whether a text holds a number, in digits, that nobody said.
 export const madeUpNumber = (text, lines) => {
   const said = numbersIn(lines.map((line) => line.text).join(" . "));
