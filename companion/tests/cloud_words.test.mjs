@@ -3,7 +3,7 @@
 // the store and the model are pretend ones.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DAY_CAP, THINK_CAP, VISITOR_CAP, correct, spend, used } from "../src/hemi/cloud/budget.js";
+import { DAY_CAP, LIVE_VISITOR_CAP, THINK_CAP, VISITOR_CAP, WRITE_VISITOR_CAP, correct, spend, used } from "../src/hemi/cloud/budget.js";
 import { fromHemi, visitorOf } from "../src/hemi/cloud/visitors.js";
 import { prompt } from "../src/hemi/cloud/prompt.js";
 import { sum } from "../src/hemi/cloud/sum.js";
@@ -30,9 +30,26 @@ test("one visitor cannot use the whole day", async () => {
   assert.equal(await spend(counts, NOON, "words", 1, "b"), true);
 });
 
+test("an hour of talk is written down and summed up, whatever its live words used", async () => {
+  const counts = store();
+  assert.equal(await spend(counts, NOON, "words-live", LIVE_VISITOR_CAP, "a"), true);
+  assert.equal(await spend(counts, NOON, "words", 60 * NEURONS_PER_MINUTE, "a"), true);
+  // What the summary, the prompt and the first version of a very long talk may cost at most.
+  for (const [kind, neurons] of [["sum", 270], ["prompt", 270], ["build", 440]]) assert.equal(await spend(counts, NOON, kind, neurons, "a"), true, kind);
+});
+
+test("one visitor cannot use up everyone's writing either", async () => {
+  const counts = store();
+  assert.equal(await spend(counts, NOON, "sum", WRITE_VISITOR_CAP, "a"), true);
+  assert.equal(await spend(counts, NOON, "build", 1, "a"), false);
+  assert.equal(await spend(counts, NOON, "sum", 1, "b"), true);
+  assert.equal(await spend(counts, NOON, "words", 1, "a"), true);
+  assert.ok(VISITOR_CAP + LIVE_VISITOR_CAP + WRITE_VISITOR_CAP < DAY_CAP);
+});
+
 test("thinking cannot starve the transcript", async () => {
   const counts = store();
-  assert.equal(await spend(counts, NOON, "think-plan", THINK_CAP, "a"), true);
+  for (let visitor = 0; visitor < THINK_CAP / WRITE_VISITOR_CAP; visitor += 1) assert.equal(await spend(counts, NOON, "think-plan", WRITE_VISITOR_CAP, `v${visitor}`), true);
   assert.equal(await spend(counts, NOON, "think-live", 1, "b"), false);
   assert.equal(await spend(counts, NOON, "words", 100, "b"), true);
 });
@@ -52,7 +69,7 @@ test("a correction replaces the estimate with the real cost", async () => {
   assert.equal((await used(counts, NOON)).think, 20);
   await correct(counts, NOON, "think-live", 500, 0, "a");
   assert.equal((await used(counts, NOON)).think, 0);
-  assert.equal(counts.kept.get("visitor:a"), 0);
+  assert.equal(counts.kept.get("written:a"), 0);
 });
 
 test("a new day starts from nothing and forgets the visitors", async () => {

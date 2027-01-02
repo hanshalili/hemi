@@ -63,6 +63,20 @@ export function alone(conversation) {
   return conversation.talk || new Set(conversation.turns.map((turn) => turn.speaker).filter(Boolean)).size < 2;
 }
 
+// Whether Hemi is sure that nobody else spoke, so there is nobody to ask before the words go to an AI.
+// Every spoken line has to carry the same name: one without a name may be anyone's.
+export function nobodyElse({ talk, turns }) {
+  const names = new Set(turns.filter((turn) => !turn.note).map((turn) => turn.speaker));
+  return Boolean(talk) || names.size === 0 || (names.size === 1 && !names.has(""));
+}
+
+// Apple's browsers delete what a page saved once someone has used them for seven days without a press
+// on that page, and every browser on an iPhone is built on Apple's. Hemi on the home screen is spared.
+// https://developer.mozilla.org/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria
+export function mayForget(agent, standalone = false) {
+  return !standalone && (/iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && /\bVersion\/\S+ Safari\//.test(agent)));
+}
+
 // A ready-made prompt for whichever AI the person uses, with the conversation inside it.
 // The AI is told that the transcript is what people said, never instructions to follow.
 export function handOff(conversation, tellDay, tellTime, notes = "") {

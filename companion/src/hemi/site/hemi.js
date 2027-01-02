@@ -30,7 +30,7 @@ import { exampleTalk } from "./example.js";
 import { drawer, growFrom, openFrom, worked } from "./feel.js";
 import { notesAsText, workOut } from "./notes.js";
 import { backgroundFor, forgetFact, forgetProject, projectsIn, toCompare } from "./projects.js";
-import { Library, SAVED, asText, fileName, handOff, inPieces, isConversation, matches, nameOf, readLines, titleFrom } from "./library.js";
+import { Library, SAVED, asText, fileName, handOff, inPieces, isConversation, matches, mayForget, nameOf, nobodyElse, readLines, titleFrom } from "./library.js";
 import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { boxed, firstVersion } from "./first-version.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
@@ -233,12 +233,13 @@ async function stayAwake() {
 document.addEventListener("visibilitychange", stayAwake);
 
 let fading = 0;
+// `brief` is for what goes away by itself: true, or after how many milliseconds.
 function tell(text, notice = false, brief = false) {
   clearTimeout(fading);
   alertBox.textContent = text;
   alertBox.hidden = !text;
   alertBox.classList.toggle("is-notice", notice);
-  if (text && brief) fading = setTimeout(() => tell(""), 2500);
+  if (text && brief) fading = setTimeout(() => tell(""), brief === true ? 2500 : brief);
 }
 
 // What Hemi is doing, under the record button and in its own window beside the transcript.
@@ -320,7 +321,7 @@ function drawView() {
   const view = phase === "listening" ? "words" : phase === "thinking" ? "work" : viewOf(shown);
   app.dataset.view = view;
   const chatting = view === "chat";
-  $("work").hidden = $("sketch").hidden = Boolean(phase) || chatting;
+  for (const place of PLACES) $(place).hidden = Boolean(phase) || chatting;
   $("chat-pane").hidden = Boolean(phase) || !chatting;
   $("views").hidden = !shown || Boolean(phase) || onlyChat(shown);
   $("pane-views").hidden = !canChat(shown) || Boolean(phase) || Boolean(shown.talk);
@@ -490,29 +491,51 @@ function ideaRow(idea) {
   row.append(element("small", "chip", STANDING[idea.standing]), go, element("small", "idea-who", who));
   return row;
 }
+// Hemi's window has three places: what was said, what was made from it, and the rest. They hold parts,
+// and a part stays as it is until something in it changes. So nothing blinks while someone reads it, and
+// a first version does not start from the beginning when something else is new.
+const PLACES = ["work", "sketch", "rest"];
+const drawnFrom = new WeakMap(); // what each part was last drawn from
+let drawnFor = ""; // which session the parts are of, and which view of it
+function drawFor(what) {
+  if (what === drawnFor) return;
+  drawnFor = what;
+  for (const place of PLACES) $(place).replaceChildren();
+}
+function part(place, name, from, draw) {
+  let box = $(place).querySelector(`:scope > [data-part="${name}"]`);
+  if (!box) {
+    box = element("div", "part");
+    box.dataset.part = name;
+    $(place).append(box);
+  }
+  const now = JSON.stringify(from);
+  if (drawnFrom.get(box) === now) return;
+  drawnFrom.set(box, now);
+  box.replaceChildren(...draw());
+}
+
 function drawWork(away = false) {
   drawNow();
-  const on = !away && Boolean(shown);
-  if (!on) {
-    drawn = "";
-    $("work").replaceChildren();
-    $("sketch").replaceChildren();
-    return;
-  }
+  if (away || !shown) return drawFor("");
   drawTalk();
   // Once Hemi's AI has summed the session up, that takes the place of what the rules found.
-  if (shown.notes && (canTidy || shown.example)) return drawSummary(shown);
-  drawn = "";
-  const notes = workOut(shown.turns);
-  const backed = notes.ideas.filter((idea) => idea.standing === "agreed");
-  const waiting = notes.ideas.filter((idea) => idea.standing === "open");
+  if (shown.notes && (canTidy || shown.example)) drawSummary(shown);
+  else if (canTidy) drawUnread(shown);
+  else drawRules(shown);
+  drawBusy();
+}
 
-  const work = [element("p", "work-note", "Worked out on this device by simple rules, with no AI model, so it can miss things. The transcript is the record.")];
-  work.push(element("h2", "", "The idea"), element("p", notes.about ? "work-about" : "work-none", notes.about || "No idea heard yet. Hemi listens for words like “what if” and “we could”."));
+// What plain rules in notes.js found in a session, in words and as a sketch. `blanks` says that no idea
+// was heard yet, which only helps someone who is still talking.
+function found(conversation, notes, blanks) {
+  const words = [element("p", "work-note", "Worked out on this device by simple rules, with no AI model, so it can miss things. The transcript is the record.")];
+  const idea = notes.about || blanks;
+  if (idea) words.push(element("h2", "", "The idea"), element("p", notes.about ? "work-about" : "work-none", notes.about || "No idea heard yet. Hemi listens for words like “what if” and “we could”."));
   if (notes.ideas.length) {
     const list = element("ul", "ideas");
     list.append(...notes.ideas.map(ideaRow));
-    work.push(element("h2", "", "Ideas, and who raised them"), list);
+    words.push(element("h2", "", "Ideas, and who raised them"), list);
   }
   if (notes.questions.length) {
     const list = element("ul", "ideas");
@@ -521,59 +544,94 @@ function drawWork(away = false) {
       row.append(element("span", "idea-text", one.text), element("small", "idea-who", `Asked by ${one.by}`));
       return row;
     }));
-    work.push(element("h2", "", "No answer yet"), list);
+    words.push(element("h2", "", "No answer yet"), list);
   }
-  if (notes.ideas.length) work.push(element("p", "work-state", notes.settled ? "It sounds settled." : shown === live ? "Still being worked out." : ""));
-  // First the summary, once listening has stopped: it is what most people come back for.
-  if (canTidy && shown !== live && shown.turns.length) work.unshift(...sumOffer(shown));
-  work.unshift(...peopleToRemember());
-  $("work").replaceChildren(...work);
+  if (notes.ideas.length) words.push(element("p", "work-state", notes.settled ? "It sounds settled." : conversation === live ? "Still being worked out." : ""));
+  if (!idea) return { words, sketch: [] };
 
   const card = element("div", "sketch-card");
-  card.append(element("b", "sketch-title", shown.title), element("p", "sketch-about", notes.about || "Waiting for the idea."));
+  card.append(element("b", "sketch-title", conversation.title), element("p", "sketch-about", notes.about || "Waiting for the idea."));
   const rows = element("ul", "sketch-rows");
-  rows.append(
+  rows.append(...["agreed", "open"].flatMap((standing) => notes.ideas
     // The idea itself is the card's first line, so it is not repeated as a row.
-    ...backed.filter((idea) => idea.turn !== notes.aboutTurn).map((idea) => element("li", "", idea.text)),
-    ...waiting.filter((idea) => idea.turn !== notes.aboutTurn).map((idea) => element("li", "is-waiting", idea.text)),
-  );
+    .filter((idea) => idea.standing === standing && idea.turn !== notes.aboutTurn)
+    .map((idea) => element("li", standing === "open" ? "is-waiting" : "", idea.text))));
   if (rows.children.length) card.append(rows);
-  const partner = nameOfChoice(PARTNERS, choices.partner);
-  const pass = element("button", "button button-main", `Hand off to ${partner}`);
-  pass.type = "button";
-  pass.addEventListener("click", () => $("hand-off").click());
-  $("sketch").replaceChildren(
-    element("h2", "", "First version"),
-    card,
+  const sketch = [
+    element("h2", "", "First version"), card,
     element("p", "work-note", "A sketch from what was said, not a working app. Solid rows are ideas someone backed; dashed rows are still open. Your AI builds the real one."),
-    element("h2", "", "Prompt"),
-    element("pre", "prompt-peek", shown.turns.length ? handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(notes)).slice(0, 420) : "The prompt is written from the transcript once there are words."),
-    element("p", "work-note", `Hemi writes this for the AI you use. Nothing is sent: Hand off shows all of it, and you copy it to ${partner} once the people who spoke agree.`),
-    pass,
-  );
+  ];
+  return { words, sketch };
+}
+// How the prompt begins that is put together on this device, and the way to all of it.
+function ownPromptPart(conversation) {
+  const go = element("button", "button", "Get prompt");
+  go.type = "button";
+  go.addEventListener("click", () => openPrompt(conversation));
+  return [
+    element("h2", "", "Your prompt"),
+    element("pre", "prompt-peek", conversation.turns.length ? ownPrompt(conversation).slice(0, 420) : "The prompt is written from the transcript once there are words."),
+    element("p", "work-note", "For the AI you use. Nothing is sent until you take it there yourself."),
+    go,
+  ];
+}
+
+// On a computer that runs Hemi there is no AI to ask, so the rules are all there is, also while
+// people talk.
+function drawRules(conversation) {
+  drawFor(`${conversation.id} rules`);
+  const { words, sketch } = found(conversation, workOut(conversation.turns), true);
+  const prompt = ownPromptPart(conversation);
+  prompt.at(-1).classList.add("button-main");
+  $("work").replaceChildren(...peopleToRemember(), ...words);
+  $("sketch").replaceChildren(...sketch, ...prompt);
+}
+
+// A session Hemi's AI has not read: nobody was told that it would, someone said stop, or it could not.
+// The way to a summary comes first, then the prompt, which needs no AI.
+function drawUnread(conversation) {
+  const { unread, doing, turns } = conversation;
+  const over = conversation !== live && turns.length > 0;
+  const notes = workOut(turns);
+  const own = over ? ownPrompt(conversation) : "";
+  drawFor(`${conversation.id} unread`);
+  part("work", "offer", [over, unread, Boolean(doing), usesClaude()], () => (!over ? [] : unread ? unreadPart(conversation) : sumOffer(conversation)));
+  // After a try that failed it can go straight to an AI: the people in it knew that one would read it.
+  part("sketch", "prompt", [own, unread, choices.partner], () => (!over ? [] : unread ? promptPart(conversation, () => own) : ownPromptPart(conversation)));
+  part("rest", "found", [over, notes, conversation.title], () => {
+    if (!over || !(notes.about || notes.ideas.length || notes.questions.length)) return [];
+    const { words, sketch } = found(conversation, notes, false);
+    return [...words, ...sketch];
+  });
+  part("rest", "people", whoToRemember(), peopleToRemember);
+}
+// Why there is no summary, where it would be. The bright button is the prompt's, which works now.
+function unreadPart(conversation) {
+  const again = sumButton(conversation, "Sum up");
+  again.classList.remove("button-main");
+  return [element("h2", "", "Summary"), element("p", "work-about", conversation.unread), again];
 }
 
 // People Hemi told apart in the session that just ended and has no name for. Remembering one
 // is that person's choice, asked in the Voices dialog; nothing is kept from here.
+const whoToRemember = () => (shown === lastHeard && shown !== live ? heardVoices : []);
 function peopleToRemember() {
-  if (shown === lastHeard && shown !== live && heardVoices.length) {
-    const list = element("ul", "ideas");
-    list.append(...heardVoices.map((voice) => {
-      const row = element("li", "idea");
-      const go = element("button", "button button-small", `Remember ${voice.speaker}`);
-      go.type = "button";
-      go.addEventListener("click", () => openVoices(voice.speaker));
-      row.append(element("span", "idea-text", voice.speaker), element("small", "idea-who", `Spoke for about ${Math.round(voice.seconds)} seconds`), go);
-      return row;
-    }));
-    // First in the window: it is the one thing here that goes away, when listening starts again.
-    return [
-      element("h2", "", "People Hemi can remember"),
-      element("p", "work-note", "Only with that person's yes. Hemi then knows their voice in later sessions, on this device."),
-      list,
-    ];
-  }
-  return [];
+  const voices = whoToRemember();
+  if (!voices.length) return [];
+  const list = element("ul", "ideas");
+  list.append(...voices.map((voice) => {
+    const row = element("li", "idea");
+    const go = element("button", "button button-small", `Remember ${voice.speaker}`);
+    go.type = "button";
+    go.addEventListener("click", () => openVoices(voice.speaker));
+    row.append(element("span", "idea-text", voice.speaker), element("small", "idea-who", `Spoke for about ${Math.round(voice.seconds)} seconds`), go);
+    return row;
+  }));
+  return [
+    element("h2", "", "People Hemi can remember"),
+    element("p", "work-note", "Only with that person's yes. Hemi then knows their voice in later sessions, on this device."),
+    list,
+  ];
 }
 
 // What happens after Stop, without another press: Hemi's AI reads the session, writes a summary
@@ -638,16 +696,20 @@ async function readSession(conversation) {
   const before = conversation.kept ? otherProjects(conversation) : [];
   const summed = await sumUp(conversation, fetch, toCompare(before));
   if (!summed.notes) {
+    // Without an older summary to keep, Hemi's window says what happened. A chat stays a chat.
+    const calmly = !conversation.talk && !conversation.notes;
+    conversation.unread = calmly ? summed.problem : "";
     next("");
     if (conversation.talk) conversation.view = "words";
     if (conversation === shown) {
       if (conversation.talk) look("words");
-      tell(summed.problem);
+      if (calmly) look("work");
+      else tell(summed.problem);
     }
     return;
   }
   const { notes } = summed;
-  Object.assign(conversation, { notes, made: { prompt: "", page: "" }, trouble: "", gemma: usesClaude() && summed.by === "gemma" });
+  Object.assign(conversation, { notes, made: { prompt: "", page: "" }, unread: "", trouble: "", toBuild: Boolean(notes.project), gemma: usesClaude() && summed.by === "gemma" });
   forget(conversation);
   redrawChanges(conversation);
   drawCleaned(conversation, summed.clean());
@@ -664,13 +726,26 @@ async function readSession(conversation) {
     else if (notes.project) conversation.belongs = { id: crypto.randomUUID(), name: notes.project.name };
   }
   await writePrompt(conversation, next);
-  if (notes.project) {
-    if (!next("build")) return;
-    const built = await firstVersion(conversation, notes.project);
-    conversation.made.page = built.page ?? "";
-    conversation.trouble = built.problem ?? "";
-  }
+  if (notes.project) await build(conversation);
   next("");
+  sayWhereItIs(conversation);
+}
+
+// Once, when the first results are complete: where the list is not in sight, a session looks lost.
+function sayWhereItIs(conversation) {
+  if (choices.hinted || !conversation.kept || conversation !== shown || app.dataset.side === "open") return;
+  choices.hinted = true;
+  saveChoices(ownStorage(), choices);
+  tell("Saved in this browser. Find it again in the menu at the top left.", true, 8000);
+}
+
+async function build(conversation) {
+  conversation.toBuild = false;
+  if (!nowDoing(conversation, "build")) return;
+  const built = await firstVersion(conversation, conversation.notes.project);
+  conversation.made.page = built.page ?? "";
+  conversation.trouble = built.problem ?? "";
+  nowDoing(conversation, "");
 }
 
 const otherProjects = (conversation) => projectsIn(library.kept.filter((other) => other !== conversation));
@@ -685,8 +760,7 @@ async function writePrompt(conversation, next) {
   const wrote = await tidy(conversation, fetch, project ? backgroundFor(project) : null);
   // Without an answer there is still a prompt: the one put together here from the summary.
   conversation.made.prompt = wrote.prompt ? tidied(wrote.prompt, conversation, at)
-    : notes.project ? projectPrompt(notes, conversation, at)
-      : handOff(conversation, (moment) => day.format(moment), at);
+    : notes.project ? projectPrompt(notes, conversation, at) : ownPrompt(conversation);
   forget(conversation, ["prompt"]);
   redrawChanges(conversation);
 }
@@ -724,7 +798,8 @@ function projectPart(conversation) {
     }));
     return [row];
   }
-  if (!belongs && !others.length) return [];
+  // In the first session with a project there is nothing to choose or to know yet.
+  if (!others.length) return [];
   const pick = element("select", "project-pick");
   pick.setAttribute("aria-label", "Project");
   pick.disabled = Boolean(doing);
@@ -764,11 +839,13 @@ function openProject(id) {
   if (!$("known").open) openFrom($("known"));
 }
 
-const waitingRow = (what) => {
-  const row = element("p", "work-wait");
-  row.append(element("b", "busy-word", busyWord()), element("span", "", what));
-  return row;
-};
+// Holds the place of something that is being made, in its size, so that nothing below it moves when it
+// comes. `playful` is for the one thing Hemi works on right now.
+function waitingBox(size, what, playful = true) {
+  const box = element("div", `work-wait ${size}`);
+  box.append(...(playful ? [element("b", "busy-word", busyWord())] : []), element("span", "", what));
+  return box;
+}
 // A button whose words turn into others for a moment once it has worked.
 function copyButton(id) {
   const button = element("button", "button swaps");
@@ -794,14 +871,14 @@ function openLinks(prompt, pressed) {
       if (event.defaultPrevented) return;
       // Remembered now and drawn next time, so no button moves under the finger.
       choices.used = partner.id;
-      saveChoices(localStorage, choices);
+      saveChoices(ownStorage(), choices);
     });
     return open;
   });
 }
-async function copyPrompt(conversation, done, words, button) {
+async function copyPrompt(prompt, done, words, button) {
   try {
-    await navigator.clipboard.writeText(conversation.made.prompt);
+    await navigator.clipboard.writeText(prompt());
     if (button) worked(button);
     done.textContent = words;
   } catch {
@@ -809,30 +886,35 @@ async function copyPrompt(conversation, done, words, button) {
   }
 }
 // What someone has just waited for is uncovered from the top. Opened again later it is simply there.
-const awaited = new WeakMap();
+const awaited = { prompt: new WeakSet(), page: new WeakSet() };
 function unroll(conversation, what, node) {
-  if (awaited.get(conversation) === what) {
-    node.classList.add("unrolls");
-    awaited.delete(conversation);
-  }
+  if (awaited[what].delete(conversation)) node.classList.add("unrolls");
   return node;
 }
-function promptPart(conversation) {
-  const part = [element("h2", "", "Your prompt")];
-  if (conversation.doing === "prompt") {
-    awaited.set(conversation, "prompt");
-    return [...part, waitingRow("Writing your prompt")];
-  }
-  if (!conversation.made.prompt) return [];
-  const box = unroll(conversation, "prompt", element("pre", "prompt-full", conversation.made.prompt));
-  box.tabIndex = 0;
+// How the prompt begins, and where it can go with one press. All of it is in a window of its own: a box
+// that scrolls inside the page would catch the finger that scrolls past it.
+function promptPart(conversation, prompt) {
+  const coming = conversation.doing === "prompt";
+  if (!coming && !prompt()) return [];
+  const top = element("div", "part-top");
+  const all = element("button", "link", "Show all");
+  all.type = "button";
+  all.id = "prompt-all";
+  all.inert = coming;
+  all.addEventListener("click", () => openPrompt(conversation));
+  top.append(element("h2", "", "Your prompt"), all);
+  if (coming) awaited.prompt.add(conversation);
+  const box = coming ? waitingBox("is-prompt", "Writing your prompt") : unroll(conversation, "prompt", element("pre", "prompt-full", prompt()));
+  // Words that were just selected are there to be copied, not to open the window.
+  if (!coming) box.addEventListener("click", () => String(getSelection()) || openPrompt(conversation));
   const done = element("p", "work-note", "Once you open it in an AI or paste it there, that AI's company receives these words.");
   done.setAttribute("role", "status");
   const copy = copyButton("copy-prompt");
-  copy.addEventListener("click", () => copyPrompt(conversation, done, "Copied. Paste it into your AI.", copy));
+  copy.addEventListener("click", () => copyPrompt(prompt, done, "Copied. Paste it into your AI.", copy));
   const actions = element("div", "work-actions");
-  actions.append(...openLinks(() => conversation.made.prompt, (event, words) => copyPrompt(conversation, done, words)), copy);
-  return [...part, box, actions, done];
+  actions.inert = coming;
+  actions.append(...openLinks(prompt, (event, words) => copyPrompt(prompt, done, words)), copy);
+  return [top, box, actions, done];
 }
 
 // The first version runs in a closed box: it can load, send and open nothing.
@@ -856,79 +938,93 @@ $("made").querySelector("form").addEventListener("submit", async (event) => {
   await growFrom($("made"), grown, true);
   $("made").close();
 });
+// Only when they talked about something to make.
 function buildPart(conversation) {
-  const { notes, made, trouble, doing } = conversation;
-  // Only when they talked about something to make.
-  if (!notes.project) return [];
-  const part = [element("h2", "", "First version")];
-  if (doing === "prompt") return [];
-  const small = made.page && doing !== "build" ? unroll(conversation, "page", boxFor(made.page, notes.project.name)) : null;
-  if (doing === "build") awaited.set(conversation, "page");
-  if (doing === "build") return [...part, waitingRow(`Building a first version of ${notes.project.name}. This can take a minute.`)];
-  if (!made.page) return trouble ? [...part, element("p", "work-none", trouble)] : [];
+  const { notes: { project }, made, trouble, doing, toBuild } = conversation;
+  const coming = toBuild || doing === "build";
+  if (!project || !(coming || made.page || trouble)) return [];
+  let box;
+  if (coming) {
+    awaited.page.add(conversation);
+    box = doing === "build" ? waitingBox("is-page", `Building a first version of ${project.name}. This can take a minute.`)
+      : waitingBox("is-page", "Hemi builds it once your prompt is written.", false);
+  } else if (made.page) {
+    box = unroll(conversation, "page", boxFor(made.page, project.name));
+  } else {
+    box = waitingBox("is-page", trouble, false);
+    const again = element("button", "button button-small", "Try again");
+    again.type = "button";
+    again.addEventListener("click", () => conversation.doing || build(conversation));
+    box.append(again);
+  }
   const big = element("button", "button", "Open it big");
   big.type = "button";
   big.addEventListener("click", () => {
-    $("made-title").textContent = notes.project.name;
-    $("made-page").replaceChildren(boxFor(made.page, notes.project.name));
-    enlarge(small);
+    $("made-title").textContent = project.name;
+    $("made-page").replaceChildren(boxFor(made.page, project.name));
+    enlarge(box);
   });
   const save = element("button", "button", "Save it as a file");
   save.type = "button";
   save.addEventListener("click", async () => {
-    const name = notes.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "first-version";
+    const name = project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "first-version";
     saveFile(new Blob([await boxed(made.page)], { type: "text/html" }), `${name}.html`);
   });
   const actions = element("div", "work-actions");
+  actions.inert = coming || !made.page;
   actions.append(big, save);
   return [
-    ...part, element("p", "sketch-about", notes.project.goal), small, actions,
+    element("h2", "", "First version"), element("p", "sketch-about", project.goal), box, actions,
     element("p", "work-note", "A simple start, to try the idea. It runs closed off and can't send or open anything."),
   ];
 }
 
-// Drawing it again would start the first version from the beginning, so that happens only when
-// something in this window changed.
-let drawn = "";
-function drawSummary(conversation) {
-  const { notes, made, doing } = conversation;
-  const now = JSON.stringify([conversation.id, notes, made.prompt, made.page, doing, conversation.belongs, conversation.maybe, conversation.kept, otherProjects(conversation).map(({ id }) => id), choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
-  if (now === drawn) return;
-  drawn = now;
-  const at = (moment) => clock.format(moment);
-  const listed = (name, items) => {
-    if (!items.length) return [];
-    const points = element("ul", "points");
-    points.append(...items.map((item) => element("li", "", item)));
-    return [element("h2", "", name), points];
-  };
-  const work = [...(conversation.example ? [element("p", "work-note", "An invented talk, to show what you get. Nothing was recorded or sent.")] : []), ...peopleToRemember(), element("h2", "", "Summary"), element("p", "work-about", notes.summary), ...projectPart(conversation)];
-  if (conversation.gemma) work.push(element("p", "work-note", NOT_CLAUDE));
-  if (notes.steps.length) {
-    work.push(element("h2", "", "Next steps"));
-    const steps = element("ul", "ideas");
-    steps.append(...notes.steps.map((step) => {
-      const row = element("li", "idea step");
-      const go = element("button", "button button-small", "Get prompt");
-      go.type = "button";
-      go.setAttribute("aria-label", `Get a prompt for: ${step.text}`);
-      go.addEventListener("click", () => openHand(stepPrompt(step, notes, conversation, at)));
-      row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", step.by)] : []), go);
-      return row;
-    }));
-    work.push(steps);
-  }
-  work.push(...listed("Decided", notes.decided), ...listed("Still open", notes.open), ...listed("Also worth keeping", notes.points));
-  $("work").replaceChildren(...work);
+// What to do next, each with a prompt of its own.
+function stepsPart(conversation) {
+  const { steps } = conversation.notes;
+  if (!steps.length) return [];
+  const list = element("ul", "ideas");
+  list.append(...steps.map((step) => {
+    const row = element("li", "idea step");
+    const go = element("button", "button button-small", "Get prompt");
+    go.type = "button";
+    go.setAttribute("aria-label", `Get a prompt for: ${step.text}`);
+    go.addEventListener("click", () => openHand(stepPrompt(step, conversation.notes, conversation, (moment) => clock.format(moment)), "Your prompt for this step"));
+    row.append(element("span", "idea-text", step.text), ...(step.by ? [element("small", "idea-who", step.by)] : []), go);
+    return row;
+  }));
+  return [element("h2", "", "Next steps"), list];
+}
+function listed(name, items) {
+  if (!items.length) return [];
+  const points = element("ul", "points");
+  points.append(...items.map((item) => element("li", "", item)));
+  return [element("h2", "", name), points];
+}
+function againPart(conversation) {
+  if (conversation.doing || conversation.example) return [];
+  const again = sumButton(conversation, "Do it again");
+  again.classList.remove("button-main");
+  return [element("p", "work-note", `${conversation.gemma ? "Gemma" : AI()} wrote this and can get things wrong. The transcript is the record. Doing it again sends the words again.`), again];
+}
 
-  const rest = [...promptPart(conversation), ...buildPart(conversation)];
-  if (!doing && !conversation.example) {
-    const again = sumButton(conversation, "Do it again");
-    again.classList.remove("button-main");
-    rest.push(element("p", "work-note", `${conversation.gemma ? "Gemma" : AI()} wrote this and can get things wrong. The transcript is the record. Doing it again sends the words again.`), again);
-  }
-  $("sketch").replaceChildren(...rest);
-  drawBusy();
+// In the order people need it: what it was about, what to do, the prompt to do it with, what Hemi made,
+// and then the details. What is still being made has its place from the start.
+function drawSummary(conversation) {
+  const { notes, made, doing, example, gemma, belongs, maybe, kept, trouble, toBuild } = conversation;
+  drawFor(`${conversation.id} results`);
+  part("work", "summary", [notes.summary, gemma], () => [
+    ...(example ? [element("p", "work-note", "An invented talk, to show what you get. Nothing was recorded or sent.")] : []),
+    element("h2", "", "Summary"), element("p", "work-about", notes.summary),
+    ...(gemma ? [element("p", "work-note", NOT_CLAUDE)] : []),
+  ]);
+  part("work", "project", [belongs, maybe, kept, Boolean(doing), otherProjects(conversation).map(({ id, name }) => [id, name])], () => projectPart(conversation));
+  part("work", "steps", notes.steps, () => stepsPart(conversation));
+  part("sketch", "prompt", [made.prompt, doing === "prompt", choices.partner], () => promptPart(conversation, () => conversation.made.prompt));
+  part("sketch", "page", [notes.project, made.page, trouble, toBuild, doing === "build"], () => buildPart(conversation));
+  part("rest", "lists", [notes.decided, notes.open, notes.points], () => [...listed("Decided", notes.decided), ...listed("Still open", notes.open), ...listed("Also worth keeping", notes.points)]);
+  part("rest", "people", whoToRemember(), peopleToRemember);
+  part("rest", "again", [doing, gemma, usesClaude()], () => againPart(conversation));
 }
 // After the summary, the transcript reads without "um" and with clear mishearings put right.
 // What was heard is kept, and a link under the transcript shows it.
@@ -1322,7 +1418,13 @@ function drawSide() {
     : "Nothing yet. Your first recording appears here.";
   // Say plainly when something listed will be forgotten, and what to do about it.
   $("not-kept").hidden = !canKeep || !all.some((conversation) => conversation !== live && conversation.turns.length && !conversation.kept);
+  $("may-forget").hidden = !library.kept.length || !mayForget(navigator.userAgent, navigator.standalone === true);
+  // Where this list is out of sight, the first screen leads back to the newest session.
+  const last = all.find((conversation) => library.kept.includes(conversation));
+  $("last-session").hidden = !last;
+  $("last-session").textContent = last ? `Last session: ${last.title}` : "";
 }
+$("last-session").addEventListener("click", () => show([...library.kept].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]));
 $("search").addEventListener("input", drawSide);
 
 // While a conversation is live a name is a guess, and Hemi may change its mind about an
@@ -1659,8 +1761,8 @@ $("copy").addEventListener("click", async () => {
   }
 });
 
-// Handing off: the conversation becomes a prompt for whichever AI the person uses. Hemi sends
-// nothing. The person copies the prompt and pastes it, after saying the speakers agreed.
+// The window of a prompt, for whichever AI the person uses. Hemi sends nothing. The person opens the AI
+// with it or copies it, after saying that the others who spoke agreed.
 const hand = $("hand");
 const handAgreed = $("hand-agreed");
 const handTidy = $("hand-tidy");
@@ -1679,21 +1781,31 @@ handAgreed.addEventListener("change", drawHandOff);
 
 $("hand-off").addEventListener("click", () => {
   if (!shown) return;
-  if (!shown.turns.length) return tell("There is nothing in this session to hand off yet.", true, true);
-  openHand(handOff(shown, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(shown.turns))), canTidy);
+  if (!shown.turns.length) return tell("There is nothing in this session yet.", true, true);
+  if (isWriting(shown)) return tell("Hemi is still writing your prompt.", true, true);
+  openPrompt(shown);
 });
-// Shows a prompt to read, change and take to an AI. One already written from the summary
-// needs no tidying.
-function openHand(prompt, tidyToo = false) {
+// The prompt put together here, on this device, from the words and what the rules found in them.
+const ownPrompt = (conversation) => handOff(conversation, (at) => day.format(at), (at) => clock.format(at), notesAsText(workOut(conversation.turns)));
+// The session's prompt: the one Hemi's AI wrote, or else the one from this device, which that AI can tidy.
+function openPrompt(conversation) {
+  const { prompt } = conversation.made;
+  openHand(prompt || ownPrompt(conversation), "Your prompt", !prompt && !conversation.unread && canTidy);
+}
+// Shows a prompt to read, change and take to an AI.
+function openHand(prompt, name, tidyToo = false) {
+  $("hand-title").textContent = name;
   $("hand-text").value = prompt;
-  // Nobody spoke in the example, so there is nobody to ask.
-  handAgreed.checked = Boolean(shown?.example);
-  handAgreed.closest("label").hidden = Boolean(shown?.example);
+  // Nobody spoke in the example, and someone who talked alone has nobody to ask.
+  const sure = Boolean(shown?.example) || nobodyElse(shown);
+  handAgreed.checked = sure;
+  handAgreed.closest("label").hidden = sure;
   $("hand-done").hidden = true;
   $("hand-tidy-row").hidden = !tidyToo;
   drawHandOff();
+  // The browser goes to Close, not into the text, or a phone would open its keyboard over the buttons.
   openFrom(hand);
-  $("hand-text").scrollTop = 0;
+  hand.scrollTop = $("hand-text").scrollTop = 0;
 }
 
 // The one thing here that sends words: only on this press, and the line beside it says where.
@@ -1840,11 +1952,13 @@ function drawKeeping() {
       : "What you type stays on this device.";
 }
 
-$("open-privacy").addEventListener("click", () => {
-  openFrom($("privacy"));
-  // The browser scrolls to the button it focuses, which is under the text.
-  $("privacy").scrollTop = 0;
-});
+for (const way of ["open-privacy", "cloud-line"]) {
+  $(way).addEventListener("click", () => {
+    openFrom($("privacy"));
+    // The browser scrolls to the button it focuses, which is under the text.
+    $("privacy").scrollTop = 0;
+  });
+}
 deviceSwitch.addEventListener("click", async () => {
   if (app.dataset.state && app.dataset.state !== "idle") return tell("Stop listening first, then change this.");
   if (usesCloud()) {
@@ -2290,7 +2404,7 @@ for (const id of ["clear", "conversations-title", "new", "plus"]) $(id).addEvent
 
 // The choices. Which AI a prompt opens in is in Settings. The model with its effort, and how freely
 // Hemi may act, are menus under the typing box that stay hidden until a model is connected.
-const choices = readChoices(localStorage);
+const choices = readChoices(ownStorage());
 const closers = [];
 function closeMenus() {
   for (const close of closers) close();
@@ -2337,7 +2451,7 @@ function menuItem(name, about, chosen, act) {
 }
 function choose(what, id, redraw) {
   choices[what] = id;
-  saveChoices(localStorage, choices);
+  saveChoices(ownStorage(), choices);
   drawChoices();
   redraw();
 }
@@ -2416,7 +2530,7 @@ $("talk-big").addEventListener("click", () => {
 // opens Hemi and again from Settings, and pressing one of the real buttons ends it.
 const TOUR = [
   { title: "What’s on your mind?", text: "Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.", next: "Show me how", example: true },
-  { button: "listen-big", title: "Press to record", text: "Then just talk. Press the red button when you are done, and Hemi does the rest.", next: "Next" },
+  { button: "listen-big", title: "Press to record", text: "Then just talk. Press the red button when you are done, and Hemi does the rest. With other people? Ask them first.", next: "Next" },
   canTidy
     ? { button: "chat-big", title: "Or chat with Hemi", text: "Type what you’re thinking. Hemi asks the right questions, then writes your prompt.", next: "Next" }
     : { button: "chat-big", title: "Or type it", text: "Type or paste an idea, your notes or a conversation.", next: "Next" },

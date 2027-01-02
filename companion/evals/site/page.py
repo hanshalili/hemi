@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from playwright.sync_api import Page, Route, expect, sync_playwright
+from playwright.sync_api import Page, Route, ViewportSize, expect, sync_playwright
 
 SITE = Path(__file__).parents[2] / "src" / "hemi" / "site"
 
@@ -123,6 +123,41 @@ def in_settings(page: Page, press: str) -> None:
     page.click(press)
 
 
+# How far a finger can be off the middle of each button in sight and still press it. What is smaller
+# than a centimetre or so (43 pixels, 44 less a rounding) is named.
+TOO_SMALL = """() => {
+  const top = document.querySelector("dialog[open]") ?? document.body;
+  const small = [];
+  for (const one of top.querySelectorAll("button, a, select, label.check")) {
+    const box = one.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    const mine = (left, height) => {
+      const there = document.elementFromPoint(left, height);
+      return Boolean(there) && (there === one || one.contains(there));
+    };
+    // One that is half scrolled out of its window is not being pressed there.
+    const pane = one.closest(".pane-work, .stream");
+    if (pane && box.bottom > pane.getBoundingClientRect().bottom) continue;
+    if (box.width < 2 || y > innerHeight - 22 || y < 0 || !mine(x, y)) continue;
+    const reach = (across, down) => {
+      let far = 0;
+      while (far < 60 && mine(x + across * (far + 1), y + down * (far + 1))) far += 1;
+      return far;
+    };
+    const wide = reach(-1, 0) + reach(1, 0) + 1, high = reach(0, -1) + reach(0, 1) + 1;
+    if (wide < 43 || high < 43) small.push(`${one.id || one.textContent.trim()} ${wide}x${high}`);
+  }
+  return small;
+}"""
+
+
+def big_enough(page: Page, where: str) -> None:
+    """Where a finger is used, every button in sight is easy to hit."""
+    page.wait_for_timeout(700)
+    small = page.evaluate(TOO_SMALL)
+    assert not small or not page.evaluate("matchMedia('(pointer: coarse)').matches"), (where, small)
+
+
 def check_tour(page: Page, shot: Callable[[str], None]) -> None:
     """A device that opens Hemi for the first time gets a few short steps, once."""
     page.evaluate(
@@ -193,6 +228,10 @@ def check_building(page: Page, address: str) -> None:
     page.click("text=Build it")
     page.wait_for_function("window.answered === true")
     assert page.evaluate(NOTHING_HEARD_IS_KEPT)
+    # What was worked out leaves the page with its session.
+    expect(page.locator("#work")).to_contain_text("The idea")
+    page.click("#new")
+    expect(page.locator("#work")).to_be_empty()
 
 
 def serve() -> http.server.ThreadingHTTPServer:
@@ -825,19 +864,19 @@ def check(page: Page, address: str, shots: Path | None) -> None:
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     page.click("#listen-big")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
-    expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
+    expect(page.locator("#rest")).not_to_contain_text("People Hemi can remember")
     heard = "dispatchEvent(new CustomEvent('hemi-voices-heard', { detail: %s }))"
     page.evaluate(heard % "[{ speaker: 'Person 2', seconds: 48 }]")
-    expect(page.locator("#work")).to_contain_text("Only with that person's yes")
+    expect(page.locator("#rest")).to_contain_text("Only with that person's yes")
     shot("5-remember")
-    page.click("#work button:has-text('Remember Person 2')")
+    page.click("#rest button:has-text('Remember Person 2')")
     page.wait_for_function("window.voicesOpened === 'Person 2'")
     named = "{ detail: { speaker: 'Person 2', name: 'Noor' } }"
     page.evaluate(f"dispatchEvent(new CustomEvent('hemi-voice-named', {named}))")
     page.evaluate(heard % "[]")
     expect(page.locator("#stream .turn-name", has_text="Noor")).to_have_count(2)
     expect(page.locator("#stream .turn-name", has_text="Person 1")).to_have_count(1)
-    expect(page.locator("#work")).not_to_contain_text("People Hemi can remember")
+    expect(page.locator("#rest")).not_to_contain_text("People Hemi can remember")
     assert "Noor" in page.evaluate("localStorage.getItem('hemi.conversations')")
 
     # Like a recorder: one press is one session, however long the pauses for thought. A long
@@ -1331,6 +1370,301 @@ def check_typing(page: Page, address: str) -> None:
         assert below <= 1, below
 
 
+def check_results(page: Page, address: str) -> None:
+    """The results stand in the order people need them, and nothing moves while they arrive."""
+    held: dict[str, Route] = {}
+    page.route("**/api/*", lambda it: held.update({it.request.url.rsplit("/", 1)[1]: it}))
+
+    def answer(name: str, body: dict[str, Any], status: int = 200) -> None:
+        for _ in range(150):
+            if name in held:
+                break
+            page.wait_for_timeout(20)
+        held.pop(name).fulfill(status=status, json=body)
+
+    def record(*speakers: str) -> None:
+        said = [["I want an app that splits the bill between friends", [], who] for who in speakers]
+        start(page)
+        page.click("#listen-big")
+        page.evaluate("(turns) => written('it', ...turns)", said)
+
+    def settled() -> None:
+        page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+        page.wait_for_timeout(700)
+
+    notes = {**SUMMARY, "decided": ["No accounts."], "open": ["Who pays first?"]}
+    order = ["Summary", "Next steps", "Your prompt", "First version", "Decided", "Still open"]
+    order.append("Also worth keeping")
+    titles = page.locator("#pane-work h2:visible")
+    # Where each heading stands in the window, however far it is scrolled.
+    tops = """[...document.querySelectorAll('#pane-work h2')].filter((one) => one.offsetHeight)
+      .map((one) => Math.round(one.getBoundingClientRect().top
+        + document.getElementById('pane-work').scrollTop))"""
+    page.goto(address + "app.html")
+    page.evaluate(
+        "window.fades = 0; document.getElementById('work').addEventListener('animationstart',"
+        " (event) => { if (event.animationName === 'come-in') window.fades += 1; }); 0"
+    )
+    record("Person 1")
+    answer("sum", {"notes": notes})
+    # What comes later has its place from the start, and one thing at a time is being made.
+    expect(titles).to_have_text(order)
+    expect(page.locator("#sketch .busy-word")).to_have_count(1)
+    settled()
+    at, fades = page.evaluate(tops), page.evaluate("window.fades")
+    assert at == sorted(at) and fades, (at, fades)
+    # The top of the page has the prompt too, and says so while it is still being written.
+    button = page.locator("#hand-off")
+    expect(button).to_have_text("Get prompt")
+    button.click()
+    expect(page.locator("#hand")).to_be_hidden()
+    expect(page.locator("#alert")).to_contain_text("still writing your prompt")
+    expect(page.locator("#alert")).to_be_hidden(timeout=4000)
+    answer("prompt", {"prompt": "I want an app that splits bills. " * 20})
+    expect(page.locator(".prompt-full")).to_contain_text("I want an app that splits bills.")
+    settled()
+    assert page.evaluate(tops) == at, (page.evaluate(tops), at)
+    # When it fails, the first version's place stays, with a way to try it again.
+    answer("build", {"problem": "failed"}, 502)
+    expect(page.locator("#sketch")).to_contain_text("could not finish a first version")
+    settled()
+    assert page.evaluate(tops) == at, (page.evaluate(tops), at)
+    page.click("#sketch >> text=Try again")
+    expect(page.locator("#sketch .busy-word")).to_have_count(1)
+    answer("build", {"page": FIRST_VERSION})
+    expect(page.locator(".made-frame")).to_be_visible()
+    settled()
+    assert page.evaluate(tops) == at, (page.evaluate(tops), at)
+    # What was there already was not drawn again, or it would blink under the eyes of a reader.
+    assert page.evaluate("window.fades") == fades, (page.evaluate("window.fades"), fades)
+    # The only project there is needs no row that asks which one this is.
+    expect(page.locator("#session-project")).to_have_count(0)
+
+    # The page shows how the prompt begins, and the rest is one press away. There is no small
+    # window inside the page that scrolls by itself and catches the finger.
+    box = page.locator(".prompt-full")
+    assert box.evaluate("(it) => getComputedStyle(it).overflowY") == "hidden"
+    assert 90 < box.bounding_box()["height"] < 150, box.bounding_box()
+    prompt = page.evaluate("JSON.parse(localStorage['hemi.conversations']).conversations[0].made")
+    for way in ("#hand-off", "#prompt-all", ".prompt-full"):
+        page.click(way)
+        expect(page.locator("#hand-title")).to_have_text("Your prompt")
+        assert page.input_value("#hand-text") == prompt["prompt"], way
+        # It is opened to read, and a phone would put its keyboard over the buttons.
+        expect(page.locator("#hand-text")).not_to_be_focused()
+        # It is written already, and nobody else spoke who could mind.
+        expect(page.locator("#hand-tidy-row")).to_be_hidden()
+        expect(page.locator("#hand-agreed")).to_be_hidden()
+        expect(page.locator("#hand-copy")).to_be_enabled()
+        page.click("#hand >> text=Close")
+    page.click("#work .step .button >> nth=0")
+    expect(page.locator("#hand-title")).to_have_text("Your prompt for this step")
+    page.click("#hand >> text=Close")
+
+    # With a second voice in it, the other person's yes is asked for. People Hemi could remember
+    # come after the results, because few need that and everyone needs those.
+    record("Person 1", "Person 2")
+    heard = "{ detail: [{ speaker: 'Person 2', seconds: 48 }] }"
+    page.evaluate(f"dispatchEvent(new CustomEvent('hemi-voices-heard', {heard}))")
+    answer("sum", {"notes": {**notes, "project": None}})
+    answer("prompt", {"prompt": "Plan the evening."})
+    expect(page.locator(".prompt-full")).to_contain_text("Plan the evening.")
+    without = [one for one in order if one != "First version"]
+    expect(titles).to_have_text([*without, "People Hemi can remember"])
+    page.click("#hand-off")
+    expect(page.locator("#hand-agreed")).to_be_visible()
+    expect(page.locator("#hand-copy")).to_be_disabled()
+    # All of its buttons are in sight on a small phone too, with the browser's own bars around it.
+    if page.viewport_size and page.viewport_size["width"] < 760:
+        page.set_viewport_size({"width": 375, "height": 553})
+    hidden = "(window) => window.scrollHeight - window.clientHeight"
+    assert page.locator("#hand").evaluate(hidden) == 0, page.locator("#hand").evaluate(hidden)
+    page.check("#hand-agreed")
+    big_enough(page, "the prompt's window")
+
+
+def check_used_up(page: Page, address: str) -> None:
+    """A session that Hemi's AI has not read still gives a prompt, and a way to a summary."""
+    notes = {**SUMMARY, "project": None}
+    answers: list[tuple[int, dict[str, Any]]] = [
+        (429, {"problem": "used-up"}),
+        (503, {"problem": "failed"}),
+        (200, {"notes": notes}),
+    ]
+
+    def reply(route: Route) -> None:
+        status, body = answers.pop(0)
+        route.fulfill(status=status, json=body)
+
+    page.route("**/api/sum", reply)
+    page.route("**/api/prompt", lambda it: it.fulfill(json={"prompt": "Plan the evening."}))
+    page.goto(address + "app.html")
+    work, alert = page.locator("#work"), page.locator("#alert")
+    start(page)
+    page.click("#listen-big")
+    page.evaluate("written('it', ['The cafe opens on Friday at nine', []])")
+    # The window says what happened and when it works again, where the summary would be. Nothing
+    # is wrong with the session, so no red box says so.
+    expect(work).to_contain_text("used up for today")
+    expect(work).to_contain_text(re.compile(r"It starts again .*at \d"))
+    expect(work).to_contain_text("Your session is saved.")
+    expect(work).to_be_visible()
+    expect(alert).to_be_hidden()
+    expect(page.locator("#pane-work h2:visible")).to_have_text(["Summary", "Your prompt"])
+    # The prompt needs no AI of Hemi's, so it is ready to go, and it is the one bright button.
+    expect(page.locator(".prompt-full")).to_contain_text("I thought out loud")
+    expect(page.locator("#pane-work .button-main:visible")).to_have_text(["Open in Claude"])
+    big_enough(page, "without a summary")
+    page.click("#hand-off")
+    assert "opens on Friday at nine" in page.input_value("#hand-text")
+    expect(page.locator("#hand-tidy-row")).to_be_hidden()
+    page.click("#hand >> text=Close")
+    # Another try that fails says so in the same place, and one that works brings the summary.
+    expect(page.locator("#sum-up")).to_have_text("Sum up")
+    page.click("#sum-up")
+    expect(work).to_contain_text("did not answer")
+    expect(alert).to_be_hidden()
+    page.click("#sum-up")
+    expect(work).to_contain_text("You want an app that splits bills.")
+    expect(work).not_to_contain_text("did not answer")
+    expect(page.locator(".prompt-full")).to_contain_text("Plan the evening.")
+    page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+
+    # When someone says stop, nothing is sent. Then the summary is one press away and comes
+    # first, and what was heard by plain rules comes last, without empty headings.
+    start(page)
+    page.evaluate("hear('s', 1, 'what if the cafe had a reading corner')")
+    page.evaluate("hear('s', 2, 'Hemi, stop listening.')")
+    page.evaluate("written('s', ['What if the cafe had a reading corner?', []])")
+    expect(alert).to_contain_text("unless you press Sum up")
+    if page.locator("#views").is_visible():
+        page.click("#views >> text=Summary")
+    expect(page.locator("#pane-work .button-main:visible")).to_have_text(["Sum up"])
+    titles = page.locator("#pane-work h2:visible")
+    expect(titles).to_have_text(
+        ["Your prompt", "The idea", "Ideas, and who raised them", "First version"]
+    )
+    page.click("#sketch >> text=Get prompt")
+    expect(page.locator("#hand-title")).to_have_text("Your prompt")
+    assert "a reading corner" in page.input_value("#hand-text")
+    expect(page.locator("#hand-tidy-row")).to_be_visible()
+    page.click("#hand >> text=Close")
+    expect(page.locator("#pane-work")).not_to_contain_text("No idea heard yet")
+
+
+# The real ears of the page, on a device where someone pressed "Don't allow".
+REFUSED = """
+navigator.mediaDevices.getUserMedia = async () => {
+  throw new DOMException("Permission denied", "NotAllowedError");
+};
+if (location.hash === "#restarted") sessionStorage.setItem("hemi-stage", "loading voices");
+"""
+
+
+def check_refused(page: Page, address: str) -> None:
+    """Who did not allow the microphone reads how to, and every button named there exists."""
+    page.goto(address + "app.html")
+    page.click("#listen-big")
+    alert = page.locator("#alert")
+    expect(alert).to_contain_text("Try again and choose Allow")
+    expect(alert).to_contain_text("the icon beside the web address")
+    expect(alert).not_to_contain_text("To report this")
+    expect(page.locator("#app")).to_have_attribute("data-state", "idle")
+    expect(page.locator("#listen-big")).to_be_enabled()
+    expect(page.locator("#listen-big")).to_be_in_viewport(ratio=1)
+    expect(page.locator("#conversations li")).to_have_count(0)
+    # Learning a voice needs the microphone too, and says the same.
+    if page.locator("#open-side").get_attribute("aria-expanded") != "true":
+        page.click("#open-side")
+    page.click("#voices")
+    page.fill("#voices-name", "Noor")
+    page.check("#voices-agreed")
+    page.click("#voices-record")
+    expect(page.locator("#voices-note")).to_contain_text("Try again and choose Allow")
+    # After a restart for lack of memory too, the button has the name that people see on it.
+    page.goto(address + "app.html?again#restarted")
+    expect(alert).to_contain_text("This page restarted")
+    expect(alert).to_contain_text("Press Record to try again")
+
+
+def check_coming_back(page: Page, address: str) -> None:
+    """Who comes back finds their last session, also without knowing where the menu is."""
+    notes = {**SUMMARY, "project": None}
+    page.route("**/api/sum", lambda it: it.fulfill(json={"notes": notes}))
+    page.route("**/api/prompt", lambda it: it.fulfill(json={"prompt": "Plan the evening."}))
+    last, hint = page.locator("#last-session"), page.locator("#alert")
+
+    def session(number: int) -> None:
+        start(page)
+        page.click("#listen-big")
+        page.evaluate(f"written('it{number}', ['We split the bill tonight', []])")
+        expect(page.locator(".prompt-full")).to_contain_text("Plan the evening.")
+        page.wait_for_function("!document.documentElement.classList.contains('morphing')")
+
+    page.goto(address + "app.html")
+    beside = page.locator("#side").is_visible() and page.locator("#side").bounding_box()["x"] >= 0
+    if beside:
+        page.click("#open-side")
+    # A first visit shows the face and the circle, and nothing else.
+    expect(page.locator("#listen-big")).to_be_visible()
+    expect(last).to_be_hidden()
+    # After the first session, one line says that it is saved and where, and goes away again.
+    session(1)
+    expect(hint).to_contain_text("Saved in this browser")
+    expect(hint).to_contain_text("menu at the top left")
+    expect(hint).to_be_hidden(timeout=12000)
+    page.reload()
+    session(2)
+    page.wait_for_timeout(300)
+    expect(hint).to_be_hidden()
+
+    page.reload()
+    # Beside an open list the line would only repeat it. Without one it stands between the face
+    # and the circle, large enough for a thumb, and leads back to the newest session.
+    if beside:
+        expect(page.locator("#conversations li")).to_have_count(2)
+        expect(last).to_be_hidden()
+        page.click("#open-side")
+    expect(last).to_have_text("Last session: Bill splitting app")
+    usual = page.viewport_size
+    assert usual
+    small: ViewportSize = {"width": 375, "height": 553}
+    for size in (usual,) if beside else (usual, small):
+        page.set_viewport_size(size)
+        page.wait_for_timeout(500)
+        line = last.bounding_box()
+        face = page.locator("#welcome .face").bounding_box()
+        orb = page.locator("#orb").bounding_box()
+        assert line and face and orb and line["height"] >= 44, (line, face, orb)
+        assert face["y"] + face["height"] + 8 < line["y"], (face, line)
+        assert line["y"] + line["height"] + 8 < orb["y"], (line, orb)
+        assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
+        big_enough(page, "the way back")
+    page.set_viewport_size(usual)
+    page.click("#last-session")
+    expect(page.locator("#title")).to_have_text("Bill splitting app")
+    expect(page.locator(".prompt-full")).to_contain_text("Plan the evening.")
+    expect(last).to_be_hidden()
+    # While someone types or takes the tutorial, it stays out of the way.
+    page.reload()
+    if beside:
+        page.click("#open-side")
+    expect(last).to_be_visible()
+    page.click("#chat-big")
+    expect(last).to_be_hidden()
+    page.press("#ask", "Escape")
+    expect(last).to_be_visible()
+    if page.locator("#open-side").get_attribute("aria-expanded") != "true":
+        page.click("#open-side")
+    in_settings(page, "#show-tour")
+    expect(page.locator("#tour")).to_be_visible()
+    expect(last).to_be_hidden()
+    # Where the words go is one press away from the line that says an AI reads them.
+    page.click("#tour >> text=Skip")
+    page.click("#cloud-line")
+    expect(page.locator("#privacy")).to_be_visible()
+
+
 def check_projects(page: Page, address: str) -> None:
     """A talk goes on with an earlier project. Hemi asks when it is not sure which one."""
     asked: list[tuple[str, dict[str, Any]]] = []
@@ -1361,7 +1695,9 @@ def check_projects(page: Page, address: str) -> None:
     page.goto(address + "app.html")
     talk("one", "I want an oak shelf for the phones by the door")
     row = page.locator("#session-project")
-    expect(row.locator("select option:checked")).to_have_text("Phone shelf")
+    # With one project there is nothing to choose yet, so nothing stands between the summary and
+    # what to do with it.
+    expect(row).to_have_count(0)
     assert "projects" not in asked[0][1] and "background" not in asked[1][1], asked
     # The next talk is compared with it, and what is known goes along with the prompt.
     page.reload()
@@ -1620,31 +1956,6 @@ def check_recording(page: Page, address: str, shots: Path | None) -> None:
     assert page.evaluate("window.discarded") == ["three"]
 
 
-# How far a finger can be off the middle of each button in sight and still press it. What is smaller
-# than a centimetre or so (43 pixels, 44 less a rounding) is named.
-TOO_SMALL = """() => {
-  const top = document.querySelector("dialog[open]") ?? document.body;
-  const small = [];
-  for (const one of top.querySelectorAll("button, a, select, label.check")) {
-    const box = one.getBoundingClientRect();
-    const x = box.left + box.width / 2, y = box.top + box.height / 2;
-    const mine = (left, height) => {
-      const there = document.elementFromPoint(left, height);
-      return Boolean(there) && (there === one || one.contains(there));
-    };
-    if (box.width < 2 || y > innerHeight - 22 || y < 0 || !mine(x, y)) continue;
-    const reach = (across, down) => {
-      let far = 0;
-      while (far < 60 && mine(x + across * (far + 1), y + down * (far + 1))) far += 1;
-      return far;
-    };
-    const wide = reach(-1, 0) + reach(1, 0) + 1, high = reach(0, -1) + reach(0, 1) + 1;
-    if (wide < 43 || high < 43) small.push(`${one.id || one.textContent.trim()} ${wide}x${high}`);
-  }
-  return small;
-}"""
-
-
 def check_feel(page: Page, address: str) -> None:
     """How the app answers a finger: big enough targets, a drawer that follows, a sign it worked."""
     touch = page.context.new_cdp_session(page)
@@ -1653,17 +1964,16 @@ def check_feel(page: Page, address: str) -> None:
         points = [{"x": at[0], "y": at[1]}] if at else []
         touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
 
-    def big_enough(where: str) -> None:
-        page.wait_for_timeout(700)
-        small = page.evaluate(TOO_SMALL)
-        assert not small, (where, small)
-
     page.goto(address + "index.html")
-    big_enough("Home")
+    told = page.get_attribute("meta[name=description]", "content")
+    big_enough(page, "Home")
     page.goto(address + "app.html")
-    big_enough("the start")
+    # A link to the app says the same about Hemi as a link to Home.
+    for about in ("meta[name=description]", "meta[property='og:description']"):
+        assert page.get_attribute(about, "content") == told, about
+    big_enough(page, "the start")
     page.click("#open-side")
-    big_enough("the sidebar")
+    big_enough(page, "the sidebar")
     # Pulled past its edge the drawer gives a little and springs back. Pushed away, it closes.
     side = page.locator("#side")
     left = lambda: side.bounding_box()["x"]  # noqa: E731
@@ -1687,7 +1997,7 @@ def check_feel(page: Page, address: str) -> None:
         page.goto(address + "app.html#example")
 
     example()
-    big_enough("the result")
+    big_enough(page, "the result")
     ways = page.locator("#sketch [data-ai]")
     expect(ways).to_have_text(["Open in Claude", "Open in ChatGPT"])
     # Copying says so on the button itself, soon enough to feel like an answer, and then stops.
@@ -1774,6 +2084,24 @@ def main() -> None:
             for part in (check_chat_meanwhile, check_typing):
                 context = browser.new_context(viewport={"width": size[0], "height": size[1]})
                 context.add_init_script(SEEN + STAND_IN)
+                page = context.new_page()
+                page.set_default_timeout(5000)
+                part(page, address)
+                context.close()
+            print(f"{name}: all checks passed")
+        for name, part, ears in (
+            ("the results", check_results, STAND_IN + RECORDS),
+            ("without Hemi's AI", check_used_up, STAND_IN + RECORDS),
+            ("coming back", check_coming_back, STAND_IN + RECORDS),
+            ("a refused microphone", check_refused, REFUSED),
+        ):
+            for width, height in ((1280, 800), (393, 760)):
+                context = browser.new_context(
+                    viewport={"width": width, "height": height},
+                    has_touch=width < 400,
+                    is_mobile=width < 400,
+                )
+                context.add_init_script(SEEN + ears)
                 page = context.new_page()
                 page.set_default_timeout(5000)
                 part(page, address)
@@ -1913,25 +2241,25 @@ def check_phone(page: Page, address: str, shots: Path | None) -> None:
     expect(page.locator("#stream")).to_be_visible()
     page.click("#views >> text=Summary")
     expect(page.locator("#stream")).to_be_hidden()
-    expect(page.locator("#work .work-about")).to_contain_text("an app that picks whose turn")
-    expect(page.locator("#work .idea.is-agreed")).to_contain_text("Raised by Ana, backed by Ben")
-    expect(page.locator("#work .idea.is-open")).to_contain_text("send a reminder")
-    expect(page.locator("#work")).to_contain_text("who pays for the snacks?")
-    expect(page.locator("#work")).to_contain_text("no AI model")
+    expect(page.locator("#rest .work-about")).to_contain_text("an app that picks whose turn")
+    expect(page.locator("#rest .idea.is-agreed")).to_contain_text("Raised by Ana, backed by Ben")
+    expect(page.locator("#rest .idea.is-open")).to_contain_text("send a reminder")
+    expect(page.locator("#rest")).to_contain_text("who pays for the snacks?")
+    expect(page.locator("#rest")).to_contain_text("no AI model")
     expect(page.locator(".sketch-about")).to_contain_text("picks whose turn")
     expect(page.locator(".sketch-rows li")).to_have_count(1)
     expect(page.locator(".sketch-rows li.is-waiting")).to_have_count(1)
     # The session also shows the start of its prompt, and says nothing is sent.
     expect(page.locator(".prompt-peek")).to_contain_text("You are helping a group")
     expect(page.locator("#sketch")).to_contain_text("Nothing is sent")
-    expect(page.locator("#sketch .button")).to_have_text("Hand off to Claude")
+    expect(page.locator("#sketch .button")).to_have_text("Get prompt")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.evaluate("document.documentElement.scrollHeight <= innerHeight")
     page.wait_for_function("!document.documentElement.classList.contains('morphing')")
     if shots:
         page.screenshot(path=str(shots / "1c-two-windows.png"))
-    # An idea leads back to its line, and Hand off carries the notes.
-    page.click("#work .idea.is-agreed .idea-text")
+    # An idea leads back to its line, and the prompt carries the notes.
+    page.click("#rest .idea.is-agreed .idea-text")
     expect(page.locator(".turn.is-found")).to_be_in_viewport()
     page.click("#hand-off")
     assert "Ideas someone backed:" in page.input_value("#hand-text")
