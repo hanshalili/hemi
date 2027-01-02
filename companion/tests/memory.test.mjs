@@ -158,6 +158,16 @@ test("the idea of a chat, and what is only for today, is kept only when the pers
   }
 });
 
+test("a question about something is no interest in it, unless the person says so", () => {
+  const told = (fact, said) => decide(filled(), fact, typed(said));
+  for (const [fact, said] of [
+    ["Interested in sourdough", "How do sourdough starters work?"], ["Is interested in sourdough starters", "How do sourdough starters work?"],
+    ["Curious about tides", "Why are there tides?"], ["Interessiert sich für Sauerteig", "Wie geht Sauerteig?"], ["Le interesa el ajedrez", "¿Cómo se juega al ajedrez?"],
+    ["S'intéresse aux marées", "Pourquoi y a-t-il des marées ?"],
+  ]) assert.equal(told(fact, said), "no", fact);
+  for (const [fact, said] of [["Interested in pottery", "I'm really interested in pottery"], ["Interessiert sich für Schach", "Ich interessiere mich für Schach"]]) assert.equal(told(fact, said), "keep", fact);
+});
+
 test("switched off, Hemi learns nothing, sends nothing, and keeps what it knew until it is deleted", () => {
   const storage = browser();
   const memory = new Memory(storage);

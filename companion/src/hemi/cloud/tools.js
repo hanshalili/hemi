@@ -89,7 +89,7 @@ export function readTools(body) {
 export const sizeOf = ({ facts, found }) => [...(facts ?? []), ...(found ?? []).flatMap(({ lines }) => lines.map(({ text }) => text))].reduce((sum, text) => sum + text.length, 0);
 
 const CANNOT = "You cannot look things up, open links, send, book, remind or remember other chats: say so plainly if they ask for it.";
-const CANNOT_ALONE = (online) => `You cannot ${online ? "" : "search the web, "}open links or send anything yourself: say so plainly if they ask for that.`;
+const CANNOT_ALONE = (online) => `${online ? "You can look things up on the web, once they press a button for it. You cannot" : "You cannot search the web,"} open links or send anything yourself: say so plainly if they ask for that.`;
 export const cannot = ({ now, online }) => (now ? CANNOT_ALONE(online) : CANNOT);
 export const writes = ({ now }) => (now ? " Short emails and texts that they want to send, you do write." : "");
 
@@ -101,7 +101,7 @@ const KINDS = (others, facts, online) => `
 Begin every answer with <for>, the one word for what their last message asks for:
 - event, reminder or message: they want something in their calendar, to be reminded, or an email or a text to send. You do this yourself, at once, in its tag, also when something small is missing. In <say> write only "Here it is.", in their language: no advice, no question, and never that you added, set or sent it, because only they can, with the button that the page shows. Write a message as them, whole, with [name] or [time] where you lack something. Only when you cannot tell the day, ask for it.${others ? `
 - earlier: they ask about another chat or recording with you. Write only <search words="roof Tom"/>, or, when they name a time, <search words="roof Tom" when="last month"/>, with that time in English, such as yesterday, Monday, this week, 2 weeks ago, December or 2026-12-20. What is found then comes back to you.` : ""}${online ? `
-- web: they ask you to look something up online, or a good answer needs what you cannot know: what is new or changes (news, prices, fees, rules, weather), something local, or what exists already, such as competitors. Write <web words="the words to search for"/>, with the place when it matters and nothing private, and in <say> one short sentence: what you do know, and that you can look it up once they press Search. Never say that you searched already, or that you cannot. Weather and rules depend on the place: take it from what you know about them or from this chat, and when it is in neither, leave out the tag and only ask for it.` : ""}
+- web: they ask you to look something up online, or a good answer needs what you cannot know: anything from the last two years, what changes (news, results, who holds an office, prices, fees, rules, weather), something local, or what exists already, such as competitors. Write <web words="the words to search for"/>, with the place when it matters and nothing private, and in <say> one short sentence: what you do know, and that you can look it up once they press Search. Never say that you searched already, or that you cannot. Weather and rules depend on the place: take it from what you know about them or from this chat, and when it is in neither, leave out the tag and only ask for it.` : ""}
 - talk: everything else. Then answer as said above. Only when they ask what you can do, name all of this${facts ? ", and that you remember what they tell you about themselves" : ""}.`;
 const LOOKED = `
 
@@ -324,6 +324,13 @@ function searchFrom(raw, now, lines) {
   return flat(words.replace(worked, (day) => (madeUpNumber(day, lines) ? "" : day)), LONGEST_SEARCH);
 }
 
+// The weather is somewhere. English words for it that say only when get a question back. In another
+// language the AI has to think of that itself.
+const WEATHER = /\b(?:weather|forecast|temperature|rain|snow|sunrise|sunset)\b/i;
+const WHEN = /\b(?:weather|forecast|temperature|rain|snow|sunrise|sunset|hourly|daily|current|local|time|now|today|tonight|tomorrow|this|next|weeks?|weekend|days?|morning|afternoon|evening|night|for|the|in|on|of|at|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december|\d+(?:st|nd|rd|th)?)\b/gi;
+const nowhere = (words) => WEATHER.test(words) && !/[\p{L}\d]/u.test(words.replace(WHEN, ""));
+const WHERE = "For which town or city?";
+
 const READY = "Here it is.";
 const CAN_LOOK = "I can look that up.";
 const OVER = "That day or time is already over. Which one do you mean?";
@@ -373,7 +380,11 @@ export function actionsFrom(text, asked, say, changed, known) {
   const numbers = (tag, most) => [...new Set(inside(text, tag).flatMap(({ inner }) => inner.match(/\d+/g) ?? []).map(Number))].filter((at) => at >= 1 && at <= most).map((at) => at - 1);
   const forget = numbers("forget", facts?.length ?? 0);
   const sources = numbers("sources", found?.length ?? 0).slice(0, 3);
-  const look = online && !found ? searchFrom(alone(text, "web")[0]?.words ?? "", now, known) : "";
+  let look = online && !found ? searchFrom(alone(text, "web")[0]?.words ?? "", now, known) : "";
+  if (nowhere(look)) {
+    look = "";
+    if (!say.includes("?")) say = WHERE;
+  }
   // It can only offer to look, because the person has to press for it.
   if (look) say = say.replace(/\bI(?:['’]ll| will) (?=look|search|check|find|see)/g, "I can ");
 

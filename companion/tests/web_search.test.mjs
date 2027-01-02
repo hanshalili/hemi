@@ -191,6 +191,7 @@ test("with no search left today the words come with that, so that the page can s
 test("only a page that can ask for the press is offered a search, and says what Hemi can do there", async () => {
   const told = (body) => ask(readAsk({ now: NOW, facts: [], message: "Hi", ...body }))[0].content;
   assert.match(told({ web: true }), /<web words=/);
+  assert.match(told({ web: true }), /You can look things up on the web/);
   assert.doesNotMatch(told({ web: true }), /cannot search the web/);
   assert.match(told({}), /cannot search the web/);
   for (const body of [{}, { web: "yes" }, { web: 1 }, { now: undefined, web: true }, { web: true, found: [] }]) assert.doesNotMatch(told(body), /<web/, JSON.stringify(body));
@@ -225,6 +226,17 @@ test("a day that the AI worked out itself is left out of the words, because it g
 test("when the AI lacks the place it asks for it, and there is nothing to press yet", async () => {
   const { got, charges } = await offer({ text: '<for>web</for><say>Where do you live?</say><web words="minimum wage in [location]"/>' });
   assert.deepEqual([got.say, "web" in got, charges], ["Where do you live?", false, []]);
+});
+
+test("the weather is somewhere: when the words name no place, Hemi asks for it", async () => {
+  const say = "I can look it up once you press Search.";
+  for (const words of ["weather tomorrow", "10 day weather forecast", "Weather forecast this weekend January 2027", "weather Saturday", "rain today", "sunset time today"]) {
+    const { got, charges } = await offer({ text: `<for>web</for><web words="${words}"/><say>${say}</say>` }, { message: "Will it rain?" });
+    assert.deepEqual([got.say, "web" in got, charges], ["For which town or city?", false, []], words);
+  }
+  // A question that it asked itself stays as it is.
+  assert.equal((await offer({ text: '<for>web</for><web words="weather tomorrow"/><say>Sure. Are you in Davis?</say>' })).got.say, "Sure. Are you in Davis?");
+  for (const words of ["weather Davis tomorrow", "Wetter Graz morgen", "weather stations for home use", "best weather app"]) assert.equal(await wordsFor(words, "Look it up"), words);
 });
 
 test("a search is offered and never promised, also when the AI runs its first two tags together", async () => {

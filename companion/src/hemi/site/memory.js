@@ -41,6 +41,8 @@ const WISH = [
   /^(?:wants? to (?!be called)|(?:would like|hopes?|plans?|intends?|is trying) to\b|is (?:planning|thinking (?:of|about))\b|feels?\b)/i,
   /^[Mm]öchte\b(?!.*\bgenannt\b).*\s\p{Ll}+n$/u, /^(?:quiere|quisiera|quer|veut|voudrait|vuole|vorrebbe) (?!(?:ser|être|essere)\b)\p{L}+re?(?!\p{L})/iu,
 ];
+// "Interested in sourdough" is what an AI makes of a question about it.
+const INTEREST = /(?<!\p{L})(?:interest|int[eé]ress|interes|curious|curio[sz]|neugierig)/iu;
 const FOR_NOW = /\b(?:today|tonight|tomorrow|right now|at the moment|this (?:morning|afternoon|evening|week|weekend)|heute|hoy|oggi|hoje|aujourd['’]hui)\b/i;
 
 const LONG = 600; // characters. What is longer was most likely pasted.
@@ -162,6 +164,7 @@ export function decide(memory, text, { origin, words }) {
   if (origin !== "owner_request") return isIn(fact, words.join(" ")) && !PRIVATE.test(fact) ? "ask" : "no";
   const asked = ASKED.test(words.at(-1) ?? "");
   if (!asked && [FOR_NOW, ...WISH].some((sign) => sign.test(fact))) return "no";
+  if (INTEREST.test(fact) && !INTEREST.test(words.join(" "))) return "no";
   if (isIn(fact, words.filter((one) => one.length <= LONG).join(" "))) return PRIVATE.test(fact) && !asked ? "ask" : "keep";
   return asked || isIn(fact, words.join(" ")) ? "ask" : "no";
 }
