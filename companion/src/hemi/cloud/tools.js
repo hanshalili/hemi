@@ -62,7 +62,7 @@ export const cannot = ({ now }) => (now ? CANNOT_ALONE : CANNOT);
 // What the AI is told. Every word of it is paid for with every question, so it is short.
 const MAKE = `
 
-They can also ask you for an event in their calendar, a reminder or a message to send. Then make just that, at once, in its tag, and write nothing in <say> but "Here it is.", in their language: no thought of your own, no question, and never that you added, set or sent it, because only they can, with the button that the page shows. Ask for the day only when you cannot tell it. Write a message as them, add no fact they did not give, and put [name] where a name is missing.`;
+When their last message asks for an event in their calendar, a reminder, or an email or a text to send, your whole answer is <say>Here it is.</say>, in their language, and its tag: no thought of your own, no question, and never that you added, set or sent it, because only they can, with the button that the page shows. Write a message as them, add no fact they did not give, and put [name] or [time] where something is missing. Only when you cannot tell the day, ask for it instead.`;
 const LOOK = `
 When they ask about something from another chat or recording with you, write only <search>words to look for | YYYY-MM-DD | YYYY-MM-DD</search>, with the first and the last day only when they name a time. What is found then comes back to you.`;
 const LOOKED = `
@@ -81,8 +81,8 @@ const MEMORY_OFF = `
 Memory is switched off, so you will know nothing of this chat in another one. When they ask you to remember something, say that they can switch it on under Memory in the menu.`;
 
 const SHAPE_MAKE = `
-<event>what | Ddd YYYY-MM-DD | 15:00 | 45 minutes, only when they said how long</event>
-<reminder>what | Ddd YYYY-MM-DD | 18:00 | daily, weekdays, weekly, monthly or yearly, only when it comes back</reminder>
+<event>what | Ddd YYYY-MM-DD | 15:00 only if they said a time | 45 minutes only if they said how long | the last day only if it takes several</event>
+<reminder>what | Ddd YYYY-MM-DD | 18:00</reminder>, and for what comes back | daily, weekdays, weekly, monthly or yearly at the end of either
 <draft>email or text | who it is for | subject
 the whole message</draft>`;
 const SHAPE_REMEMBER = `
@@ -94,7 +94,7 @@ const SHAPE_FORGET = `
 export function toolsFor({ now, facts, others, found }) {
   if (!now) return "";
   // Written as the AI is to write them, or it pairs a weekday with the number beside it.
-  const days = Array.from({ length: 14 }, (_, at) => later(now.day, at + 1)).map((day) => `${weekday(day).slice(0, 3)} ${day.endsWith("-01-01") ? day : day.slice(5)}`);
+  const days = Array.from({ length: 7 }, (_, at) => later(now.day, at + 1)).map((day) => `${weekday(day).slice(0, 3)} ${day.endsWith("-01-01") ? day : day.slice(5)}`);
   const memory = facts ? `${facts.length ? KNOWN : ""}${REMEMBER}${facts.length ? FORGET : ""}` : MEMORY_OFF;
   const look = found ? (found.length ? LOOKED : NOT_FOUND) : others ? LOOK : "";
   return `${MAKE}${look}${memory}\nIt is now ${weekday(now.day)} ${inWords(now.day)}, ${now.time}. The days after it: ${days.join(", ")}.`;
@@ -112,9 +112,9 @@ export const TAGS = "event|reminder|draft|remember|forget|search|sources";
 const inside = (text, tag) => [...text.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "gi"))].map(([, inner]) => inner.trim());
 const plain = (text) => text.replace(/<[^<>]{0,40}>/g, " ").replace(/\*\*|__|^#+ /gm, "").replace(/[^\S\n]+/g, " ").trim();
 
-// "Mon 2027-01-05" is a Tuesday. In the two weeks that the AI was given the days of, it gets the
-// weekday right more often than the number, so the nearest such day is meant, unless the person
-// said that number themselves. The hour does not count as having said it.
+// "Mon 2027-01-05" is a Tuesday. For the next two weeks the AI gets the weekday right more often than
+// the number, so the nearest such day is meant, unless the person said that number themselves. The
+// hour does not count as having said it.
 function onThat({ named, day, time }, now, lines) {
   const is = (one) => weekday(one).slice(0, 3).toLowerCase() === named;
   if (!named || is(day) || day > later(now.day, 14)) return day;
@@ -129,14 +129,18 @@ function onThat({ named, day, time }, now, lines) {
 function eventFrom(inner, kind, now, lines) {
   const card = { kind, title: "", day: "", time: "", minutes: 0, repeat: "" };
   let named = "";
+  let last = ""; // of an event that takes several days
+  let days = 0;
   const ready = plain(inner).replace(/(\d{4}-\d{2}-\d{2})[T ]+(?=\d{1,2}:\d{2})/g, "$1|").replace(/(\d{1,2}:\d{2}) ?[-–] ?(\d{1,2}:\d{2})/g, "$1|until $2");
   for (const part of ready.split("|").map((one) => one.trim())) {
     const low = part.toLowerCase();
-    const [, count, unit] = /^(\d{1,4})\s*(h|hours?|m|min|minutes?)?\.?$/.exec(low) ?? [];
+    const [, count, unit] = /^(\d{1,4})\s*(h|hours?|m|min|minutes?|days?)?\.?$/.exec(low) ?? [];
     const until = /^until (\d{1,2}):(\d{2})$/.exec(low);
     const [, name, day] = /^(?:(sun|mon|tue|wed|thu|fri|sat)[a-z]*[.,]?\s+)?(\d{4}-\d{2}-\d{2})$/.exec(low) ?? [];
-    if (day && !card.day) [named, card.day] = [name, dayOf(day)];
+    if (day && card.day) last ||= dayOf(day);
+    else if (day) [named, card.day] = [name, dayOf(day)];
     else if (timeOf(low)) card.time ||= timeOf(low);
+    else if (count && unit?.startsWith("d")) days ||= Number(count);
     else if (count) card.minutes ||= Number(count) * (unit?.startsWith("h") ? 60 : 1);
     else if (until && card.time) card.minutes ||= Math.max(0, Number(until[1]) * 60 + Number(until[2]) - Number(card.time.slice(0, 2)) * 60 - Number(card.time.slice(3)));
     else if (REPEATS.includes(low)) card.repeat = low;
@@ -144,6 +148,8 @@ function eventFrom(inner, kind, now, lines) {
   }
   if (!card.title || !card.day || card.day > later(now.day, 5 * 366)) return {};
   card.day = onThat({ ...card, named }, now, lines);
+  if (days > 1) last ||= later(card.day, days - 1);
+  if (kind === "event" && last > card.day && last <= later(card.day, 366)) Object.assign(card, { until: last, time: "", minutes: 0 });
   if (kind === "reminder") Object.assign(card, { time: card.time || "09:00", minutes: 15 });
   else card.minutes = card.time ? Math.min(Math.max(card.minutes || 60, 5), 1440) : 0;
   const over = card.day < now.day || (kind === "reminder" && card.day === now.day && card.time <= now.time && !card.repeat);
