@@ -265,6 +265,9 @@ const NOTHING_DONE = "I have not sent or added anything: I can only make it read
 const CLAIM = /\bI(?:['’]ve| have)?(?: just| now)? (?:added|put|scheduled|booked|created|set|sent|emailed|texted|invited)\b|\bI(?:['’]ll| will) (?:remind|email|text|send|add|put|schedule)\b|\b(?:is|are|has been|have been) (?:now |all )?(?:added|scheduled|booked|set|sent)\b/i;
 const FALSE = /\bI(?:['’]ve| have)?(?: just| now)? (?:sent|emailed|texted|scheduled|booked)\b|\bI(?:['’]ve| have)\b[^.!?]*\b(?:calendar|reminder)\b|\bI(?:['’]ll| will) remind you\b/i;
 
+// An AI writes "the user's sister" about someone who will read it themselves.
+const aboutThem = (fact) => fact.replace(/^the user['’]s /i, "Their ").replace(/\bthe user['’]s\b/gi, "their").replace(/^the user (\p{L})/iu, (_, first) => first.toUpperCase());
+
 // What the answer makes, as far as it holds: { cards, remember, forget, search, sources }, with only
 // what there is, and the words to say with it. `known` are all lines that a number can come from.
 export function actionsFrom(text, asked, say, changed, known) {
@@ -295,7 +298,7 @@ export function actionsFrom(text, asked, say, changed, known) {
   const brokeOff = /<message\b(?![\s\S]*<\/message>)/i.test(text);
 
   const own = [...typed, ...(facts ?? [])].map((one) => ({ text: one }));
-  const remember = facts ? inside(text, "remember").flatMap(({ inner }) => inner.split("\n")).map((one) => flat(one.replace(/^\s*[-•]\s*/, ""), LONGEST_FACT).replace(/\.$/, "")).filter((one) => one && !madeUpNumber(one, own)).slice(0, 3) : [];
+  const remember = facts ? inside(text, "remember").flatMap(({ inner }) => inner.split("\n")).map((one) => aboutThem(flat(one.replace(/^\s*[-•]\s*/, ""), LONGEST_FACT).replace(/\.$/, ""))).filter((one) => one && !madeUpNumber(one, own)).slice(0, 3) : [];
   const numbers = (tag, most) => [...new Set(inside(text, tag).flatMap(({ inner }) => inner.match(/\d+/g) ?? []).map(Number))].filter((at) => at >= 1 && at <= most).map((at) => at - 1);
   const forget = numbers("forget", facts?.length ?? 0);
   const sources = numbers("sources", found?.length ?? 0).slice(0, 3);

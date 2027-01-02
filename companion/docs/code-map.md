@@ -107,6 +107,13 @@ Plain HTML, CSS and JavaScript. There is no build step: what is in the folder is
 | `choices.js` | What Settings offers as the AI to hand off to, with the link that opens it with the prompt in its box, and the menus for model, effort and mode, hidden until a model is connected. |
 | `example.js` | The invented talk behind "Try an example", with its finished summary, next steps and prompt. |
 | `chat.js` | The written chat: what goes along with a question, which parts of a long session are close to it, and changing the summary, steps or prompt with a way back. |
+| `memory.js` | What Hemi remembers about the person who uses it, kept in this browser. Decides which fact is kept, which is asked about first, and which is never kept. |
+| `memory-page.js` | The Memory window, and the lines under an answer that say what was remembered or forgotten. |
+| `tools.js` | What Hemi can do for the person, and the rule on whether it may. An event or a message as data, the calendar file, and the links that open a calendar or a mail program. |
+| `cards.js` | Draws an event, a reminder or a message as a card that can be changed and then opened in the person's own app. |
+| `look-back.js` | Searches the person's earlier sessions, on the device, for what a question is about. |
+| `match.js` | Finds which of many short texts fit a question best, by the words they share. |
+| `draw.js` | The small pieces the other files draw the page with: a button, a symbol, an element. |
 | `feel.js` | How the app answers a press or a finger: a button that swells when a copy worked, windows that grow from where they were opened, and the phone sidebar a finger can push away. |
 | `action.js` | The link an iPhone's Action button opens, and the check that it was made in this browser. |
 | `chime.js` | The soft sounds when a mode turns on or off, made from plain tones. |
@@ -134,6 +141,8 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | `worker.js` | The front door: sends each `/api/` address to its file and gives it the day's budget. |
 | `budget.js` | The hard stop. Counts the AI work done today and refuses more once the free daily amount is used. |
 | `chat.js` | `/api/chat`: one answer from Hemi, about a new idea or about a session. Checks what the answer may change. |
+| `tools.js` | The part of a chat answer that is an event, a reminder, a message, a search or something to remember: what the AI is told about it, and the checks on what it proposes. |
+| `about.js` | `/api/about`: looks for what someone tells about themselves in a recording of one voice. The page asks them before it keeps any of it. |
 | `visitors.js` | Lets only Hemi's own pages ask, and counts a visitor without remembering their address. |
 | `words.js` | `/api/words`: turns a stretch of speech into words with Whisper. Not used when someone switched on "Keep sound on this device". |
 | `think.js` | `/api/think`: where Hemi's thinking models will answer. Not connected yet. |
@@ -168,6 +177,10 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
 | `link.test.mjs`, `test_link.py` | The link that opens Claude with the prompt already in its box. The Python file runs the JavaScript one. |
 | `chat.test.mjs`, `test_chat.py` | The written chat: its share of the day, what an answer may change, putting a change back, and what is sent and saved. |
+| `tools.test.mjs`, `test_tools.py` | What the AI is told about events, messages and memory, and what of its answer gets through to the page. |
+| `cards.test.mjs`, `test_cards.py` | The calendar file, the links and how a day is said. The Python file also checks that `tools.js` and `actions.py` have the same rule on what Hemi may do. |
+| `memory.test.mjs`, `test_memory.py` | What Hemi remembers about the person, what it asks first and what it never keeps, and that nobody in a recording can change it. |
+| `look_back.test.mjs`, `test_look_back.py` | That a search finds the right earlier session, and leaves out those no AI has read. |
 | `sum.test.mjs`, `test_sum.py` | Summing up: the route with a pretend model, the prompts made from a summary, and that a saved session keeps its summary. The Python file runs the JavaScript one. |
 | `action.test.mjs`, `test_action.py` | That only a link made in this browser starts Hemi without a tap. The Python file runs the JavaScript one. |
 | `projects.test.mjs`, `test_projects.py` | What Hemi remembers about a project, how it is forgotten, and that Hemi is only sure of a project when the words say so. The Python file runs the JavaScript one. |
@@ -183,7 +196,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `evals/compare/` | Scores Hemi and another tool on the same recording against a short answer key, words and names apart (`score.py`). |
 | `evals/speakers/` | How often Hemi names the right person. Its own [README](../evals/speakers/README.md) has the results and what did not work. |
 | `evals/builds/` | Whether Hemi follows a group's ideas (`reading.py`, costs money to run) and whether a built app is truly sealed (`sandbox.py`). `conversations/` holds four invented group talks. |
-| `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
+| `evals/site/` | The website in a real Chrome: what a visitor can do (`page.py`), memory, calendar events and messages (`memory_and_tools.py`), how fast pages switch (`speed.py`), voice samples (`voices.py`), a recording written down after Stop, with a reload, a lost connection or the free day used up (`cloud.py`). |
 | `evals/summaries/` | Invented talks of every kind (`talks.json`) and ones that go on with an earlier project (`projects.json`), what a good summary and prompt of each must hold (`checks.mjs`), and `run.mjs`, which prints what to ask a model and scores its answers. |
 | `evals/triage/` | Example conversations for ranking what matters (`cases.jsonl`). |
 

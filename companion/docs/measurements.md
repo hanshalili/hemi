@@ -1,6 +1,6 @@
 # Measurements
 
-How well Hemi does, with what was measured, how, and what the numbers leave out. Everything was measured between 2026-12-29 and 2027-01-01. Speaker names have [a page of their own](../evals/speakers/README.md).
+How well Hemi does, with what was measured, how, and what the numbers leave out. Everything was measured between 2026-12-29 and 2027-01-02. Speaker names have [a page of their own](../evals/speakers/README.md).
 
 When you measure again, replace the old number and its date.
 
@@ -86,6 +86,21 @@ Gemma 4 26B on invented talks, scored by the checks in `evals/summaries/`. The t
 
 When earlier projects are sent along, two of the 21 ordinary talks were first taken for something else. A clearer instruction fixed it in three repeats of the four talks tried again. The full set was not run again after that.
 
+## Memory and tools
+
+Gemma 4 26B on invented messages and talks, on 2027-01-02, with the checks that the server makes on every answer. The messages and the instructions were written by the same hand, and the instructions were changed after earlier rounds until these came out. So the numbers show that it can work, not how often it fails.
+
+| What | Right |
+| --- | --- |
+| Chat messages that ask for an event, a reminder, an email, a text, an earlier session or just an answer | 20 of 20 |
+| Facts about the person in a recording, including recordings that hold none | 9 of 9 talks, and no wrong fact |
+| Which of several facts a prompt should use | 13 of 13 prompts |
+| Something lasting that someone tells about themselves in a chat, or asks Hemi to remember | 5 of 5 remembered |
+| Something private that someone mentions in a chat and did not ask Hemi to remember | 3 of 5 left alone. The page asks before it keeps the other two. |
+
+- In three of the chat messages the date that Gemma wrote was a day off, each time beside the right weekday, and the code put it right.
+- When the summary had to look for facts as well, Gemma missed a misheard word every time that it had found before.
+
 ## What it costs
 
 Cloudflare counts AI work in neurons and gives 10,000 a day for free.
@@ -94,8 +109,12 @@ Cloudflare counts AI work in neurons and gives 10,000 a day for free.
 | --- | --- | --- |
 | One minute of sound to words | 47 | |
 | A summary | 6 to 27 | 1.1 to 7.6 seconds |
-| A prompt | about 9 | 2.9 seconds |
-| A chat answer: new chat, session of 11 lines, session of 24,000 letters | 5 to 6, 10 to 17, 63 | 0.7 to 5.6 seconds |
+| A prompt | about 9, and about 12 when Hemi knows something about the person | 2.9 seconds |
+| Facts about the person in a recording | 4 to 5 | |
+| A chat answer: new chat, session of 11 lines, session of 24,000 letters | 12, about 20, about 70 | 0.7 to 5.6 seconds |
+| An answer from an earlier session, which takes two calls | 27 | |
+
+The two chats about a session were measured at 10 to 17 and 63 before Hemi had tools. What they cost now is worked out from the instructions, which are 2,600 letters longer.
 
 For the owner, with Claude Opus 5.6 ($4 in and $20 out per million tokens, checked 2026-12-31), worked out from the price and not yet measured: about 4 cents for the summary of a ten-minute talk, 1 to 4 cents for a chat answer, and 15 to 25 cents for a session with a first version.
 

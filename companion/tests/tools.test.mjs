@@ -171,6 +171,14 @@ test("the AI sees what Hemi knows as numbered facts, and can propose to keep or 
   assert.deepEqual(got.remember, ["Lives in Lyon", "Has 2 dogs"]);
 });
 
+test("a fact reads as something about the person, and not about a user", () => {
+  const kept = (fact) => answer(`<say>Ok.</say><remember>${fact}</remember>`, { message: "Ana is my sister, and I like tea" }).remember[0];
+  assert.equal(kept("Ana is the user's sister"), "Ana is their sister");
+  assert.equal(kept("The user’s sister is Ana"), "Their sister is Ana");
+  assert.equal(kept("The user likes tea"), "Likes tea");
+  assert.equal(kept("iPhone user"), "iPhone user");
+});
+
 test("the AI is told to leave out what is private, in every language", () => {
   assert.match(system(), /health, faith, politics, love life or money only when they ask you to/);
 });
