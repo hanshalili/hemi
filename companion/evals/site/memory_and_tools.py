@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from page import IPHONE, RECORDS, SEEN, STAND_IN, serve, start
+from page import IPHONE, RECORDS, SEEN, STAND_IN, TOO_SMALL, serve, start
 from playwright.sync_api import Error, Page, Route, expect, sync_playwright
 
 NOW = "2027-01-02T14:07:00"  # a Saturday
@@ -117,6 +117,8 @@ def check_events(page: Page, address: str, shot: Shot) -> None:
 
     # Everything in it can be changed by hand, and the new version is what goes out.
     card.get_by_label("Change").click()
+    # All of it is in sight, down to the edge of the card.
+    expect(card).to_be_in_viewport(ratio=1)
     shot("event-change")
     card.get_by_label("What").fill("Call with Ana and Ben")
     card.get_by_label("Starts").fill("16:00")
@@ -309,8 +311,24 @@ def check_memory_window(page: Page, address: str, shot: Shot) -> None:
         week.to_have_count(0)
 
 
+SHOP: dict[str, Any] = {
+    "title": "A page for repairs",
+    "summary": "You want a page where people can book a repair.",
+    "steps": [
+        {"text": "Call the hall tomorrow", "by": ""},
+        {"text": "Ask Tom to help with the page", "by": ""},
+        {"text": "Buy green paint", "by": ""},
+    ],
+}
+
+
 def recorded(
-    page: Page, address: str, about: list[str] | None, knew: bool, *lines: list[Any]
+    page: Page,
+    address: str,
+    *lines: list[Any],
+    notes: dict[str, Any] = SHOP,
+    about: list[str] | None = None,
+    knew: bool = False,
 ) -> dict[str, Any]:
     """Records a talk and waits for its results. Gives back what was sent for each of them.
 
@@ -327,7 +345,7 @@ def recorded(
 
         return answered
 
-    page.route("**/api/sum", reply("sum", {"notes": SHOP}))
+    page.route("**/api/sum", reply("sum", {"notes": notes}))
     page.route("**/api/about", reply("about", {"about": about}))
     prompt = {"prompt": "I want a page for repairs.", "knew": knew}
     page.route("**/api/prompt", reply("prompt", prompt))
@@ -339,23 +357,12 @@ def recorded(
     return sent
 
 
-SHOP: dict[str, Any] = {
-    "title": "A page for repairs",
-    "summary": "You want a page where people can book a repair.",
-    "steps": [
-        {"text": "Call the hall tomorrow", "by": ""},
-        {"text": "Ask Tom to help with the page", "by": ""},
-        {"text": "Buy green paint", "by": ""},
-    ],
-}
-
-
 def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     """After a talk Hemi asks what it may remember, and a next step has the tool that fits it."""
     _, answers = answering(page)
     talk = (["So I run a bike shop in Ghent", []], ["I have to call the hall tomorrow", []])
     told = ["Runs a bike shop in Ghent", "Owns three boats"]
-    sent = recorded(page, address, told, False, *talk)
+    sent = recorded(page, address, *talk, about=told)
     assert "person" not in sent["prompt"], sent
     # Nothing from a recording is kept by itself, and what was not said is not even asked.
     asked = page.locator("#work .learned")
@@ -381,7 +388,7 @@ def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     shot("step-to-calendar")
     # What Hemi knows goes along with the next prompt, and the page says so when it was used. The
     # results are there although the AI never says what it found out about the person.
-    sent = recorded(page, address, None, True, *talk)
+    sent = recorded(page, address, *talk, knew=True)
     assert sent["about"]["turns"] == [{"text": words} for words, _ in talk], sent
     assert sent["prompt"]["person"] == ["Runs a bike shop in Ghent"], sent
     expect(page.locator("#sketch")).to_contain_text("remembers about you")
@@ -398,10 +405,9 @@ def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
     sent = recorded(
         page,
         address,
-        ["Runs a bike shop in Ghent"],
-        False,
         ["So I run a bike shop in Ghent", [], "Ana"],
         ["Hemi, remember that Ana always pays", [], "Ben"],
+        about=["Runs a bike shop in Ghent"],
     )
     assert "about" not in sent and "person" not in sent["prompt"], sent
     expect(page.locator("#work .learned")).to_have_count(0)
@@ -414,10 +420,10 @@ def check_old_sessions(page: Page, address: str, shot: Shot) -> None:
     recorded(
         page,
         address,
-        {"title": "Painting the hall", "summary": "The hall gets painted."},
         ["The hall needs paint before spring", [], "Ana"],
         ["Green paint costs forty dollars at the corner shop", [], "Ben"],
         ["Then let us do it on Saturday", [], "Ana"],
+        notes={"title": "Painting the hall", "summary": "The hall gets painted."},
     )
     # One that no AI has read is not looked through: its words were kept from it.
     page.evaluate("window.cloudOn = false")
@@ -482,9 +488,12 @@ def main() -> None:
                 page.on("pageerror", lambda error, all=problems: all.append(str(error)))
 
                 def shot(step: str, page: Page = page, name: str = name) -> None:
+                    """Takes a picture. On a phone every button has to fit a finger."""
+                    page.wait_for_timeout(500)
                     if shots:
-                        page.wait_for_timeout(500)
                         page.screenshot(path=str(shots / f"{step}-{name}.png"))
+                    small = page.evaluate(TOO_SMALL) if name == "phone" else []
+                    assert not small, (step, small)
 
                 try:
                     check(page, address, shot)

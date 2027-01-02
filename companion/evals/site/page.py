@@ -1627,6 +1627,9 @@ TOO_SMALL = """() => {
   const small = [];
   for (const one of top.querySelectorAll("button, a, select, label.check")) {
     const box = one.getBoundingClientRect();
+    // One that is half scrolled out of its window is not being pressed there.
+    const pane = one.closest(".pane-work, .stream")?.getBoundingClientRect();
+    if (pane && (box.bottom > pane.bottom - 15 || box.top < pane.top + 15)) continue;
     const x = box.left + box.width / 2, y = box.top + box.height / 2;
     const mine = (left, height) => {
       const there = document.elementFromPoint(left, height);

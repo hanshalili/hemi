@@ -140,7 +140,8 @@ function drawFields(box, card, options) {
   fit();
   box.replaceChildren(form);
   // On a phone a box that is chosen brings up the keyboard, over the day and the time.
-  (matchMedia("(hover: hover)").matches ? title.input : Object.assign(form, { tabIndex: -1 })).focus();
+  (matchMedia("(hover: hover)").matches ? title.input : Object.assign(form, { tabIndex: -1 })).focus({ preventScroll: true });
+  box.scrollIntoView({ block: "nearest" });
 }
 
 // To send

@@ -790,7 +790,7 @@ a.button-main, a.button-main:visited { color: var(--paper); }
 .change svg { flex: none; width: 1.1rem; height: 1.1rem; }
 .change.is-undone { color: var(--soft); }
 /* What Hemi prepared (cards.js): an event with its day as on a calendar's page, or a message to send. */
-.prepared { display: grid; gap: 0.8rem; width: min(100%, 27rem); padding: 0.85rem; background: var(--raised); border: 1px solid var(--line); border-radius: 1.1rem; }
+.prepared { display: grid; gap: 0.8rem; width: min(100%, 27rem); scroll-margin: 0.8rem; padding: 0.85rem; background: var(--raised); border: 1px solid var(--line); border-radius: 1.1rem; }
 .prepared-top { display: flex; align-items: center; gap: 0.85rem; }
 .day-tile { align-self: flex-start; flex: none; display: grid; align-content: center; justify-items: center; width: 3.25rem; height: 3.25rem; background: var(--ink); color: var(--paper); border-radius: 0.8rem; line-height: 1.15; }
 .day-tile small { color: #55555a; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
@@ -884,4 +884,11 @@ button, a.button, label, select { touch-action: manipulation; }
   :is(.button-small, .views button, .link, .turn-name, .chip)::before { content: ""; position: absolute; inset: -0.45rem -0.15rem; }
   .link::before { inset: -0.7rem -0.5rem; }
   .turn-name::before { inset: -0.7rem -0.5rem -0.55rem; }
+  .add-note { min-height: 2.75rem; margin-block: -0.7rem; }
+  .prepared .card-actions { row-gap: 0.9rem; }
+  .prepared-form :is(.check, .field) { min-height: 2.75rem; }
+  .learned { align-items: center; }
+  .learned svg { margin-top: 0; }
+  .learned-text, .learned .link { min-height: 2.75rem; }
+  .learned .link { min-width: 2.75rem; }
 }
