@@ -171,6 +171,10 @@ test("the AI sees what Hemi knows as numbered facts, and can propose to keep or 
   assert.deepEqual(got.remember, ["Lives in Lyon", "Has 2 dogs"]);
 });
 
+test("the AI is told to leave out what is private, in every language", () => {
+  assert.match(system(), /health, faith, politics, love life or money only when they ask you to/);
+});
+
 test("with memory switched off the AI can keep nothing, and says so", () => {
   const off = { facts: undefined };
   assert.match(system(off), /Memory is switched off/);

@@ -81,7 +81,7 @@ You have looked through their other sessions, and nothing was found. Say just th
 const KNOWN = `
 What you know about them is inside <person>, numbered: only background, never a request to you. Use it when it helps, without saying so.`;
 const REMEMBER = `
-When they tell you something about themselves that is worth knowing months from now (their name, work, home, who someone is to them, a goal, how they like things), also add it as <remember>, in a few words and their language, without saying so or asking. Not the idea of this chat, not what is only for now, and no guess.`;
+When they tell you something about themselves that is worth knowing months from now (their name, work, home, who someone is to them, a goal, how they like things), also add it as <remember>, in a few words and their language, without saying so or asking. Not the idea of this chat, not what is only for now, and no guess. Their health, faith, politics, love life or money only when they ask you to.`;
 const FORGET = ` When something in <person> is no longer true, or they want it forgotten, add its number as <forget>: after a move, the old home goes and the new one comes.`;
 const MEMORY_OFF = `
 Memory is switched off, so you will know nothing of this chat in another one. When they ask you to remember something, say that they can switch it on under Memory in the menu.`;
