@@ -36,7 +36,7 @@ import { Library, SAVED, alone, asText, fileName, handOff, inPieces, isConversat
 import { forgetCode, useCode, usesClaude } from "./claude.js";
 import { boxed, firstVersion } from "./first-version.js";
 import { canLookIn } from "./look-back.js";
-import { MEMORY, Memory, forQuestion, learn } from "./memory.js";
+import { MEMORY, Memory, forQuestion, learn, toldIn } from "./memory.js";
 import { memoryRows, memoryWindow } from "./memory-page.js";
 import { notesText, projectPrompt, stepPrompt, sumUp } from "./sum.js";
 import { tidied, tidy } from "./tidy.js";
@@ -618,10 +618,7 @@ async function readSession(conversation) {
   next("sum");
   // Projects are read from saved sessions only, so one that is not saved neither uses nor adds any.
   const before = conversation.kept ? otherProjects(conversation) : [];
-  // The same goes for what the person told about themselves. In a typed chat Hemi learns as it goes.
-  const origin = originOf(conversation);
-  const learning = conversation.kept && !conversation.talk && memory.on && memory.available && authorize("remember", origin) === "run";
-  const summed = await sumUp(conversation, fetch, toCompare(before), learning);
+  const summed = await sumUp(conversation, fetch, toCompare(before));
   if (!summed.notes) {
     next("");
     if (conversation.talk) conversation.view = "words";
@@ -633,7 +630,6 @@ async function readSession(conversation) {
   }
   const { notes } = summed;
   Object.assign(conversation, { notes, made: { prompt: "", page: "" }, trouble: "", gemma: usesClaude() && summed.by === "gemma" });
-  conversation.about = learn(memory, { remember: summed.about, forget: [] }, { origin, words: conversation.turns.map(({ text }) => text), from: conversation.id });
   forget(conversation);
   redrawChanges(conversation);
   drawCleaned(conversation, summed.clean());
@@ -649,6 +645,7 @@ async function readSession(conversation) {
     else if (found) conversation.maybe = { id: found.id, name: found.name };
     else if (notes.project) conversation.belongs = { id: crypto.randomUUID(), name: notes.project.name };
   }
+  learnFrom(conversation);
   await writePrompt(conversation, next);
   if (notes.project) {
     if (!next("build")) return;
@@ -662,6 +659,17 @@ async function readSession(conversation) {
 // Whose words a recording holds, as `authorize` asks. With one voice they are most likely the
 // person's own, and Hemi may suggest something from them. With several, nothing comes of them.
 const originOf = (conversation) => (alone(conversation) ? "hemi_suggestion" : "overheard");
+// What the person told about themselves in a recording that is saved. It is looked for beside the
+// prompt, so nobody waits for it. In a typed chat Hemi learns as it goes.
+async function learnFrom(conversation) {
+  const origin = originOf(conversation);
+  conversation.about = null;
+  if (!conversation.kept || conversation.talk || !memory.on || !memory.available || authorize("remember", origin) !== "run") return;
+  const remember = await toldIn(conversation.turns);
+  if (!library.conversations.includes(conversation)) return;
+  conversation.about = learn(memory, { remember, forget: [] }, { origin, words: conversation.turns.map(({ text }) => text), from: conversation.id });
+  if (conversation === shown) drawWork();
+}
 const otherProjects = (conversation) => projectsIn(library.kept.filter((other) => other !== conversation));
 
 async function writePrompt(conversation, next) {

@@ -3,7 +3,7 @@
 // tests/test_sum.py, or with `node --test`.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ask, notesFrom, sum } from "../src/hemi/cloud/sum.js";
+import { notesFrom, sum } from "../src/hemi/cloud/sum.js";
 import { linesOf } from "../src/hemi/cloud/prompt.js";
 import { Library, asText, readNotes } from "../src/hemi/site/library.js";
 import { cleaned, notesText, projectPrompt, stepPrompt, sumUp } from "../src/hemi/site/sum.js";
@@ -156,40 +156,4 @@ test("a saved session keeps its summary", () => {
   assert.equal(new Library(disk).conversations.length, 1);
   assert.equal(new Library(disk).conversations[0].notes.summary, "You are planning an event.");
   assert.equal(new Library(disk).conversations[0].turns[1].heard, "um we need a page");
-});
-
-const SHOP = linesOf({ turns: ["So I run a bike shop in Ghent", "and it gets busy in spring", "so we need a page where people can book a repair", "my brother Tom could help with that"].map((text) => ({ who: "", text })) });
-const learned = (...about) => notesFrom(JSON.stringify({ summary: "You want a page for repairs.", steps: [{ text: "Ask Tom to help with the page" }], about }), SHOP, [], true).about;
-test("what someone says about themselves comes with the line that says it, and only then counts", () => {
-  assert.deepEqual(learned({ fact: "Runs a bike shop in Ghent", line: 1 }, { fact: "Has a brother called Tom.", line: 4 }), ["Runs a bike shop in Ghent", "Has a brother called Tom"]);
-  assert.deepEqual(learned({ fact: "Lives in Ghent", line: 1 }), ["Lives in Ghent"]);
-  // Said one line away is near enough, and a guess, a number nobody said, a step or an odd shape is nothing.
-  assert.deepEqual(learned({ fact: "Has a shop that is busy in spring", line: 3 }), ["Has a shop that is busy in spring"]);
-  for (const odd of [{ fact: "Owns three boats", line: 1 }, { fact: "Runs a bike shop in Ghent", line: 4 }, { fact: "Runs 2 bike shops in Ghent", line: 1 }, { fact: "Asks Tom to help with the page", line: 4 }, { fact: "Runs a bike shop", line: 9 }, { fact: "", line: 1 }, "Runs a bike shop", null, 5]) assert.deepEqual(learned(odd), [], JSON.stringify(odd));
-  assert.equal(learned(...["Runs a bike shop", "Is in Ghent with a shop", "Has a brother Tom", "Bike shop busy in spring"].map((fact, at) => ({ fact, line: [1, 1, 4, 2][at] }))).length, 3);
-});
-
-test("nobody is asked what they told about themselves unless the page asked for it", async () => {
-  assert.doesNotMatch(ask(SHOP)[0].content, /"about"/);
-  assert.equal("about" in notesFrom(JSON.stringify({ summary: "Fine.", about: [{ fact: "Runs a bike shop in Ghent", line: 1 }] }), SHOP), false);
-  assert.match(ask(SHOP, [], false, true)[0].content, /"about"/);
-  // It stands among the other keys. At the very end it drew attention away from the misheard words.
-  assert.match(ask(SHOP, [], false, true)[0].content, /"about"[^\n]*\n\nAn empty list is a good answer\. Add nothing that was not said\.$/);
-  assert.doesNotMatch(ask(SHOP)[0].content, /\{ABOUT\}/);
-  const text = JSON.stringify({ ...WROTE, about: [{ fact: "Will call the hall", line: 1 }] });
-  const asked = pretend({ text });
-  const { notes } = await (await sum(post({ ...SAID, learn: true }), asked.env, asked.budget)).json();
-  assert.match(asked.calls[0].messages[0].content, /"about"/);
-  assert.ok(Array.isArray(notes.about));
-});
-
-test("the page asks for facts about the person only when told to, and hands them on as they are", async () => {
-  const sent = [];
-  const answer = async (_, { body }) => {
-    sent.push(JSON.parse(body));
-    return Response.json({ notes: { ...WROTE, about: ["Runs a bike shop", 5, ""] } });
-  };
-  assert.deepEqual((await sumUp(conversation(), answer)).about, []);
-  assert.deepEqual((await sumUp(conversation(), answer, [], true)).about, ["Runs a bike shop"]);
-  assert.deepEqual(sent.map(({ learn }) => learn), [undefined, true]);
 });

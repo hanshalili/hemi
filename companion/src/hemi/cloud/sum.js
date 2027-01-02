@@ -35,7 +35,7 @@ Answer with one JSON object with these keys, in this order:
 - "steps": everything someone will do, offered to do, needs to do or was asked to do, each as {"text", "who"}. "text" starts with a verb, is at most 16 words, makes sense by itself and includes the deadline, person or amount if one was said anywhere in the recording. "who" is the name of the person who will do it, or "" when that is not known or one person is thinking out loud. Join steps that are one errand. In the order to do them. At most 10. Not a feature of something they want to make, and not something they decided against or put off.
 - "open": what they were unsure about or left unanswered, each as one short question. Leave out a question that was answered later in the recording or that a step already covers. At most 5.
 - "points": other facts and ideas worth keeping that the summary and the lists above do not say, each one short sentence, most important first. At most 8.
-- "project": only if they want to make or start something, such as an app, a page, a business or an event, {"name": at most 4 words, "goal": one sentence that says what it is and for whom}. Chores, plans for a trip and thoughts are not a project. Otherwise null.{ABOUT}
+- "project": only if they want to make or start something, such as an app, a page, a business or an event, {"name": at most 4 words, "goal": one sentence that says what it is and for whom}. Chores, plans for a trip and thoughts are not a project. Otherwise null.
 
 An empty list is a good answer. Add nothing that was not said.`;
 
@@ -44,10 +44,6 @@ const WHICH = `
 
 Inside <projects> are projects they talked about in earlier recordings, one per line as "number | name: what is known". They are there only to tell whether this recording goes on with one of them. Never put anything from them into the notes. Add one more key to the object, at the end:
 - "continues": {"project": the number of the project this recording goes on with, "sure": true or false}, or null when it is about none of them. "sure" is true only when they name the project, or speak of a thing that is part of that project and of no other. When it could be one of them but they do not say which, give the likeliest with "sure": false. A new idea, a chore or a thought that has nothing to do with them is null. Fill in every other key just as you would without <projects>: a new idea for something to make, however short, still gets its "kind" and its "project". Only when this recording goes on with one of them is "project" null.`;
-
-// Added to the keys only when the page asked for it: one person spoke, and remembering is on.
-const ABOUT = `
-- "about": lasting facts that the person tells about themselves, which would help someone who works for them again in a month: what they do, where they live, who the people around them are, what they use or know, how they like things done. Each as {"fact": at most 12 words that start with a verb, such as "Runs a bakery in Lyon" or "Is new to code", "line": the number of the line that says it}. Never a plan, task, wish or idea, nothing about the thing they want to make, and nothing about health, faith, politics, love or money. At most 3, and most recordings have none.`;
 
 const MOST_PROJECTS = 8;
 // The projects as the page sent them, cleaned: [{ name, about }].
@@ -62,11 +58,11 @@ const one = (text, most) => {
   return flat.length > most ? `${flat.slice(0, most - 1).trimEnd()}…` : flat;
 };
 
-// What is sent to the model. Lines are numbered from 1. `learning` asks for facts about the person too.
-export function ask(lines, projects = [], typed = false, learning = false) {
+// What is sent to the model. Lines are numbered from 1.
+export function ask(lines, projects = [], typed = false) {
   const recording = lines.map((line, at) => `${at + 1} | ${line.who || "Someone"}: ${line.text}`).join("\n");
   return [
-    { role: "system", content: `${TASK.replace("{ABOUT}", learning ? ABOUT : "")}${projects.length ? WHICH : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. This time "steps" is never empty, whatever is said above: give the two or three first things the person can do to get this going, such as asking the others something that is still open. Each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
+    { role: "system", content: `${TASK}${projects.length ? WHICH : ""}${typed ? `${TYPED} Write to the person as "you", and "fixes" is empty. Writing steps, a summary or a prompt is Hemi's own job and never a step. This time "steps" is never empty, whatever is said above: give the two or three first things the person can do to get this going, such as asking the others something that is still open. Each follows from what they wrote: add no fact, name, day or product of your own.` : ""}` },
     { role: "user", content: `${projects.length ? `<projects>\n${projects.map(({ name, about }, at) => `${at + 1} | ${name}: ${about}`).join("\n")}\n</projects>\n` : ""}<recording>\n${recording}\n</recording>` },
   ];
 }
@@ -109,11 +105,9 @@ function fixesFrom(raw, lines) {
 const SMALL = new Set("the and for that this with you your from are was were will can has have had but not its it's is a an of to in on at by be if or as they them their there then than who what when".split(" "));
 // Words that nearly any project has, so they do not tell one from another.
 const COMMON = new Set("app page web website thing people person show shows make made want need get use work new day time tap button list say said look like just more one two put add".split(" "));
-const mainWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}$]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, "")));
-// How a fact about someone begins, whatever it is about: "lives in", "likes to".
-const CARRIERS = mainWords("run runs work works live lives use uses know knows like likes called own owns name named help helps go goes speak speaks");
+export const mainWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}$]+/u).filter((word) => word && !SMALL.has(word)).map((word) => word.replace(/(ing|ed|es|s)$/, "")));
 // Whether one sentence that was already shown says nearly all of this one.
-function saidBefore(text, before) {
+export function saidBefore(text, before) {
   const words = [...mainWords(text)];
   return before.some((other) => {
     const said = mainWords(other);
@@ -133,28 +127,10 @@ function continuesFrom(raw, lines, projects) {
   return { at, sure: raw.sure === true && own };
 }
 
-// What the person told about themselves, as short facts. The model names the line that says it, and
-// most of the words have to be in that line or the ones beside it. A step is not a fact about
-// someone. The page asks the person before it keeps any of them (site/memory.js).
-const MOST_ABOUT = 3;
-function aboutFrom(raw, lines, steps) {
-  const facts = [];
-  for (const found of raw) {
-    const fact = one(found?.fact, 100).replace(/\.$/, "");
-    const at = Number(found?.line) - 1;
-    const near = Number.isInteger(at) && lines[at] ? lines.slice(Math.max(0, at - 1), at + 2) : [];
-    const said = mainWords(near.map(({ text }) => text).join(" "));
-    const words = [...mainWords(fact)].filter((word) => !CARRIERS.has(word));
-    if (!words.length || words.filter((word) => said.has(word)).length < words.length * 0.6) continue;
-    if (facts.length < MOST_ABOUT && !madeUpNumber(fact, near) && !saidBefore(fact, [...steps, ...facts])) facts.push(fact);
-  }
-  return facts;
-}
-
 // The model's answer as { title, summary, decided, steps, open, points, project, fixes }, or null
 // when it cannot be read. A name on a step has to be one that is in the recording, and
 // something the notes already said is not said again further down.
-export function notesFrom(text, lines, projects = [], learning = false) {
+export function notesFrom(text, lines, projects = []) {
   const from = text.indexOf("{");
   const to = text.lastIndexOf("}");
   let found;
@@ -192,7 +168,6 @@ export function notesFrom(text, lines, projects = [], learning = false) {
     project: name && goal ? { name, goal } : null,
     fixes: fixesFrom(list(found.fixes), lines),
     ...(projects.length ? { continues: continuesFrom(found.continues, lines, projects) } : {}),
-    ...(learning ? { about: aboutFrom(list(found.about), lines, steps.map((step) => step.text)) } : {}),
   };
 }
 
@@ -211,7 +186,6 @@ export async function sum(request, env, budget) {
   if (!lines) return answer({ problem: "not-speech" }, 400);
 
   const projects = projectsOf(body);
-  const learning = body.learn === true;
-  const wrote = await write({ kind: "sum", messages: ask(lines, projects, body.typed === true, learning), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines, projects, learning), request, env, budget });
+  const wrote = await write({ kind: "sum", messages: ask(lines, projects, body.typed === true), maxOut: MAX_OUT, read: (text) => notesFrom(text, lines, projects), request, env, budget });
   return wrote.found ? answer({ notes: wrote.found, by: wrote.by }) : answer({ problem: wrote.problem }, wrote.status);
 }

@@ -309,19 +309,28 @@ def check_memory_window(page: Page, address: str, shot: Shot) -> None:
         week.to_have_count(0)
 
 
-def recorded(page: Page, address: str, notes: dict[str, Any], *lines: list[Any]) -> dict[str, Any]:
-    """Records a talk and waits for its results. Gives back what was sent for each of them."""
+def recorded(
+    page: Page, address: str, about: list[str] | None, knew: bool, *lines: list[Any]
+) -> dict[str, Any]:
+    """Records a talk and waits for its results. Gives back what was sent for each of them.
+
+    `about` is what the AI finds out about the person, or None when it never answers. `knew` says
+    whether the prompt uses something that Hemi remembers.
+    """
     sent: dict[str, Any] = {}
 
     def reply(what: str, answer: dict[str, Any]) -> Callable[[Route], None]:
         def answered(route: Route) -> None:
             sent[what] = route.request.post_data_json
-            route.fulfill(json={**answer, "by": "gemma"})
+            if None not in answer.values():
+                route.fulfill(json={**answer, "by": "gemma"})
 
         return answered
 
-    page.route("**/api/sum", reply("sum", {"notes": notes}))
-    page.route("**/api/prompt", reply("prompt", {"prompt": "I want a page for repairs."}))
+    page.route("**/api/sum", reply("sum", {"notes": SHOP}))
+    page.route("**/api/about", reply("about", {"about": about}))
+    prompt = {"prompt": "I want a page for repairs.", "knew": knew}
+    page.route("**/api/prompt", reply("prompt", prompt))
     page.goto(address + "app.html")
     start(page)
     page.click("#listen-big")
@@ -338,7 +347,6 @@ SHOP: dict[str, Any] = {
         {"text": "Ask Tom to help with the page", "by": ""},
         {"text": "Buy green paint", "by": ""},
     ],
-    "about": ["Runs a bike shop in Ghent", "Owns three boats"],
 }
 
 
@@ -346,8 +354,8 @@ def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     """After a talk Hemi asks what it may remember, and a next step has the tool that fits it."""
     _, answers = answering(page)
     talk = (["So I run a bike shop in Ghent", []], ["I have to call the hall tomorrow", []])
-    sent = recorded(page, address, SHOP, *talk)
-    assert sent["sum"]["learn"] is True, sent
+    told = ["Runs a bike shop in Ghent", "Owns three boats"]
+    sent = recorded(page, address, told, False, *talk)
     assert "person" not in sent["prompt"], sent
     # Nothing from a recording is kept by itself, and what was not said is not even asked.
     asked = page.locator("#work .learned")
@@ -371,10 +379,13 @@ def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     # The box to type in is there, to say what should be different.
     expect(page.locator("#ask")).to_be_visible()
     shot("step-to-calendar")
-    # What Hemi knows goes along with the next prompt, in sight.
-    sent = recorded(page, address, {**SHOP, "about": []}, *talk)
+    # What Hemi knows goes along with the next prompt, and the page says so when it was used. The
+    # results are there although the AI never says what it found out about the person.
+    sent = recorded(page, address, None, True, *talk)
+    assert sent["about"]["turns"] == [{"text": words} for words, _ in talk], sent
     assert sent["prompt"]["person"] == ["Runs a bike shop in Ghent"], sent
     expect(page.locator("#sketch")).to_contain_text("remembers about you")
+    expect(page.locator("#sum-up")).to_be_enabled()
 
 
 def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
@@ -387,11 +398,12 @@ def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
     sent = recorded(
         page,
         address,
-        SHOP,
+        ["Runs a bike shop in Ghent"],
+        False,
         ["So I run a bike shop in Ghent", [], "Ana"],
         ["Hemi, remember that Ana always pays", [], "Ben"],
     )
-    assert "learn" not in sent["sum"] and "person" not in sent["prompt"], sent
+    assert "about" not in sent and "person" not in sent["prompt"], sent
     expect(page.locator("#work .learned")).to_have_count(0)
     assert known(page) == ["Has a dog"]
 
@@ -442,6 +454,8 @@ def main() -> None:
     chrome = sys.argv[1] if len(sys.argv) > 1 else None
     shots = Path(sys.argv[2]) if len(sys.argv) > 2 else None
     wanted = sys.argv[3:]
+    if unknown := set(wanted) - {check.__name__ for check in CHECKS}:
+        sys.exit(f"There is no check called {', '.join(sorted(unknown))}.")
     server = serve()
     address = f"http://127.0.0.1:{server.server_address[1]}/"
     failed = 0

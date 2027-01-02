@@ -34,6 +34,7 @@ const PRIVATE = /\b(?:diagnos|disease|illness|cancer|diabet|hiv\b|aids\b|depress
 const ASKED = /\b(?:remember|memori[sz]e|don['’]?t forget|keep in mind|merke? dir|vergiss nicht|denk dran|recuerda|no olvides|retiens|souviens|n['’]oublie pas|ricorda|non dimenticare|lembre|lembra|não (?:se )?esque|onthoud|vergeet niet|pamiętaj|zapamiętaj|hatırla|unutma)|запомни|не забудь|запам['’]ятай|记住|記住|記得|覚えて|기억해|تذكر|याद रख/iu;
 
 const LONG = 600; // characters. What is longer was most likely pasted.
+const READ = 4000; // characters of a recording that are looked through for facts
 
 const tidy = (text) => (typeof text === "string" ? text : "").replace(/[<>]/g, " ").replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, LONGEST_FACT).trim();
 const alike = (text) => mainWords(text).sort().join(" ") || text.toLowerCase();
@@ -174,6 +175,21 @@ export function learn(memory, { remember, forget }, source) {
     else done.problem = problem;
   }
   return done;
+}
+
+// What the person tells about themselves in a recording, as Hemi's AI finds it (cloud/about.js). Only the
+// beginning of a long one is sent. It answers a list of texts for `learn`, and an empty one when the AI
+// could not be asked: nobody waits for this, so nothing is said about it.
+export async function toldIn(turns, ask = fetch) {
+  let left = READ;
+  const begins = turns.map(({ text }) => text.trim()).filter((text) => text && (left -= text.length) >= 0);
+  try {
+    const response = await ask("/api/about", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ turns: begins.map((text) => ({ text })) }) });
+    const { about } = response.ok ? await response.json() : {};
+    return Array.isArray(about) ? about.filter((fact) => typeof fact === "string" && fact) : [];
+  } catch {
+    return [];
+  }
 }
 
 // The facts that go along with a question: all of them while they fit, and otherwise the ones that
