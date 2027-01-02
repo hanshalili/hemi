@@ -1308,7 +1308,8 @@ def check_typing(page: Page, address: str) -> None:
     page.fill("#ask", plan)
     assert page.evaluate(fits) <= 1
     page.press("#ask", "Enter")
-    expect(page.locator(".message.is-hemi")).to_have_count(1)
+    # The line that says that Hemi is thinking looks like a message too, so wait for the answer.
+    expect(page.locator(".message.is-hemi")).to_contain_text("Ok.")
     assert sent[-1]["message"] == plan, sent
     # Something very long is not a message but something to read: a session, and nothing is sent.
     fresh()
