@@ -60,3 +60,11 @@ test("the words afterwards say what to do when the box is not right", () => {
 test("half an emoji does not break the link", () => {
   assert.equal(linkWith(named("claude"), "cut \ud83d").filled, true);
 });
+
+test("Hemi remembers that it said where sessions are saved, and nothing else gets in", () => {
+  const read = (value) => readChoices({ getItem: () => value });
+  assert.equal(read("{}").hinted, false);
+  assert.equal(read('{"hinted":true}').hinted, true);
+  assert.equal(read('{"hinted":"yes","words":"what someone said"}').hinted, false);
+  assert.equal("words" in read('{"words":"what someone said"}'), false);
+});

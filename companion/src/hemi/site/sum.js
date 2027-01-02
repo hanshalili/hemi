@@ -5,13 +5,15 @@
 // put together here, on the device, from that summary and the words that were really said.
 import { ownerHeaders } from "./claude.js";
 import { readNotes } from "./library.js";
-import { toRead, wordsSaid } from "./tidy.js";
+import { startsAgain, toRead, wordsSaid } from "./tidy.js";
 
 const PROBLEMS = {
-  "used-up": "Hemi's free AI is used up for today. It starts again at midnight UTC. Your session is still here.",
-  "too-long": "This session is too long for Hemi's AI to sum up in one go. Your session is still here.",
+  "used-up": () => `Hemi's free AI is used up for today. It starts again ${startsAgain()}.`,
+  "too-long": () => "This session is too long for Hemi's AI to sum up in one go.",
 };
-const FAILED = "Hemi's AI did not answer. Your session is still here. Try again in a moment.";
+const failed = () => "Hemi's AI did not answer. Try again in a moment.";
+// What went wrong, and that the words are safe: that is what someone who just talked worries about.
+const why = (problem, { kept }) => `${(PROBLEMS[problem] ?? failed)()} Your session is ${kept ? "saved" : "still here"}.`;
 
 // Answers { notes, continues } or { problem } with words to show the person. `projects` are
 // earlier ones to compare with, and `continues` is which of them this talk goes on with:
@@ -28,9 +30,9 @@ export async function sumUp(conversation, ask = fetch, projects = []) {
     });
     const body = await response.json().catch(() => ({}));
     const notes = response.ok ? readNotes(body.notes) : null;
-    return notes ? { notes, by: body.by, continues: projects[body.notes.continues?.at] ? body.notes.continues : null, clean: () => (conversation.talk ? [] : cleanUp(sent, body.notes.fixes)) } : { problem: PROBLEMS[body.problem] ?? FAILED };
+    return notes ? { notes, by: body.by, continues: projects[body.notes.continues?.at] ? body.notes.continues : null, clean: () => (conversation.talk ? [] : cleanUp(sent, body.notes.fixes)) } : { problem: why(body.problem, conversation) };
   } catch {
-    return { problem: FAILED };
+    return { problem: why("", conversation) };
   }
 }
 

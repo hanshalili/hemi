@@ -1,6 +1,6 @@
 # Measurements
 
-How well Hemi does, with what was measured, how, and what the numbers leave out. Everything was measured between 2026-12-29 and 2027-01-01. Speaker names have [a page of their own](../evals/speakers/README.md).
+How well Hemi does, with what was measured, how, and what the numbers leave out. Everything was measured between 2026-12-29 and 2027-01-02. Speaker names have [a page of their own](../evals/speakers/README.md).
 
 When you measure again, replace the old number and its date.
 
@@ -54,6 +54,18 @@ The same clips, played into the page in Chrome as if they were the microphone: a
 | Mac, after someone stops speaking | 1.1 seconds (median), 2.1 seconds (95th percentile), from 7 utterances on a 4-core Linux machine. Half a second of it is the pause that ends a segment (`evals/listening/latency.py`) |
 | Cloud, one call | 1.6 to 4.5 seconds |
 
+### How long the results take
+
+Two invented talks with computer voices, played once each into the microphone of Chrome at hemi.computer on 2027-01-02. So they show the order of size and no more.
+
+| | One person, 38 seconds | Three people, 29 seconds |
+| --- | --- | --- |
+| First words, after starting | 6.8 seconds | 7.2 seconds |
+| Finished transcript, after Stop | 5.8 seconds | 7.7 seconds |
+| Summary | 8.1 seconds | 10.6 seconds |
+| Prompt | 9.4 seconds | 11.6 seconds |
+| First version | 19 seconds | |
+
 ## Who is talking
 
 On 100 speakers Hemi was never tuned on, in groups of five and seven with strangers nearby, 93% of the names it gave were right, and it named 51% of known people's speech. On two real meetings of four people through one table microphone it was 97% and 74%. The browser's copy of the tracker scores the same as the Python one. [Full results and limits](../evals/speakers/README.md)
@@ -95,7 +107,10 @@ Cloudflare counts AI work in neurons and gives 10,000 a day for free.
 | One minute of sound to words | 47 | |
 | A summary | 6 to 27 | 1.1 to 7.6 seconds |
 | A prompt | about 9 | 2.9 seconds |
+| A first version | about 70 | |
 | A chat answer: new chat, session of 11 lines, session of 24,000 letters | 5 to 6, 10 to 17, 63 | 0.7 to 5.6 seconds |
+
+Sound is written down twice, so a session of five minutes with a first version costs about 560. Hemi's limit of 9,000 a day holds about 16 of those for everyone together.
 
 For the owner, with Claude Opus 5.6 ($4 in and $20 out per million tokens, checked 2026-12-31), worked out from the price and not yet measured: about 4 cents for the summary of a ten-minute talk, 1 to 4 cents for a chat answer, and 15 to 25 cents for a session with a first version.
 

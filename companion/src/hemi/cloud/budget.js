@@ -14,9 +14,12 @@ export const DAY_CAP = 9000;
 // may together use at most this much, so that it can never starve the transcript: at least
 // 6,000 of the day's neurons, about two hours of talk, stay for the words.
 export const THINK_CAP = 3000;
-// One visitor may use at most this much: about an hour of talk. A stranger with a script
-// cannot spend the whole day's allowance from one address.
+// One visitor may have at most this much written down: about an hour of talk. A stranger with a
+// script cannot spend the whole day's allowance from one address.
 export const VISITOR_CAP = 3000;
+// What one visitor may use of thinking and writing is counted apart from that. Otherwise the longest
+// recordings, which are worth a summary most, would be the ones that never get one.
+export const WRITE_VISITOR_CAP = 1000;
 
 // Hemi hears a recording twice in the cloud: roughly while people talk, and properly after Stop.
 // The rough words may use only this much, so that the proper ones are never what runs out:
@@ -36,14 +39,15 @@ export const CHAT_VISITOR_CAP = 400;
 // 2026-12-31 Cloudflare still seemed to count work from 18 hours before, across midnight UTC.
 export const allowanceGone = (error) => /\b(4006|3036)\b|daily free allocation/i.test(String(error?.message ?? error));
 
-const GROUPS = { words: "words", "words-live": "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write", build: "write", chat: "write" };
-// The kinds of work with a share of their own inside their group.
-const SHARES = {
-  "words-live": { key: "live", all: LIVE_CAP, each: LIVE_VISITOR_CAP },
-  chat: { key: "chat", all: CHAT_CAP, each: CHAT_VISITOR_CAP },
-};
 // "write" is writing for a person who asked, such as a summary or a prompt. It is
 // counted apart from thinking and shares thinking's cap.
+const GROUPS = { words: "words", "words-live": "words", "think-live": "think", "think-plan": "think", prompt: "write", sum: "write", build: "write", chat: "write" };
+// The shares each kind of work is counted in: what everyone together may use, and what one visitor may.
+const SPOKEN = { key: "visitor", each: VISITOR_CAP };
+const LIVE = { key: "live", all: LIVE_CAP, each: LIVE_VISITOR_CAP };
+const WRITTEN = { key: "written", each: WRITE_VISITOR_CAP };
+const CHAT = { key: "chat", all: CHAT_CAP, each: CHAT_VISITOR_CAP };
+const sharesOf = (kind) => (kind === "words" ? [SPOKEN] : kind === "words-live" ? [LIVE] : kind === "chat" ? [WRITTEN, CHAT] : [WRITTEN]);
 
 // What Claude may cost in a day, in millionths of a dollar: 50 cents. Only the owner can spend it.
 export const MONEY_CAP = 500_000;
@@ -65,29 +69,29 @@ async function today(store, now) {
   return { words: 0, think: 0, write: 0, ...(await store.get("spent")) };
 }
 
-const shareUsed = async (store, key, visitor) => [(await store.get(key)) ?? 0, (await store.get(`${key}:${visitor}`)) ?? 0];
+// Where the counts of these shares are kept, with the cap of each.
+const countsOf = (kind, visitor) => sharesOf(kind).flatMap(({ key, all, each }) => [
+  ...(all ? [{ at: key, cap: all }] : []),
+  { at: `${key}:${visitor}`, cap: each },
+]);
 
 // Charges `neurons` of work of this kind to this visitor. Answers false, and charges nothing,
-// when that would pass the day's cap, the cap that thinking and writing share, the visitor's cap or
-// the smaller share of its own that this kind of work has.
+// when that would pass the day's cap, the cap that thinking and writing share, or a share that this
+// kind of work is counted in.
 export async function spend(store, now, kind, neurons, visitor) {
   const group = GROUPS[kind];
   if (!group || !(neurons > 0) || !Number.isFinite(neurons)) return false;
   const spent = await today(store, now);
-  const mine = (await store.get(`visitor:${visitor}`)) ?? 0;
   if (spent.words + spent.think + spent.write + neurons > DAY_CAP) return false;
   if (group !== "words" && spent.think + spent.write + neurons > THINK_CAP) return false;
-  if (mine + neurons > VISITOR_CAP) return false;
-  const share = SHARES[kind];
-  if (share) {
-    const [all, ours] = await shareUsed(store, share.key, visitor);
-    if (all + neurons > share.all || ours + neurons > share.each) return false;
-    await store.put(share.key, all + neurons);
-    await store.put(`${share.key}:${visitor}`, ours + neurons);
+  const counts = countsOf(kind, visitor);
+  for (const one of counts) {
+    one.now = ((await store.get(one.at)) ?? 0) + neurons;
+    if (one.now > one.cap) return false;
   }
   spent[group] += neurons;
   await store.put("spent", spent);
-  await store.put(`visitor:${visitor}`, mine + neurons);
+  for (const one of counts) await store.put(one.at, one.now);
   return true;
 }
 
@@ -97,15 +101,10 @@ export async function correct(store, now, kind, estimate, actual, visitor) {
   const group = GROUPS[kind];
   if (!group || !Number.isFinite(estimate) || !Number.isFinite(actual) || actual < 0) return;
   const spent = await today(store, now);
-  const mine = (await store.get(`visitor:${visitor}`)) ?? 0;
-  spent[group] = Math.max(0, spent[group] + actual - estimate);
+  const put = (used) => Math.max(0, used + actual - estimate);
+  spent[group] = put(spent[group]);
   await store.put("spent", spent);
-  await store.put(`visitor:${visitor}`, Math.max(0, mine + actual - estimate));
-  const share = SHARES[kind];
-  if (!share) return;
-  const [all, ours] = await shareUsed(store, share.key, visitor);
-  await store.put(share.key, Math.max(0, all + actual - estimate));
-  await store.put(`${share.key}:${visitor}`, Math.max(0, ours + actual - estimate));
+  for (const { at } of countsOf(kind, visitor)) await store.put(at, put((await store.get(at)) ?? 0));
 }
 
 // Charges money for a call to Claude. Answers false, and charges nothing, past the day's cap,

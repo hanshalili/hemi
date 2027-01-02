@@ -133,6 +133,11 @@ test("each step and the project have a prompt that carries what was really said"
   assert.match(asText(talk, time, time, notesText(notes)), /Next steps\n- Call the hall tomorrow \(Ana\)[\s\S]*Transcript\n\[12:00\] Ana/);
   const full = await sumUp(talk, async () => Response.json({ problem: "used-up" }, { status: 429 }));
   assert.match(full.problem, /used up for today/);
+  assert.match(full.problem, /starts again (tomorrow )?at \d/);
+  // Where it is saved, the person reads that, because that is what they worry about then.
+  assert.match(full.problem, /still here/);
+  const kept = await sumUp({ ...talk, kept: true }, async () => Response.json({ problem: "used-up" }, { status: 429 }));
+  assert.match(kept.problem, /Your session is saved/);
 });
 
 test("a saved session keeps its summary", () => {

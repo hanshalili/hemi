@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Hemi listens to a conversation and writes it down live.">
+<meta name="description" content="Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.">
 <meta name="hemi-key" content="{{key}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Hemi">
 <meta property="og:title" content="Hemi">
-<meta property="og:description" content="Hemi listens to a conversation and writes it down live.">
+<meta property="og:description" content="Record an idea or conversation. Hemi turns it into a summary, next steps, and a ready-to-use prompt.">
 <meta property="og:url" content="https://hemi.computer/app">
 <meta property="og:image" content="https://hemi.computer/hemi-card.png">
 <meta property="og:image:width" content="1200">
@@ -53,6 +53,7 @@
       <ol class="conversations" id="conversations"></ol>
       <p class="side-empty" id="no-conversations">Nothing yet. Your first recording appears here.</p>
       <p class="side-empty" id="not-kept" hidden>A session here is not saved, so closing this page forgets it. Open it and press Save to keep it.</p>
+      <p class="side-empty" id="may-forget" hidden>This browser can delete these after a week without a visit. Copy what you want to keep.</p>
     </nav>
 
     <button class="side-action side-small" id="voices" type="button" hidden>
@@ -78,7 +79,7 @@
       </div>
       <div class="bar-actions" id="bar-actions" hidden>
         <button class="button button-small swaps" id="save" type="button" data-done="Saved" title="Save this session on this device. If other people spoke, save it only if they are fine with that." hidden><span>Save</span></button>
-        <button class="button button-small" id="hand-off" type="button" title="Turn this conversation into a prompt for the AI you use">Hand off</button>
+        <button class="button button-small" id="hand-off" type="button" title="A prompt from this session, for the AI you use">Get prompt</button>
         <button class="icon-button swaps" id="copy" type="button" aria-label="Copy this conversation" title="Copy">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v11H9zM5 15V4h10"/></svg>
           <svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
@@ -102,6 +103,7 @@
         <svg class="face center-face" viewBox="0 0 64 64" aria-hidden="true"><circle class="face-head" cx="32" cy="32" r="30"/><rect class="face-eye" x="20.75" y="24.5" width="5.625" height="15" rx="2.8125"/><rect class="face-eye" x="37.625" y="24.5" width="5.625" height="15" rx="2.8125"/></svg>
         <h1 class="visually-hidden">Hemi</h1>
         <p class="welcome-line" id="welcome-line" role="status"></p>
+        <button class="last-session" id="last-session" type="button" hidden></button>
         <div class="tour" id="tour" role="region" aria-label="How Hemi works" hidden></div>
       </div>
       <div class="turns-home" id="turns-home"></div>
@@ -121,6 +123,7 @@
       </div>
       <section class="work" id="work"></section>
       <section class="work" id="sketch"></section>
+      <section class="work" id="rest"></section>
       <section class="chat-pane" id="chat-pane" aria-label="Chat with Hemi" hidden><ol class="turns" id="talk-list" role="log"></ol></section>
     </aside>
     </div>
@@ -170,7 +173,7 @@
         <div class="menu menu-right" id="model-menu" hidden></div>
         <div class="menu menu-right" id="mode-menu" hidden></div>
       </div>
-      <p class="cloud-line" id="cloud-line" hidden></p>
+      <button class="link cloud-line" id="cloud-line" type="button" title="Where your voice and words go" hidden></button>
       <p class="dock-note"><span id="dock-note">What Hemi hears stays on this device.</span> <span class="local-only">A typed conversation goes to Claude to be built.</span> <button class="link" id="example" type="button">Try an example</button></p>
     </footer>
   </main>
@@ -293,15 +296,15 @@
 
 <dialog class="ask-everyone is-wide" id="hand" aria-labelledby="hand-title">
   <form method="dialog">
-    <h2 id="hand-title">Hand off to your AI</h2>
-    <p>Hemi wrote this prompt from the conversation. Change anything, then open it in the AI you use.</p>
+    <h2 id="hand-title">Your prompt</h2>
+    <p>Change anything before you open it.</p>
     <label class="visually-hidden" for="hand-text">The prompt</label>
     <textarea class="field hand-text" id="hand-text" rows="12" spellcheck="false"></textarea>
-    <p class="hand-note">Hemi sends nothing by itself. Once you open or paste these words in an AI, that AI's company receives them and keeps them under its own rules.</p>
-    <label class="check"><input type="checkbox" id="hand-agreed"> <span>The people in this conversation agreed to that</span></label>
+    <p class="hand-note">Hemi sends nothing by itself. Open or paste these words in an AI, and its company gets them, under its own rules.</p>
+    <label class="check"><input type="checkbox" id="hand-agreed"> <span>Everyone who spoke agreed to that</span></label>
     <p class="hand-note hand-tidy" id="hand-tidy-row" hidden><button class="button button-small" id="hand-tidy" type="button">Tidy with Hemi's AI</button> <span id="hand-tidy-note">Sends these words to Cloudflare, where Gemma, an open AI model from Google, rewrites them as a clear prompt. Nothing is kept there. Free, up to a daily limit.</span></p>
     <div class="dialog-actions">
-      <button class="button" value="no" type="submit">Close</button>
+      <button class="button" value="no" type="submit" autofocus>Close</button>
       <button class="button hand-go swaps" id="hand-copy" type="button" data-done="Copied"><span>Copy</span></button>
       <span class="hand-ais" id="hand-ais"></span>
     </div>

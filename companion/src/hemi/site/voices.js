@@ -5,6 +5,7 @@
 // kept on this device by voiceprints.js. Nothing here is sent anywhere.
 import { heard, listening, remember, voiceprint } from "./browser.js";
 import { add, people, remove } from "./voiceprints.js";
+import { microphoneHelp } from "./microphone.js";
 
 const SAMPLE_SECONDS = 20;
 const READ_THIS =
@@ -157,8 +158,8 @@ record.addEventListener("click", async () => {
   let samples;
   try {
     samples = await sample();
-  } catch {
-    note.textContent = "Hemi could not use the microphone. Allow it in your browser's address bar, then try again.";
+  } catch (error) {
+    note.textContent = microphoneHelp(error);
     return recordingLooks(false);
   }
   recordingLooks(false);
