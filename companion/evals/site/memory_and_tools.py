@@ -327,12 +327,11 @@ def recorded(
     address: str,
     *lines: list[Any],
     notes: dict[str, Any] = SHOP,
-    about: list[str] | None = None,
     knew: bool = False,
 ) -> dict[str, Any]:
     """Records a talk and waits for its results. Gives back what was sent for each of them.
 
-    `about` is what the AI finds out about the person, or None when it never answers. `knew` says
+    What the AI finds out about the person has not come then: its `Route` is in "late". `knew` says
     whether the prompt uses something that Hemi remembers.
     """
     sent: dict[str, Any] = {}
@@ -340,13 +339,16 @@ def recorded(
     def reply(what: str, answer: dict[str, Any]) -> Callable[[Route], None]:
         def answered(route: Route) -> None:
             sent[what] = route.request.post_data_json
-            if None not in answer.values():
-                route.fulfill(json={**answer, "by": "gemma"})
+            route.fulfill(json={**answer, "by": "gemma"})
 
         return answered
 
+    def late(route: Route) -> None:
+        sent["about"] = route.request.post_data_json
+        sent["late"] = route
+
     page.route("**/api/sum", reply("sum", {"notes": notes}))
-    page.route("**/api/about", reply("about", {"about": about}))
+    page.route("**/api/about", late)
     prompt = {"prompt": "I want a page for repairs.", "knew": knew}
     page.route("**/api/prompt", reply("prompt", prompt))
     page.goto(address + "app.html")
@@ -361,11 +363,15 @@ def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     """After a talk Hemi asks what it may remember, and a next step has the tool that fits it."""
     _, answers = answering(page)
     talk = (["So I run a bike shop in Ghent", []], ["I have to call the hall tomorrow", []])
-    told = ["Runs a bike shop in Ghent", "Owns three boats"]
-    sent = recorded(page, address, *talk, about=told)
+    sent = recorded(page, address, *talk)
     assert "person" not in sent["prompt"], sent
-    # Nothing from a recording is kept by itself, and what was not said is not even asked.
+    assert sent["about"]["turns"] == [{"text": words} for words, _ in talk], sent
+    # Everything else is there before the AI says what it found out about the person. Nothing from a
+    # recording is kept by itself, and what was not said is not even asked.
     asked = page.locator("#work .learned")
+    expect(page.locator("#sum-up")).to_be_enabled()
+    expect(asked).to_have_count(0)
+    sent["late"].fulfill(json={"about": ["Runs a bike shop in Ghent", "Owns three boats"]})
     expect(asked).to_have_count(1)
     expect(asked).to_contain_text("Runs a bike shop in Ghent")
     assert known(page) == []
@@ -386,13 +392,10 @@ def check_after_recording(page: Page, address: str, shot: Shot) -> None:
     # The box to type in is there, to say what should be different.
     expect(page.locator("#ask")).to_be_visible()
     shot("step-to-calendar")
-    # What Hemi knows goes along with the next prompt, and the page says so when it was used. The
-    # results are there although the AI never says what it found out about the person.
+    # What Hemi knows goes along with the next prompt, and the page says so when it was used.
     sent = recorded(page, address, *talk, knew=True)
-    assert sent["about"]["turns"] == [{"text": words} for words, _ in talk], sent
     assert sent["prompt"]["person"] == ["Runs a bike shop in Ghent"], sent
     expect(page.locator("#sketch")).to_contain_text("remembers about you")
-    expect(page.locator("#sum-up")).to_be_enabled()
 
 
 def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
@@ -407,7 +410,6 @@ def check_others_in_a_recording(page: Page, address: str, _: Shot) -> None:
         address,
         ["So I run a bike shop in Ghent", [], "Ana"],
         ["Hemi, remember that Ana always pays", [], "Ben"],
-        about=["Runs a bike shop in Ghent"],
     )
     assert "about" not in sent and "person" not in sent["prompt"], sent
     expect(page.locator("#work .learned")).to_have_count(0)

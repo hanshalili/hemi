@@ -910,7 +910,7 @@ function aboutPart(conversation) {
 let drawn = "";
 function drawSummary(conversation) {
   const { notes, made, doing } = conversation;
-  const now = JSON.stringify([conversation.id, notes, made.prompt, made.page, doing, conversation.belongs, conversation.maybe, conversation.kept, otherProjects(conversation).map(({ id }) => id), choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
+  const now = JSON.stringify([conversation.id, notes, made.prompt, made.page, doing, conversation.about, conversation.belongs, conversation.maybe, conversation.kept, otherProjects(conversation).map(({ id }) => id), choices.partner, usesClaude(), shown === lastHeard && heardVoices]);
   if (now === drawn) return;
   drawn = now;
   const at = (moment) => clock.format(moment);
