@@ -68,7 +68,7 @@ The buttons beside the next steps stand there after every recording, because pre
 
 - **The cloud does not answer.** After three tries the recording stays and the page offers to try again.
 - **The microphone does not open.** The page says what to do about it: allow it, close the other app that uses it, or open Hemi in a browser of its own (`site/microphone.js`).
-- **The day's free use is gone.** The device writes the words with its own speech model, which it has to download the first time. In place of the summary the page says when the free use starts again, and it puts a prompt together on the device.
+- **The day's limit is reached.** The device writes the words with its own speech model, which it has to download the first time. In place of the summary the page says when the free use starts again, and it puts a prompt together on the device.
 - **The page reloads or crashes.** The next visit offers the recording that was left behind. A phone that restarted the page starts with lighter work and says what changed.
 - **The microphone goes silent.** It is opened again. After eight seconds of almost no sound the page says so.
 
@@ -86,16 +86,19 @@ It runs on Cloudflare (`wrangler.jsonc`), answers only addresses under `/api/`, 
 
 ### Limits
 
-Every call is charged to one counter (`cloud/budget.js`) before a model is asked, and refused when a limit is reached. Cloudflare gives 10,000 "neurons" of AI work a day at no charge.
+Every call is charged to one counter (`cloud/budget.js`) before a model is asked, and refused when a limit is reached. Cloudflare gives 10,000 "neurons" of AI work a day at no charge. After that, credit bought there in advance pays for a little more (`cloud/pay.js`).
 
-| What | For everyone, a day | For one visitor, a day |
-| --- | --- | --- |
-| All AI work | 9,000 neurons | |
-| Finished words | | 3,000, about an hour of talk |
-| Live words | 3,000 | 1,000, about 20 minutes |
-| Writing and chat together | 3,000 | 1,000 |
-| Chat | 1,200 | 400: about 33 answers in a new chat, 20 about a short session, 5 about a very long one |
-| Claude, for the owner only | 50 cents, of which 20 for chat | |
+| What, in neurons a day | Free, for everyone | From credit, for everyone | For one visitor |
+| --- | --- | --- | --- |
+| All AI work | 9,000 | 25,000, which cost 27.5 cents | |
+| Finished words | | | 3,000, about an hour of talk |
+| Live words | 3,000 | 8,333 | 1,000, about 20 minutes |
+| Writing and chat together | 3,000 | 8,333 | 1,000 |
+| Chat | 1,200 | 3,333 | 400: about 33 answers in a new chat, 20 about a short session, 5 about a very long one |
+
+Over all days together the credit pays for 363,000 neurons at most, which cost $3.99. Claude, for the owner only, has a limit of its own: 50 cents a day, of which 20 for chat.
+
+The credit pays only while there is an AI Gateway at Cloudflare named `hemi-credit`, with Workers AI set to "Unified billing", authentication on and its log off. Two policies on it are a second stop, in case Hemi ever counts wrong: $0.30 a day and $4 a month for everyone. Cloudflare still records that a paid call happened, when, and what it cost, but not the sound or the words. To turn the credit off, delete that gateway. Hemi then stops at the free limit, without a new upload.
 
 ## The Python program
 

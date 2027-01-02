@@ -3,14 +3,15 @@
 // the store and the model are pretend ones.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DAY_CAP, LIVE_VISITOR_CAP, THINK_CAP, VISITOR_CAP, WRITE_VISITOR_CAP, correct, spend, used } from "../src/hemi/cloud/budget.js";
+import { CREDIT_CAP, DAY_CAP, LIVE_VISITOR_CAP, THINK_CAP, VISITOR_CAP, WRITE_VISITOR_CAP, correct, spend, used } from "../src/hemi/cloud/budget.js";
 import { fromHemi, visitorOf } from "../src/hemi/cloud/visitors.js";
 import { prompt } from "../src/hemi/cloud/prompt.js";
 import { sum } from "../src/hemi/cloud/sum.js";
 import { MAX_SECONDS, NEURONS_PER_MINUTE, RATE, wav, words } from "../src/hemi/cloud/words.js";
 
+// Nothing is left of the credit here, so that only the free part of the day counts. credit.test.mjs checks the rest.
 function store() {
-  const kept = new Map();
+  const kept = new Map([["credit", CREDIT_CAP]]);
   return { kept, get: async (key) => structuredClone(kept.get(key)), put: async (key, value) => void kept.set(key, structuredClone(value)), deleteAll: async () => kept.clear() };
 }
 const NOON = Date.parse("2026-12-30T12:00:00Z");
@@ -18,40 +19,40 @@ const NEXT_DAY = Date.parse("2026-12-31T00:00:01Z");
 
 test("the day's cap stops everyone, whoever asks", async () => {
   const counts = store();
-  for (let visitor = 0; visitor < 3; visitor += 1) assert.equal(await spend(counts, NOON, "words", VISITOR_CAP, `v${visitor}`), true);
+  for (let visitor = 0; visitor < 3; visitor += 1) assert.equal(await spend(counts, NOON, "words", VISITOR_CAP, `v${visitor}`), "free");
   assert.equal(await spend(counts, NOON, "words", 1, "someone-new"), false);
   assert.equal((await used(counts, NOON)).words, DAY_CAP);
 });
 
 test("one visitor cannot use the whole day", async () => {
   const counts = store();
-  assert.equal(await spend(counts, NOON, "words", VISITOR_CAP, "a"), true);
+  assert.equal(await spend(counts, NOON, "words", VISITOR_CAP, "a"), "free");
   assert.equal(await spend(counts, NOON, "words", 1, "a"), false);
-  assert.equal(await spend(counts, NOON, "words", 1, "b"), true);
+  assert.equal(await spend(counts, NOON, "words", 1, "b"), "free");
 });
 
 test("an hour of talk is written down and summed up, whatever its live words used", async () => {
   const counts = store();
-  assert.equal(await spend(counts, NOON, "words-live", LIVE_VISITOR_CAP, "a"), true);
-  assert.equal(await spend(counts, NOON, "words", 60 * NEURONS_PER_MINUTE, "a"), true);
+  assert.equal(await spend(counts, NOON, "words-live", LIVE_VISITOR_CAP, "a"), "free");
+  assert.equal(await spend(counts, NOON, "words", 60 * NEURONS_PER_MINUTE, "a"), "free");
   // What the summary, the prompt and the first version of a very long talk may cost at most.
-  for (const [kind, neurons] of [["sum", 270], ["prompt", 270], ["build", 440]]) assert.equal(await spend(counts, NOON, kind, neurons, "a"), true, kind);
+  for (const [kind, neurons] of [["sum", 270], ["prompt", 270], ["build", 440]]) assert.equal(await spend(counts, NOON, kind, neurons, "a"), "free", kind);
 });
 
 test("one visitor cannot use up everyone's writing either", async () => {
   const counts = store();
-  assert.equal(await spend(counts, NOON, "sum", WRITE_VISITOR_CAP, "a"), true);
+  assert.equal(await spend(counts, NOON, "sum", WRITE_VISITOR_CAP, "a"), "free");
   assert.equal(await spend(counts, NOON, "build", 1, "a"), false);
-  assert.equal(await spend(counts, NOON, "sum", 1, "b"), true);
-  assert.equal(await spend(counts, NOON, "words", 1, "a"), true);
+  assert.equal(await spend(counts, NOON, "sum", 1, "b"), "free");
+  assert.equal(await spend(counts, NOON, "words", 1, "a"), "free");
   assert.ok(VISITOR_CAP + LIVE_VISITOR_CAP + WRITE_VISITOR_CAP < DAY_CAP);
 });
 
 test("thinking cannot starve the transcript", async () => {
   const counts = store();
-  for (let visitor = 0; visitor < THINK_CAP / WRITE_VISITOR_CAP; visitor += 1) assert.equal(await spend(counts, NOON, "think-plan", WRITE_VISITOR_CAP, `v${visitor}`), true);
+  for (let visitor = 0; visitor < THINK_CAP / WRITE_VISITOR_CAP; visitor += 1) assert.equal(await spend(counts, NOON, "think-plan", WRITE_VISITOR_CAP, `v${visitor}`), "free");
   assert.equal(await spend(counts, NOON, "think-live", 1, "b"), false);
-  assert.equal(await spend(counts, NOON, "words", 100, "b"), true);
+  assert.equal(await spend(counts, NOON, "words", 100, "b"), "free");
 });
 
 test("a refused charge charges nothing, and odd amounts are refused", async () => {
@@ -59,7 +60,7 @@ test("a refused charge charges nothing, and odd amounts are refused", async () =
   for (const amount of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(await spend(counts, NOON, "words", amount, "a"), false);
   assert.equal(await spend(counts, NOON, "something-else", 1, "a"), false);
   assert.equal(await spend(counts, NOON, "words", DAY_CAP + 1, "a"), false);
-  assert.deepEqual(await used(counts, NOON), { day: "2026-12-30", words: 0, think: 0, write: 0, cap: DAY_CAP, money: 0 });
+  assert.deepEqual(await used(counts, NOON), { day: "2026-12-30", words: 0, think: 0, write: 0, credit: 0, creditInAll: CREDIT_CAP, cap: DAY_CAP, money: 0 });
 });
 
 test("a correction replaces the estimate with the real cost", async () => {
@@ -75,9 +76,9 @@ test("a correction replaces the estimate with the real cost", async () => {
 test("a new day starts from nothing and forgets the visitors", async () => {
   const counts = store();
   await spend(counts, NOON, "words", VISITOR_CAP, "a");
-  assert.equal(await spend(counts, NEXT_DAY, "words", 10, "a"), true);
+  assert.equal(await spend(counts, NEXT_DAY, "words", 10, "a"), "free");
   assert.equal((await used(counts, NEXT_DAY)).words, 10);
-  assert.deepEqual([...counts.kept.keys()].sort(), ["day", "spent", "visitor:a"]);
+  assert.deepEqual([...counts.kept.keys()].sort(), ["credit", "day", "spent", "visitor:a"]);
 });
 
 test("only Hemi's own pages may ask", () => {
@@ -96,7 +97,7 @@ test("a visitor's address is scrambled, and differently each day", async () => {
 });
 
 // A pretend model and budget that remember what they were asked.
-function setting({ allow = true, fail = false } = {}) {
+function setting({ allow = "free", fail = false } = {}) {
   const asked = { spent: [], corrected: [], model: [] };
   const budget = {
     spend: async (kind, neurons) => { asked.spent.push([kind, neurons]); return allow; },

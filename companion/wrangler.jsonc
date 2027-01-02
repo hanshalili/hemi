@@ -11,8 +11,9 @@
     "run_worker_first": ["/api/*"]
   },
   // The AI models the server may call. Their use is capped in src/hemi/cloud/budget.js.
-  // Claude also needs credit at Cloudflare, an AI Gateway named "hemi", and the secret OWNER_CODE.
-  // Set the secret in the dashboard, never here: this file is public.
+  // Claude also needs credit at Cloudflare, an AI Gateway named "hemi-opus", and the secret OWNER_CODE.
+  // Set the secret in the dashboard, never here: this file is public. The same credit pays for the
+  // other models after the free allowance, if there is a gateway named "hemi-credit". See pay.js.
   "ai": { "binding": "AI" },
   // The one object that counts the day's use.
   "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },

@@ -140,7 +140,8 @@ Runs on Cloudflare and answers only addresses under `/api/`. It stores nothing a
 | File | What it does |
 | --- | --- |
 | `worker.js` | The front door: sends each `/api/` address to its file and gives it the day's budget. |
-| `budget.js` | The hard stop. Counts the AI work done today and refuses more once the free daily amount is used. |
+| `budget.js` | The hard stop. Counts the AI work done today, says whether the free daily amount or credit pays for more, and refuses it at the limits. |
+| `pay.js` | Makes the calls to the models that Cloudflare runs: counted first, and made a second time with credit when Cloudflare says that the free amount is gone. |
 | `chat.js` | `/api/chat`: one answer from Hemi, about a new idea or about a session. Checks what the answer may change. |
 | `tools.js` | The part of a chat answer that is an event, a reminder, a message, a search or something to remember: what the AI is told about it, and the checks on what it proposes. |
 | `about.js` | `/api/about`: looks for what someone tells about themselves in a recording of one voice. The page asks them before it keeps any of it. |
@@ -174,6 +175,7 @@ Each `test_<name>.py` checks the file of the same name in `src/hemi/`. A few are
 | `test_identity.py` | The Python voice tracker, with a pretend voice model. |
 | `site_voices.test.mjs`, `test_site_voices.py` | The browser's copy of the voice tracker. The Python file runs the JavaScript one. |
 | `cloud_words.test.mjs`, `test_cloud_words.py` | The server's hard stop and its words route, with a pretend model. The Python file runs the JavaScript one. |
+| `credit.test.mjs`, `test_credit.py` | That credit pays only after the free daily amount, never more than its limits, and nothing when it is turned off. The Python file runs the JavaScript one. |
 | `owner_claude.test.mjs`, `test_owner_claude.py` | That Claude answers only the owner, and only up to the day's limit. |
 | `recording.test.mjs`, `test_recording.py` | Where a finished recording is cut. The Python file runs the JavaScript one. |
 | `microphone.test.mjs`, `test_microphone.py` | That a refused, missing or busy microphone is explained, also inside another app's browser. The Python file runs the JavaScript one. |

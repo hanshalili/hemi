@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CLAUDE_OUT, build, pageFrom } from "../src/hemi/cloud/build.js";
-import { LIVE_CAP, LIVE_VISITOR_CAP, MONEY_CAP, correct, spend } from "../src/hemi/cloud/budget.js";
+import { CREDIT_CAP, LIVE_CAP, LIVE_VISITOR_CAP, MONEY_CAP, correct, spend } from "../src/hemi/cloud/budget.js";
 import { MODEL as CLAUDE, worstCase } from "../src/hemi/cloud/claude.js";
 import { words } from "../src/hemi/cloud/words.js";
 import { firstVersion } from "../src/hemi/site/first-version.js";
@@ -14,7 +14,7 @@ const PAGE = "<!doctype html><html><head></head><body><p>Snacks</p></body></html
 const SAID = { turns: [{ who: "Ana", text: "an app for <snack> turns" }], project: { name: "Snack Rota", goal: "Whose turn it is." } };
 const post = (body, headers = {}) => new Request("https://hemi.computer/api/build", { method: "POST", headers, body: JSON.stringify(body) });
 const CODE = "seven-green-otters-42";
-function pretend({ gemma = PAGE, claude = PAGE, money = true, allow = true } = {}) {
+function pretend({ gemma = PAGE, claude = PAGE, money = true, allow = "free" } = {}) {
   const calls = [];
   const charges = [];
   return {
@@ -81,19 +81,20 @@ test("the app asks with the words and the project, and says what went wrong", as
 });
 
 test("live words have a smaller share, so the finished words never run out because of them", async () => {
-  const kept = new Map();
+  // Nothing is left of the credit, so that only the free part of the day counts.
+  const kept = new Map([["credit", CREDIT_CAP]]);
   const store = { get: async (key) => structuredClone(kept.get(key)), put: async (key, value) => void kept.set(key, structuredClone(value)), deleteAll: async () => kept.clear() };
   const now = Date.parse("2026-12-31T12:00:00Z");
-  assert.equal(await spend(store, now, "words-live", LIVE_VISITOR_CAP, "a"), true);
+  assert.equal(await spend(store, now, "words-live", LIVE_VISITOR_CAP, "a"), "free");
   assert.equal(await spend(store, now, "words-live", 1, "a"), false);
-  assert.equal(await spend(store, now, "words", LIVE_VISITOR_CAP, "a"), true);
+  assert.equal(await spend(store, now, "words", LIVE_VISITOR_CAP, "a"), "free");
   await correct(store, now, "words-live", LIVE_VISITOR_CAP, 0, "a");
-  assert.equal(await spend(store, now, "words-live", 1, "a"), true);
+  assert.equal(await spend(store, now, "words-live", 1, "a"), "free");
   for (const visitor of ["b", "c"]) await spend(store, now, "words-live", LIVE_VISITOR_CAP, visitor);
   assert.equal(await spend(store, now, "words-live", LIVE_CAP - 2 * LIVE_VISITOR_CAP, "d"), false);
 
   const kinds = [];
-  const budget = { spend: async (kind) => { kinds.push(kind); return true; }, correct: async () => {} };
+  const budget = { spend: async (kind) => { kinds.push(kind); return "free"; }, correct: async () => {} };
   const env = { AI: { run: async () => ({ text: "hello" }) } };
   for (const end of ["", "?live=1"]) await words(new Request(`https://hemi.computer/api/words${end}`, { method: "POST", body: new Uint8Array(32000) }), env, budget);
   assert.deepEqual(kinds, ["words", "words-live"]);

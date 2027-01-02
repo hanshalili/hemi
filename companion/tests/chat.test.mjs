@@ -16,7 +16,7 @@ const TURNS = [
 ];
 const NOTES = { summary: "You want to paint the hall.", steps: [{ text: "Buy paint", by: "Ana" }], decided: ["Blue"], open: [], points: [], prompt: "Help me paint a hall blue." };
 const post = (body) => new Request("https://hemi.computer/api/chat", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
-function pretend({ allow = true, text = "<say>Hello there.</say>" } = {}) {
+function pretend({ allow = "free", text = "<say>Hello there.</say>" } = {}) {
   const calls = [];
   const charges = [];
   return {
@@ -34,7 +34,7 @@ test("a message is charged first and answered, with the chat before it", async (
   assert.deepEqual(calls[0].messages.map(({ role }) => role), ["system", "user", "assistant", "user"]);
   assert.match(calls[0].messages[0].content, /<make\/>/);
   assert.equal(charges[0][0], "chat");
-  assert.deepEqual(charges[1].slice(2), [15]);
+  assert.deepEqual(charges[1].slice(2), [15, "free"]);
 });
 
 test("a used up share calls no model, and what is not a chat is refused before it costs anything", async () => {
@@ -185,24 +185,25 @@ test("a new idea has nothing to change, and an answer without tags is still show
   assert.equal(answerFrom("<say>Ok</say><make/>", session()).make, false);
 });
 
+// Nothing is left of the credit here, so that only the free part of the day counts. credit.test.mjs checks the rest.
 function box() {
-  const kept = new Map();
+  const kept = new Map([["credit", counts.CREDIT_CAP]]);
   return { get: async (key) => structuredClone(kept.get(key)), put: async (key, value) => void kept.set(key, structuredClone(value)), deleteAll: async () => kept.clear() };
 }
 const NOON = Date.UTC(2026, 11, 31, 12);
 
 test("chat has a share of its own, so that it cannot use up the summaries", async () => {
   const store = box();
-  assert.equal(await counts.spend(store, NOON, "chat", counts.CHAT_VISITOR_CAP, "a"), true);
+  assert.equal(await counts.spend(store, NOON, "chat", counts.CHAT_VISITOR_CAP, "a"), "free");
   assert.equal(await counts.spend(store, NOON, "chat", 1, "a"), false);
-  assert.equal(await counts.spend(store, NOON, "sum", 100, "a"), true);
-  for (const visitor of ["b", "c"]) assert.equal(await counts.spend(store, NOON, "chat", counts.CHAT_VISITOR_CAP, visitor), true);
+  assert.equal(await counts.spend(store, NOON, "sum", 100, "a"), "free");
+  for (const visitor of ["b", "c"]) assert.equal(await counts.spend(store, NOON, "chat", counts.CHAT_VISITOR_CAP, visitor), "free");
   assert.equal(await counts.spend(store, NOON, "chat", 1, "d"), false);
   assert.ok(counts.CHAT_CAP < counts.THINK_CAP);
   await counts.correct(store, NOON, "chat", counts.CHAT_VISITOR_CAP, 10, "a");
-  assert.equal(await counts.spend(store, NOON, "chat", 300, "a"), true);
+  assert.equal(await counts.spend(store, NOON, "chat", 300, "a"), "free");
   // What live words may use is counted apart.
-  assert.equal(await counts.spend(store, NOON, "words-live", counts.LIVE_VISITOR_CAP, "a"), true);
+  assert.equal(await counts.spend(store, NOON, "words-live", counts.LIVE_VISITOR_CAP, "a"), "free");
 });
 
 test("chat may cost the owner only part of the day's money", async () => {
